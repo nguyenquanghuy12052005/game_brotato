@@ -99,9 +99,13 @@ public sealed class MageLoadout : MonoBehaviour
         }
     }
 
-    public void SetTier(int index, int value)
+    public void SetTier(int index, int value) => SetTierRank(index, Mathf.Clamp(value, 0, 3));
+
+    internal void SetIntegratedTier(int index, int value) =>
+        SetTierRank(index, Mathf.Clamp(value, 0, GameplayProgressionRules.MaxBranchUpgradeRank));
+
+    private void SetTierRank(int index, int value)
     {
-        value = Mathf.Clamp(value, 0, 3);
         switch (element)
         {
             case MageElement.Fire:

@@ -2089,7 +2089,7 @@ public sealed partial class MeleeController
                 EmitStyle(cut, anchor, direction, formIndex == 2 ? .27f : .20f,
                     region.Length / .405f, mirror: strike == 1);
             }
-            bool connected = HitTargets(region, 7, styleImpact: StyleReady) > 0;
+            bool connected = HitTargets(region, 7 * BranchBasicMultiplier(0), styleImpact: StyleReady) > 0;
             if (connected)
             {
                 var tip = AnchorLocation(ActorPosition, MeasuredAnchors().tip, ActorPosition + AimVector * .55f);
@@ -3081,7 +3081,7 @@ public sealed partial class MeleeController
                     Vector3 delta = target.Ground - wave.Previous;
                     if (!BladeHit(Vector3.Dot(delta, wave.Forward), Vector3.Dot(delta, side), step, BasicWaveWidth)) continue;
                     wave.Targets |= bit;
-                    ApplyStyleContact(target, 7, wave.Forward);
+                    ApplyStyleContact(target, 7 * BranchBasicMultiplier(0), wave.Forward);
                     connected = true;
                 }
                 if (connected && !wave.Credited)

@@ -42,7 +42,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
     private static readonly string[] SkillNames = { "", "Đạn nảy", "Xuyên thấu", "Đạn bung toả" };
     private static readonly string[] BranchNames = { "Cơ bản", "Shotgun", "SMG", "Rocket" };
     internal const int BranchUpgradeCount = 3;
-    internal const int MaxBranchUpgradeRank = 5;
+    internal const int MaxBranchUpgradeRank = GameplayProgressionRules.MaxBranchUpgradeRank;
     private static readonly string[,] UpgradeNames =
     {
         { "", "", "" },

@@ -28,7 +28,7 @@ public sealed class MageLevelProgression : MonoBehaviour
     internal static readonly string[] StarterNames = { "Hồi phục", "Sóng xung kích", "Vùng trọng lực" };
     internal static readonly string[] UltimateNames =
         { "Ngưng Đọng Thời Gian", "Thiên Tinh Giáng Lâm", "Thiên Cầu Ma Lực" };
-    private static readonly string[][] TierNames =
+    internal static readonly string[][] TierNames =
     {
         new[] { "Sức nổ", "Sức cháy", "Tầm nổ" },
         new[] { "Làm chậm", "Đóng băng", "Sát thương lạnh" },
@@ -41,6 +41,13 @@ public sealed class MageLevelProgression : MonoBehaviour
         new[] { "Lạnh sâu", "Tụ Hàn", "Giòn vỡ", "Lan băng" },
         new[] { "Dư quang", "Phán Quyết", "Dẫn sáng", "Chói mắt" },
         new[] { "Đa ấn", "Dày Vò", "Suy nhược", "Di chúc" }
+    };
+    internal static readonly string[][] IntegratedTierDescriptions =
+    {
+        new[] { "+10% sát thương nổ mỗi bậc", "+12% sát thương cháy mỗi bậc", "+10% bán kính nổ mỗi bậc" },
+        new[] { "+5 điểm phần trăm làm chậm mỗi bậc", "+0,25 giây đóng băng mỗi bậc", "+10% sát thương lên quái bị lạnh mỗi bậc" },
+        new[] { "+1 nhịp phụ gây 50% sát thương mỗi bậc", "+10% bán kính mỗi bậc", "+10% sát thương mỗi nhịp mỗi bậc" },
+        new[] { "+1 mục tiêu mỗi bậc", "+12% sát thương nguyền mỗi bậc", "+3,5 điểm phần trăm suy yếu mỗi bậc" }
     };
     private static readonly string[][] TierDescriptions =
     {
@@ -56,7 +63,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         new[] { "Thêm một nhịp sát thương sau cột sáng.", "Mỗi ba nhịp gây thêm sát thương phán quyết.", "Cột sáng tăng tốc độ di chuyển cho Pháp sư.", "Làm giảm sát thương của quái trúng sáng." },
         new[] { "Tăng giới hạn nguyền lên năm mục tiêu.", "Mỗi ba lần trúng gây thêm sát thương dồn.", "Tăng làm chậm và giảm sát thương quái.", "Chuyển lời nguyền sang mục tiêu gần khi quái chết." }
     };
-    private static readonly int[][] TierIcons =
+    internal static readonly int[][] TierIcons =
     {
         new[] { 12, 13, 14 }, new[] { 16, 17, 18 },
         new[] { 20, 21, 22 }, new[] { 24, 25, 26 }

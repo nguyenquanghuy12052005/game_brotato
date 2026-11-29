@@ -210,8 +210,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 15 => Stage.FirstCore,
                 28 => Stage.SecondCore,
                 40 => Stage.Ultimate,
-                _ when chosenPath == Path.Gun && selectedBranch >= 0 &&
-                    GameplayProgressionRules.OffersGunBranchUpgrade(activeChoiceLevel) => Stage.BranchUpgrade,
+                _ when chosenPath.HasValue && selectedBranch >= 0 &&
+                    GameplayProgressionRules.OffersBranchUpgrade(activeChoiceLevel) => Stage.BranchUpgrade,
                 _ => GameplayProgressionRules.OffersPassive(activeChoiceLevel) ? Stage.Passive : Stage.Base
             };
             if (stage != Stage.Base)
@@ -540,7 +540,12 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 RefreshLevelStats();
                 break;
             case Stage.BranchUpgrade:
-                gun.UpgradeIntegratedBranch(choice);
+                switch (chosenPath)
+                {
+                    case Path.Gun: gun.UpgradeIntegratedBranch(choice); break;
+                    case Path.Melee: melee.UpgradeIntegratedBranch(choice); break;
+                    case Path.Mage: mageLoadout.SetIntegratedTier(choice, mageLoadout.GetTier(choice) + 1); break;
+                }
                 break;
             case Stage.Passive:
                 int rank = ++passiveRanks[choice];
@@ -632,7 +637,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             for (int i = 0; i < PathNames.Length; i++) cards.Add(new Card(i, PathNames[i]));
             return;
         }
-        switch (chosenPath.Value)
+        if (stage == Stage.BranchUpgrade) FillBranchUpgradeCards();
+        else switch (chosenPath.Value)
         {
             case Path.Gun: FillGunCards(); break;
             case Path.Melee: FillMeleeCards(); break;
@@ -671,20 +677,41 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         cards.RemoveRange(offerCount, cards.Count - offerCount);
     }
 
+    private void FillBranchUpgradeCards()
+    {
+        const int maxRank = GameplayProgressionRules.MaxBranchUpgradeRank;
+        for (int i = 0; i < 3; i++)
+        {
+            int rank = chosenPath switch
+            {
+                Path.Gun => gun.BranchUpgradeRank(i),
+                Path.Melee => melee.BranchUpgradeRank(i),
+                _ => mageLoadout.GetTier(i)
+            };
+            if (rank >= maxRank) continue;
+
+            string name = chosenPath switch
+            {
+                Path.Gun => GunSkillTestArena.BranchUpgradeName(selectedBranch, i),
+                Path.Melee => MeleeController.BranchUpgradeName(i),
+                _ => MageLevelProgression.TierNames[selectedBranch][i]
+            };
+            string effect = chosenPath switch
+            {
+                Path.Melee => MeleeController.BranchUpgradeDescription(i),
+                Path.Mage => MageLevelProgression.IntegratedTierDescriptions[selectedBranch][i],
+                _ => ""
+            };
+            int icon = chosenPath == Path.Mage ? MageLevelProgression.TierIcons[selectedBranch][i] : -1;
+            cards.Add(new Card(i, name, $"Bậc {rank} → {rank + 1}/{maxRank}\n{effect}", icon));
+        }
+    }
+
     private void FillGunCards()
     {
         switch (stage)
         {
             case Stage.Branch: AddCards(3, GunSkillTestArena.BranchChoice); break;
-            case Stage.BranchUpgrade:
-                for (int i = 0; i < GunSkillTestArena.BranchUpgradeCount; i++)
-                {
-                    int rank = gun.BranchUpgradeRank(i);
-                    if (rank >= GunSkillTestArena.MaxBranchUpgradeRank) continue;
-                    cards.Add(new Card(i, GunSkillTestArena.BranchUpgradeName(selectedBranch, i),
-                        $"Bậc {rank} → {rank + 1}/{GunSkillTestArena.MaxBranchUpgradeRank}"));
-                }
-                break;
             case Stage.Passive:
                 int ricochetChoice = GunSkillTestArena.RicochetChoice;
                 int piercingChoice = GunSkillTestArena.PiercingChoice;
@@ -706,10 +733,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private void FillMeleeCards()
     {
         if (stage == Stage.Branch) { AddCards(MeleeBranches.Length, i => MeleeBranches[i]); return; }
-        int group = stage == Stage.Passive ? 0 : stage == Stage.FirstCore ? 1 : stage == Stage.SecondCore ? 3 : 2;
+        int slot = stage == Stage.Passive ? -1 : (int)stage - (int)Stage.FirstCore;
         AddCards(3, i =>
         {
-            string namedSlot = MeleeController.PreviewV2DisplayName(group, selectedBranch + 1, i);
+            string namedSlot = melee.IntegratedSkillDisplayName(slot, i);
             return namedSlot[(namedSlot.IndexOf('·') + 1)..].Trim();
         });
     }

@@ -130,13 +130,14 @@ public sealed class MageCombat : MonoBehaviour
         return found;
     }
 
-    public EnemyHealth Nearest(Vector2 center, float radius, bool preferUncursed = false)
+    public EnemyHealth Nearest(Vector2 center, float radius, bool preferUncursed = false, bool requireCursed = false)
     {
         EnemyHealth best = null;
         float bestDistance = radius * radius;
         foreach (EnemyHealth enemy in Enemies(center, radius))
         {
-            if (preferUncursed && enemy.GetComponent<MageEnemyStatus>()?.IsCursed == true) continue;
+            bool cursed = enemy.GetComponent<MageEnemyStatus>()?.IsCursed == true;
+            if ((preferUncursed && cursed) || (requireCursed && !cursed)) continue;
             float distance = ((Vector2)enemy.transform.position - center).sqrMagnitude;
             if (distance < bestDistance) { best = enemy; bestDistance = distance; }
         }
@@ -246,15 +247,15 @@ public sealed class MageCombat : MonoBehaviour
     {
         GameplayAudio.Play(this, 81, GameplayAudio.Phase.Hit);
         effects.Play(MageEffectId.Explosion, center, 0.65f);
-        foreach (EnemyHealth enemy in Enemies(center, 1.5f * (1f + 0.2f * loadout.BlastRadius)))
+        foreach (EnemyHealth enemy in Enemies(center, 1.5f * (1f + (Integrated ? 0.10f : 0.2f) * loadout.BlastRadius)))
         {
             MageEnemyStatus status = Status(enemy);
             float bonus = loadout.FocusBurning && status.IsBurning ? 1.3f : 1f;
             if (bonus > 1f) GameplayAudio.Play(this, 85, GameplayAudio.Phase.Hit);
-            Damage(enemy, Mathf.RoundToInt(20f * (1f + 0.15f * loadout.BlastPower) * factor * bonus));
+            Damage(enemy, Mathf.RoundToInt(20f * (1f + (Integrated ? 0.10f : 0.15f) * loadout.BlastPower) * factor * bonus));
             if (status != null && enemy != null && enemy.CurrentHealth > 0)
             {
-                status.ApplyBurn(4f * (1f + 0.25f * loadout.BurnPower), loadout.LongBurn ? 5f : 3f);
+                status.ApplyBurn(4f * (1f + (Integrated ? 0.12f : 0.25f) * loadout.BurnPower), loadout.LongBurn ? 5f : 3f);
                 if (loadout.LongBurn) GameplayAudio.Play(this, 83, GameplayAudio.Phase.Travel);
             }
         }
@@ -275,16 +276,18 @@ public sealed class MageCombat : MonoBehaviour
             if (status == null) continue;
             bool brittle = status.IsFrozen && loadout.Brittle;
             int coldStacks = status.ColdFocusStacks;
-            float bonus = 1f + (status.IsChilled ? 0.15f * loadout.ChilledDamage : 0f)
+            float bonus = 1f + (status.IsChilled ? (Integrated ? 0.10f : 0.15f) * loadout.ChilledDamage : 0f)
                 + (brittle ? 0.35f : 0f)
                 + (loadout.ColdFocus ? 0.1f * coldStacks : 0f);
             if (brittle) GameplayAudio.Play(this, 91, GameplayAudio.Phase.Hit);
             Damage(enemy, Mathf.RoundToInt(15f * bonus));
             GameplayAudio.Play(this, 87, GameplayAudio.Phase.Hit);
             if (enemy == null || enemy.CurrentHealth <= 0) continue;
-            float slow = loadout.DeepCold ? 0.45f : 0.3f + 0.1f * loadout.StrongerSlow;
+            float slow = Integrated
+                ? (loadout.DeepCold ? 0.45f : 0.30f) + 0.05f * loadout.StrongerSlow
+                : loadout.DeepCold ? 0.45f : 0.3f + 0.1f * loadout.StrongerSlow;
             bool frozen = status.ApplyIceHit(slow, loadout.DeepCold ? 3.5f : 2.5f,
-                2f + 0.5f * loadout.LongerFreeze, loadout.ColdFocus);
+                2f + (Integrated ? 0.25f : 0.5f) * loadout.LongerFreeze, loadout.ColdFocus);
             if (loadout.DeepCold && !status.IsBoss) GameplayAudio.Play(this, 89, GameplayAudio.Phase.Hit, .65f);
             if (loadout.ColdFocus && status.ColdFocusStacks > coldStacks) GameplayAudio.Play(this, 90);
             if (frozen && loadout.SpreadCold)
@@ -306,18 +309,18 @@ public sealed class MageCombat : MonoBehaviour
         GameplayAudio.Play(this, 93);
         Vector2 center = aim.PointAtMouse(7f);
         effects.Play(MageEffectId.LightPillar, center, 0.9f);
-        float radius = 1.2f * (1f + 0.2f * loadout.PillarRadius);
+        float radius = 1.2f * (1f + (Integrated ? 0.10f : 0.2f) * loadout.PillarRadius);
         int pulses = 4 + loadout.ExtraPulses;
         for (int i = 0; i < pulses; i++)
         {
-            LightPulse(center, radius, 1f);
+            LightPulse(center, radius, 1f, Integrated && i >= 4 ? 0.5f : 1f);
             yield return new WaitForSeconds(0.25f);
         }
         if (loadout.Afterglow) LightPulse(center, radius, 0.5f);
         if (movement != null) movement.ExternalSpeedMultiplier = 1f;
     }
 
-    private void LightPulse(Vector2 center, float radius, float factor)
+    private void LightPulse(Vector2 center, float radius, float factor, float upgradePulsePower = 1f)
     {
         if (loadout.GuideLight && movement != null)
         {
@@ -328,7 +331,7 @@ public sealed class MageCombat : MonoBehaviour
         foreach (EnemyHealth enemy in Enemies(center, radius))
         {
             MageEnemyStatus status = Status(enemy);
-            Damage(enemy, Mathf.RoundToInt(8f * (1f + 0.15f * loadout.PulsePower) * factor));
+            Damage(enemy, Mathf.RoundToInt(8f * (1f + (Integrated ? 0.10f : 0.15f) * loadout.PulsePower) * factor * upgradePulsePower));
             GameplayAudio.Play(this, factor < 1f ? 95 : 93, GameplayAudio.Phase.Hit, .72f);
             if (status == null) continue;
             if (loadout.Dazzle && !status.IsBoss)
@@ -351,11 +354,11 @@ public sealed class MageCombat : MonoBehaviour
 
     private void Dark()
     {
-        int cap = Mathf.Max(loadout.ManySeals ? 5 : 3, 3 + loadout.ExtraCurseTargets);
-        int cursed = 0;
-        foreach (EnemyHealth enemy in Enemies(transform.position, 7f))
-            if (enemy.GetComponent<MageEnemyStatus>()?.IsCursed == true) cursed++;
-        EnemyHealth target = Nearest(transform.position, 7f, cursed < cap);
+        int baseCap = loadout.ManySeals ? 5 : 3;
+        int cap = Integrated ? baseCap + loadout.ExtraCurseTargets
+            : Mathf.Max(baseCap, 3 + loadout.ExtraCurseTargets);
+        int cursed = CountNearbyCurses();
+        EnemyHealth target = Nearest(transform.position, 7f, cursed < cap, Integrated && cursed >= cap);
         if (target == null) target = Nearest(transform.position, 7f);
         if (target == null) return;
         GameplayAudio.Play(this, 99);
@@ -367,10 +370,11 @@ public sealed class MageCombat : MonoBehaviour
             if (hit == null || hit.CurrentHealth <= 0 || status == null) return;
             if (loadout.ManySeals && cursed >= 3 && cursed < cap && !status.IsCursed)
                 GameplayAudio.Play(this, 101, volume: .6f);
-            status.ApplyCurse(5f * (1f + 0.25f * loadout.CursePower), 4f,
-                Mathf.Max(loadout.Frailty ? 0.25f : 0f, 0.15f + 0.06f * loadout.CurseWeakness),
-                Mathf.Max(loadout.Frailty ? 0.2f : 0f, 0.06f * loadout.CurseWeakness));
-            if (loadout.Frailty) GameplayAudio.Play(this, 103, GameplayAudio.Phase.Hit, .65f);
+            if (!Integrated || status.IsCursed || CountNearbyCurses() < cap)
+            {
+                ApplyDarkCurse(status);
+                if (loadout.Frailty) GameplayAudio.Play(this, 103, GameplayAudio.Phase.Hit, .65f);
+            }
             darkHits.TryGetValue(status, out int hits);
             if (loadout.Torment && ++hits >= 3)
             {
@@ -381,6 +385,25 @@ public sealed class MageCombat : MonoBehaviour
             }
             darkHits[status] = hits;
         });
+    }
+
+    private int CountNearbyCurses()
+    {
+        int count = 0;
+        foreach (EnemyHealth enemy in Enemies(transform.position, 7f))
+            if (enemy.GetComponent<MageEnemyStatus>()?.IsCursed == true) count++;
+        return count;
+    }
+
+    private void ApplyDarkCurse(MageEnemyStatus status, bool transferred = false)
+    {
+        float weakness = (Integrated ? 0.035f : 0.06f) * loadout.CurseWeakness;
+        bool frailty = loadout.Frailty && (Integrated || !transferred);
+        float slow = Integrated ? (frailty ? 0.25f : 0.15f) + weakness
+            : Mathf.Max(frailty ? 0.25f : 0f, 0.15f + weakness);
+        float reduction = Integrated ? (frailty ? 0.2f : 0f) + weakness
+            : Mathf.Max(frailty ? 0.2f : 0f, weakness);
+        status.ApplyCurse(5f * (1f + (Integrated ? 0.12f : 0.25f) * loadout.CursePower), 4f, slow, reduction);
     }
 
     private void OnEnemyDied(MageEnemyStatus dead)
@@ -404,8 +427,7 @@ public sealed class MageCombat : MonoBehaviour
             EnemyHealth next = Nearest(dead.transform.position, 4f, true);
             if (next != null)
             {
-                Status(next).ApplyCurse(5f * (1f + 0.25f * loadout.CursePower), 4f,
-                    0.15f + 0.06f * loadout.CurseWeakness, 0.06f * loadout.CurseWeakness);
+                ApplyDarkCurse(Status(next), transferred: true);
                 GameplayAudio.Play(this, 104, GameplayAudio.Phase.Travel);
             }
         }

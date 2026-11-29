@@ -83,8 +83,15 @@ internal static class GameplayProgressionRules
         (>= 16 and <= 18) or (>= 20 and <= 22) or (>= 25 and <= 27) or 29 or
         (>= 31 and <= 33) or (>= 35 and <= 36) or (>= 38 and <= 39) or (>= 40 and <= MaxLevel);
 
-    // Năm mốc mở bảng chọn nâng cấp chuyên nhánh Súng.
-    internal static bool OffersGunBranchUpgrade(int level) => level is 6 or 12 or 24 or 32 or 45;
+    // Mỗi lõi nâng cấp chuyên nhánh trong Gameplay tăng tối đa năm bậc.
+    internal const int MaxBranchUpgradeRank = 5;
+    // Hệ số cộng dồn theo bậc trên đòn đánh thường của Cận chiến.
+    internal const float MeleeBasicDamagePerUpgrade = 0.08f;
+    internal const float MeleeBasicSpeedPerUpgrade = 0.06f;
+    internal const float MeleeBasicReachPerUpgrade = 0.04f;
+
+    // Năm mốc mở bảng chọn nâng cấp chuyên nhánh.
+    internal static bool OffersBranchUpgrade(int level) => level is 6 or 12 or 24 or 32 or 45;
 
     // Các mốc mở bảng chọn lõi bị động.
     internal static bool OffersPassive(int level) => level is 8 or 11 or 14 or 19 or 23 or 30 or 34 or 37;

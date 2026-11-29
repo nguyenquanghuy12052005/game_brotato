@@ -68,6 +68,12 @@ public sealed partial class MeleeController : MonoBehaviour
     {
         branch = choice + 1;
         startInFreeMode = true;
+        if (roster == null || formIndex == branch) return;
+
+        // The class picker can start this controller before the branch card is picked.
+        SelectForm(branch);
+        SetFreeMode(true);
+        RestartPlayback();
     }
 
     internal void SetIntegratedPassive(int choice) => integratedPassive = choice;
@@ -101,10 +107,15 @@ public sealed partial class MeleeController : MonoBehaviour
         nextIntegratedDamage = 0f;
     }
 
+    private static int IntegratedSkillGroup(int slot) => slot switch { 0 => 1, 1 => 3, 2 => 2, _ => 0 };
+
+    internal string IntegratedSkillDisplayName(int slot, int choice) =>
+        PreviewV2DisplayName(IntegratedSkillGroup(slot), branch, choice);
+
     internal bool UseIntegratedSkill(int slot, int choice)
     {
         if (!freeMode || freeCasting || IntegratedHealth == 0) return false;
-        int group = slot == 0 ? 1 : slot == 1 ? 3 : 2;
+        int group = IntegratedSkillGroup(slot);
         int index = PreviewV2Source(group, branch, choice);
         UpdateIntegratedAim();
         if (DirectionCoverage(index, aim) == "MissingArt") UseClosestCardinalPose();
@@ -133,9 +144,28 @@ public sealed partial class MeleeController : MonoBehaviour
         integratedAimDirection = aim;
     }
 
+    private readonly int[] branchUpgradeRanks = new int[3];
+    private static readonly string[] BranchUpgradeNames = { "Lực đòn", "Nhịp đánh", "Tầm đánh" };
+    private static readonly float[] BranchUpgradeSteps =
+    {
+        GameplayProgressionRules.MeleeBasicDamagePerUpgrade,
+        GameplayProgressionRules.MeleeBasicSpeedPerUpgrade,
+        GameplayProgressionRules.MeleeBasicReachPerUpgrade
+    };
+
+    internal static string BranchUpgradeName(int index) => BranchUpgradeNames[index];
+    internal static string BranchUpgradeDescription(int index) =>
+        $"+{BranchUpgradeSteps[index]:P0} {BranchUpgradeNames[index].ToLowerInvariant()} của đòn thường mỗi bậc.";
+    internal int BranchUpgradeRank(int index) => branchUpgradeRanks[index];
+    internal void UpgradeIntegratedBranch(int index) => branchUpgradeRanks[index] =
+        Mathf.Min(GameplayProgressionRules.MaxBranchUpgradeRank, branchUpgradeRanks[index] + 1);
+
+    private float BranchBasicMultiplier(int index) => Integrated
+        ? 1f + BranchUpgradeRank(index) * BranchUpgradeSteps[index] : 1f;
+
     private const float BasicMeleeReach = 1.82f;
     private const float BasicWaveLaunchOffset = .42f;
-    private float BasicReachMultiplier => Integrated ? 1.10f : 1f;
+    private float BasicReachMultiplier => Integrated ? 1.10f * BranchBasicMultiplier(2) : 1f;
     private float BasicMeleeRange => BasicMeleeReach * BasicReachMultiplier;
     private float BasicWaveRange => BasicWaveTravel * BasicReachMultiplier;
 
@@ -532,7 +562,8 @@ public sealed partial class MeleeController : MonoBehaviour
                 {
                     if (hold > 0) hold -= delta;
                     else clock += delta * (halfSpeed ? .5f : 1) *
-                        (Integrated && integratedCoreStats != null ? integratedCoreStats.AttackSpeedMultiplier : 1f);
+                        (Integrated && integratedCoreStats != null ? integratedCoreStats.AttackSpeedMultiplier : 1f) *
+                        BranchBasicMultiplier(1);
                 }
                 if (clock >= AttackDuration)
                 {
