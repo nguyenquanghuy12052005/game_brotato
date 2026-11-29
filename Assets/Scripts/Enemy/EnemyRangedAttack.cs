@@ -120,6 +120,7 @@ public class EnemyRangedAttack : MonoBehaviour
             + (Vector3)(direction * Mathf.Max(0f, spawnOffset));
         EnemyProjectile projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
         projectile.SetDirection(direction);
+        GameplayAudio.Play(this, 112);
         if (TryGetComponent<MageEnemyStatus>(out var status))
             projectile.ScaleDamage(status.OutgoingDamageMultiplier);
 

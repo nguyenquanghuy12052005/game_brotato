@@ -16,6 +16,7 @@ public sealed class MageUltimate : MonoBehaviour
 
     public float Remaining => Mathf.Max(0f, nextUse - Time.time);
     public int OrbCharge => orbCharge;
+    internal bool IsChargingOrb => chargingOrb;
 
     public void ResetPreviewUltimate()
     {
@@ -63,11 +64,13 @@ public sealed class MageUltimate : MonoBehaviour
 
     private IEnumerator TimeStop()
     {
+        GameplayAudio.Play(this, 105);
         combat.Effects.Play(MageEffectId.TimeStop, transform.position, 1.4f);
         foreach (EnemyHealth enemy in FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None))
             combat.Status(enemy)?.StopTime(3f);
-        nextUse = Time.time + 63f;
+        nextUse = Time.time + GameplayProgressionRules.MageTimeStopCooldown;
         yield return new WaitForSeconds(3f);
+        GameplayAudio.Play(this, 105, GameplayAudio.Phase.End);
         // Queued spell damage is applied by MageEnemyStatus when the stop ends.
     }
 
@@ -78,8 +81,9 @@ public sealed class MageUltimate : MonoBehaviour
 
     private IEnumerator StarFallAt(Vector2 center)
     {
+        GameplayAudio.Play(this, 106, GameplayAudio.Phase.Windup);
         MageEffectPlayer marker = combat.Effects.Play(MageEffectId.RuneCircle, center, 1.5f);
-        nextUse = Time.time + 47f;
+        nextUse = Time.time + GameplayProgressionRules.MageStarFallCooldown;
         for (int i = 0; i < 5; i++)
         {
             EnemyHealth target = combat.Nearest(center, 3f);
@@ -87,6 +91,7 @@ public sealed class MageUltimate : MonoBehaviour
             {
                 Vector2 impact = target.transform.position;
                 combat.Effects.Play(MageEffectId.StarFall, impact, 0.9f);
+                GameplayAudio.Play(this, 106, GameplayAudio.Phase.Hit);
                 foreach (EnemyHealth enemy in combat.Enemies(impact, 1f)) combat.Damage(enemy, 12);
             }
             yield return new WaitForSeconds(0.4f);
@@ -96,6 +101,7 @@ public sealed class MageUltimate : MonoBehaviour
 
     private void StartOrb()
     {
+        GameplayAudio.Play(this, 107);
         chargingOrb = true;
         orbCharge = 0;
         orbVisual = combat.Effects.Play(MageEffectId.ArcaneOrb,
@@ -113,6 +119,7 @@ public sealed class MageUltimate : MonoBehaviour
     private void ReleaseOrb()
     {
         if (!chargingOrb) return;
+        GameplayAudio.Play(this, 107, GameplayAudio.Phase.Travel);
         chargingOrb = false;
         if (orbTimer != null) StopCoroutine(orbTimer);
         if (orbVisual != null) Destroy(orbVisual.gameObject);
@@ -131,8 +138,12 @@ public sealed class MageUltimate : MonoBehaviour
             if (target == null) break;
             Vector2 direction = ((Vector2)target.transform.position - (Vector2)transform.position).normalized;
             combat.Projectile(MageEffectId.ArcaneMissiles, aim.CastPoint, direction,
-                target, 5f, 4f, enemy => combat.Damage(enemy, 12), 1.25f);
+                target, 5f, 4f, enemy =>
+                {
+                    GameplayAudio.Play(this, 107, GameplayAudio.Phase.Hit);
+                    combat.Damage(enemy, 12);
+                }, 1.25f);
         }
-        nextUse = Time.time + 45f;
+        nextUse = Time.time + GameplayProgressionRules.MageArcaneOrbCooldown;
     }
 }

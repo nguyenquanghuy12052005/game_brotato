@@ -41,6 +41,8 @@ public sealed class GunSkillTestArena : MonoBehaviour
 
     private static readonly string[] SkillNames = { "", "Đạn nảy", "Xuyên thấu", "Đạn bung toả" };
     private static readonly string[] BranchNames = { "Cơ bản", "Shotgun", "SMG", "Rocket" };
+    internal const int BranchUpgradeCount = 3;
+    internal const int MaxBranchUpgradeRank = 5;
     private static readonly string[,] UpgradeNames =
     {
         { "", "", "" },
@@ -58,7 +60,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
     private Transform targetRoot;
     private Transform effectsRoot;
     private GunSkillWeapon weapon;
-    private GunSkill skill;
+    private readonly int[] passiveRanks = new int[PassiveCount];
     private GunBranch branch;
     private readonly Vector3Int[] ranksByBranch = new Vector3Int[4];
     private static readonly string[,] Level11Names =
@@ -90,35 +92,97 @@ public sealed class GunSkillTestArena : MonoBehaviour
     private bool bossMode;
     private bool hardBoss;
     private int practiceHealth;
-    private float nextBossDamage;
     private float? playerRetryAt;
+    private PlayerHealth playerHealth;
 
-    internal bool PlayerStanding => practiceHealth > 0;
+    internal bool PlayerStanding => playerHealth != null ? playerHealth.CurrentHealth > 0 : practiceHealth > 0;
+    internal string IntegratedUltimateStatus(int choice) => ultimate.SkillStatus((HexcoreUltimate)(choice + 1));
+    internal int IntegratedHealth => playerHealth != null ? playerHealth.CurrentHealth : practiceHealth;
+    internal int IntegratedMaximumHealth => playerHealth != null ? playerHealth.MaxHealth : 100;
+    internal EnemyHealth[] IntegratedTargets => targets;
+    internal Bounds IntegratedPlayerBounds
+    {
+        get
+        {
+            Collider2D playerCollider = player != null ? player.GetComponent<Collider2D>() : null;
+            return playerCollider != null
+                ? playerCollider.bounds
+                : new Bounds(player != null ? (Vector3)player.position : Vector3.zero, Vector3.one * 0.5f);
+        }
+    }
+    internal PlayerHealth IntegratedPlayerHealth => playerHealth;
+
+    internal void SetIntegratedCoreStats(CharacterProgressionTest stats)
+    {
+        if (!Integrated) return;
+        player.GetComponent<PlayerController>().LevelUpSpeedMultiplier = stats.MoveSpeedMultiplier;
+        weapon.SetIntegratedCoreStats(stats);
+    }
+
+    internal void AddIntegratedBonusHealth(int amount)
+    {
+        if (!Integrated || !PlayerStanding || amount <= 0) return;
+        if (playerHealth != null) playerHealth.IncreaseMaximumHealthAndHeal(amount);
+        else practiceHealth += amount;
+    }
 
     internal void RestorePracticeHealth(int amount)
     {
-        if (PlayerStanding && amount > 0)
-            practiceHealth = Mathf.Min(100, practiceHealth + amount);
+        if (!PlayerStanding || amount <= 0) return;
+        if (playerHealth != null) playerHealth.Heal(amount);
+        else practiceHealth = Mathf.Min(100, practiceHealth + amount);
     }
 
     internal void ReceiveBossAttack(Vector2 source, int damage)
     {
-        if (!hardBoss || !PlayerStanding || Time.time < nextBossDamage) return;
-        nextBossDamage = Time.time + 0.58f;
+        if (!hardBoss || !PlayerStanding) return;
         if (coreTwo.Block(source)) return;
-        practiceHealth = Mathf.Max(0, practiceHealth - damage);
+        if (playerHealth != null) playerHealth.TakeDamage(damage);
+        else
+        {
+            practiceHealth = Mathf.Max(0, practiceHealth - Mathf.Max(0, damage));
+            if (damage > 0) GameplayAudio.Play(this, 4);
+        }
         weapon.ShowImpact(player.position, new Color(1f, 0.32f, 0.22f));
         if (!PlayerStanding)
         {
             weapon.ResetShots();
             ultimate.ResetEffects();
-            playerRetryAt = Time.time + PlayerRetryDelay;
+            if (!Integrated) playerRetryAt = Time.time + PlayerRetryDelay;
         }
     }
     internal bool Integrated { get; set; }
 
     internal void SetIntegratedBranch(int value) => branch = (GunBranch)(value + 1);
-    internal void SetIntegratedPassive(int value) => skill = (GunSkill)(value + 1);
+    internal const int RicochetChoice = (int)GunSkill.Ricochet - 1;
+    internal const int PiercingChoice = (int)GunSkill.Piercing - 1;
+    internal const int DeathScatterChoice = (int)GunSkill.DeathScatter - 1;
+    internal const int PassiveCount = DeathScatterChoice + 1;
+
+    internal void SetIntegratedPassive(int value, int rank) => passiveRanks[value] = rank;
+
+    private void OnEnable() => EnemyHealth.Defeated += OnEnemyDefeated;
+    private void OnDisable() => EnemyHealth.Defeated -= OnEnemyDefeated;
+
+    private void OnEnemyDefeated(EnemyHealth enemy)
+    {
+        int deathScatterRank = passiveRanks[DeathScatterChoice];
+        if (deathScatterRank <= 0 || weapon == null || enemy.gameObject.scene != gameObject.scene) return;
+        int count = GameplayProgressionRules.GunScatterBaseFragments + deathScatterRank - 1;
+        weapon.ScatterFrom(enemy.transform.position, count);
+    }
+    internal static string BranchUpgradeName(int branchChoice, int index) => UpgradeNames[branchChoice + 1, index];
+    internal int BranchUpgradeRank(int index) => ranksByBranch[(int)branch][index];
+
+    internal void UpgradeIntegratedBranch(int index)
+    {
+        int branchIndex = (int)branch;
+        if (branch == GunBranch.Basic) return;
+        Vector3Int ranks = ranksByBranch[branchIndex];
+        ranks[index] = Mathf.Min(MaxBranchUpgradeRank, ranks[index] + 1);
+        ranksByBranch[branchIndex] = ranks;
+    }
+
     internal static string BranchChoice(int i) => BranchNames[i + 1];
     internal static string PassiveChoice(int i) => SkillNames[i + 1];
     internal static string FirstCoreChoice(int b, int i) => Level11Names[b + 1, i + 1];
@@ -166,6 +230,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
             playerObject.transform.SetParent(transform, true);
         }
         player = playerObject.GetComponent<Rigidbody2D>();
+        playerHealth = playerObject.GetComponent<PlayerHealth>();
         FrameCamera();
 
         var gun = new GameObject("Gun");
@@ -209,7 +274,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         coreTwo.Setup(weapon, player.transform, muzzle, spriteMaterial, coreTwoSheets, importedArt);
         weapon.SetCoreTwo(coreTwo);
         ultimate = gameObject.AddComponent<GunHexcoreUltimate>();
-        ultimate.Setup(muzzle, spriteMaterial, targets, ultimateSheets, grenadeAtlas, meteorAtlas, importedArt);
+        ultimate.Setup(weapon, muzzle, spriteMaterial, targets, ultimateSheets, grenadeAtlas, meteorAtlas, importedArt);
         weapon.SetSmgUpgradeArt(iceLance, frostBreath, ultimate);
         ResetTargets();
     }
@@ -236,7 +301,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
 
         if (playerRetryAt.HasValue) return;
         RespawnWhenCleared();
-        weapon.Select(skill, branch, ranksByBranch[(int)branch]);
+        weapon.Select(passiveRanks[RicochetChoice], passiveRanks[PiercingChoice], branch, ranksByBranch[(int)branch]);
         if (!Integrated)
         {
             level11.Select(branch, level11ByBranch[(int)branch], ranksByBranch[(int)branch], bossMode);
@@ -302,9 +367,9 @@ public sealed class GunSkillTestArena : MonoBehaviour
         coreTwo.ResetEffects();
         ultimate.ResetEffects();
         lastAimPoint = (Vector2)player.position + Vector2.right * 5f;
-        practiceHealth = 100;
+        if (playerHealth != null) playerHealth.RestoreFullHealth();
+        else practiceHealth = 100;
         playerRetryAt = null;
-        nextBossDamage = 0f;
         weapon.ResetShots();
         respawnAt = null;
         SpawnTargets();
@@ -342,11 +407,17 @@ public sealed class GunSkillTestArena : MonoBehaviour
             var movement = enemy.GetComponent<EnemyController>();
             movement.SetTarget(target);
             movement.enabled = !attacks && (moving || useMageMovement);
-            if (useMageMovement && !moving) movement.SetTrainingDummy(true);
+            if (mode == PracticeTargetMode.Dummies && !moving) movement.SetTrainingDummy(true);
             if (attacks) movement.SetMoveSpeed(2.7f);
             enemy.AddComponent<GunSkillTargetEffects>().IgnorePush = isBoss;
             if (isBoss && useMageMovement) enemy.AddComponent<MageBossMarker>();
-            if (enemy.TryGetComponent<EnemyMeleeAttack>(out var melee)) Destroy(melee);
+            if (enemy.TryGetComponent<EnemyMeleeAttack>(out var melee))
+            {
+                Destroy(melee);
+                // EnemyMeleeAttack sets a 1.2-unit stopping distance in Awake.
+                // Practice enemies have no melee attack, so let movers reach contact range.
+                if (!attacks && (moving || useMageMovement)) movement.SetStopDistance(0f);
+            }
             foreach (var renderer in enemy.GetComponentsInChildren<SpriteRenderer>())
                 renderer.sharedMaterial = spriteMaterial;
             population[i] = enemy.GetComponent<EnemyHealth>();
@@ -383,7 +454,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         {
             string status = playerRetryAt.HasValue
                 ? $"Thử lại sau {Mathf.Max(0f, playerRetryAt.Value - Time.time):0.0}s"
-                : $"Người chơi · {practiceHealth}/100 HP";
+                : $"Người chơi · {IntegratedHealth}/100 HP";
             GUILayout.Label(status);
         }
 
@@ -469,18 +540,21 @@ public sealed class GunSkillTestArena : MonoBehaviour
                 branch = (GunBranch)i;
 
         GUILayout.Label("Kỹ năng cơ bản", GUI.skin.box);
-        for (int i = 1; i < SkillNames.Length; i++)
-            if (StateButton(SkillNames[i], skill == (GunSkill)i))
-                skill = skill == (GunSkill)i ? GunSkill.None : (GunSkill)i;
+        for (int i = 0; i < PassiveCount; i++)
+        {
+            bool enabled = passiveRanks[i] > 0;
+            if (StateButton(PassiveChoice(i), enabled))
+                passiveRanks[i] = enabled ? 0 : 1;
+        }
 
         if (shownBranch == GunBranch.Basic) return;
 
         int index = (int)shownBranch;
         GUILayout.Label("Nâng cấp nhánh", GUI.skin.box);
         var ranks = ranksByBranch[index];
-        for (int i = 0; i < 3; i++)
-            if (PanelButton($"{UpgradeNames[index, i]} · {ranks[i]}/3", ranks[i] > 0))
-                ranks[i] = (ranks[i] + 1) % 4;
+        for (int i = 0; i < BranchUpgradeCount; i++)
+            if (PanelButton($"{UpgradeNames[index, i]} · {ranks[i]}/{MaxBranchUpgradeRank}", ranks[i] > 0))
+                ranks[i] = (ranks[i] + 1) % (MaxBranchUpgradeRank + 1);
         ranksByBranch[index] = ranks;
 
         GUILayout.Label("Lõi đầu · chọn một", GUI.skin.box);

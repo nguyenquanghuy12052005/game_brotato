@@ -33,7 +33,8 @@ public class PlayerHealth : MonoBehaviour
         }
 
         currentHealth = Mathf.Max(0, currentHealth - damage);
-        nextDamageTime = Time.time + damageCooldown;
+        GameplayAudio.Play(this, 4);
+        nextDamageTime = Time.time + Mathf.Max(0f, damageCooldown);
 
         Debug.Log($"Player HP: {currentHealth}/{maxHealth}");
 

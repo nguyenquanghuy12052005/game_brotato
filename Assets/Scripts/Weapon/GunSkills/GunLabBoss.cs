@@ -54,9 +54,11 @@ internal sealed class GunLabBoss : MonoBehaviour
         Vector2 origin = bossBody.position;
         Vector2 aim = ((Vector2)player.position - origin).normalized;
         var mark = Telegraph(origin, origin + aim * 7f, 0.13f);
+        GameplayAudio.Play(this, 115, GameplayAudio.Phase.Windup);
         yield return new WaitForSeconds(0.62f);
         Destroy(mark.gameObject);
         if (!CanAttack) yield break;
+        GameplayAudio.Play(this, 115);
         for (int i = 0; i < 5; i++)
         {
             Vector2 heading = Quaternion.Euler(0, 0, (i - 2) * 13f) * aim;
@@ -101,9 +103,11 @@ internal sealed class GunLabBoss : MonoBehaviour
         float speed = movement.MoveSpeed * 3.2f;
         Vector2 end = ClampToArena(start + heading * (speed * duration));
         var mark = Telegraph(start, end, 0.55f);
+        GameplayAudio.Play(this, 115, GameplayAudio.Phase.Windup);
         yield return new WaitForSeconds(0.70f);
         Destroy(mark.gameObject);
         bool hit = false;
+        GameplayAudio.Play(this, 115, GameplayAudio.Phase.Travel);
         for (float elapsed = 0f; elapsed < duration && CanAttack; elapsed += Time.fixedDeltaTime)
         {
             Vector2 next = ClampToArena(bossBody.position + heading * (movement.MoveSpeed * 3.2f * Time.fixedDeltaTime));

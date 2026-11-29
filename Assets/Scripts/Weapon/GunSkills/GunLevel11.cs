@@ -228,6 +228,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator Fireball(EnemyHealth enemy, TargetState state)
     {
+        GameplayAudio.Play(this, 31, GameplayAudio.Phase.Windup);
         state.SunderPending = true;
         const float spacing = 0.16f;
         StartCoroutine(LaunchFireball(enemy, state));
@@ -242,6 +243,7 @@ internal sealed class GunLevel11 : MonoBehaviour
     {
         // Let the remaining pellets contribute before the flame starts.
         yield return new WaitForSeconds(0.12f);
+        GameplayAudio.Play(this, 32);
         const float reach = 5.4f;
         const float halfAngle = 30f;
         float sideGrowth = Mathf.Tan(halfAngle * Mathf.Deg2Rad);
@@ -274,7 +276,7 @@ internal sealed class GunLevel11 : MonoBehaviour
                     Vector2 delta = (Vector2)enemy.transform.position - origin;
                     float along = Vector2.Dot(delta, heading);
                     if (along >= 0f && along <= reach && Mathf.Abs(Vector2.Dot(delta, side)) <= along * sideGrowth)
-                        enemy.TakeDamage(tickDamage);
+                        weapon.ApplyCoreDamage(enemy, tickDamage);
                 }
             }
             yield return null;
@@ -321,6 +323,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         }
 
         const float duration = 0.55f;
+        GameplayAudio.Play(this, 31);
         Vector2 previous = origin;
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
         {
@@ -335,6 +338,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         }
         fx.transform.SetPositionAndRotation(destination, Quaternion.identity);
         Area(destination, 1.0f, 18 + ranks.z * 3);
+        GameplayAudio.Play(this, 31, GameplayAudio.Phase.Hit);
         if (Alive(target)) sunder.SunderUntil = Time.time + 5f;
         yield return NewAnimation(fx, clip, 43, 175, 70f);
         Destroy(fx.gameObject);
@@ -354,6 +358,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator Detonate(EnemyHealth enemy)
     {
+        GameplayAudio.Play(this, 33);
         const GunNewSkillArt.Clip clip = GunNewSkillArt.Clip.Fuse;
         const float fuseDelay = 21f / 32f;
         const float visualScale = 2f;
@@ -381,6 +386,7 @@ internal sealed class GunLevel11 : MonoBehaviour
             destination = enemy.transform.position;
             fx.transform.position = destination;
             Area(destination, 0.8f, 25 + 5 * ranks.y);
+            GameplayAudio.Play(this, 33, GameplayAudio.Phase.Hit);
             yield return NewAnimation(fx, clip, impactFrame, 53, impactFrame / fuseDelay);
         }
         Destroy(fx.gameObject);
@@ -389,6 +395,7 @@ internal sealed class GunLevel11 : MonoBehaviour
     private IEnumerator Echo(EnemyHealth enemy)
     {
         if (echoGun == null) yield break;
+        GameplayAudio.Play(this, 34, GameplayAudio.Phase.Windup);
         echoActive = true;
         const float duration = 3f, pairSpacing = 0.88f, wingOffset = 0.62f;
         const int pairCount = 3;
@@ -434,6 +441,7 @@ internal sealed class GunLevel11 : MonoBehaviour
             if (fire)
             {
                 weapon.FireEcho(leftPosition + leftAim * muzzleOffset, leftAim);
+                GameplayAudio.Play(this, 34);
                 weapon.FireEcho(rightPosition + rightAim * muzzleOffset, rightAim);
                 flashUntil = elapsed + 0.09f;
             }
@@ -450,6 +458,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator HealingCompanion()
     {
+        GameplayAudio.Play(this, 35);
         healActive = true;
         const float duration = 5f;
         const int healingPerSecond = 4;
@@ -471,7 +480,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         {
             while (nextHeal <= duration && elapsed >= nextHeal)
             {
+                int beforeHeal = arena.IntegratedHealth;
                 arena.RestorePracticeHealth(healingPerSecond);
+                if (arena.IntegratedHealth > beforeHeal) GameplayAudio.Play(this, 35, GameplayAudio.Phase.Hit);
                 nextHeal++;
             }
             if (elapsed >= duration) break;
@@ -531,6 +542,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator Sweep(Vector2 origin, Vector2 heading)
     {
+        GameplayAudio.Play(this, 30);
         const float reach = 5.2f;
         const float lengthScale = 1.33f;
         float halfWidth = 3.4f - ranks.y * 0.46f;
@@ -561,7 +573,8 @@ internal sealed class GunLevel11 : MonoBehaviour
                 float across = Mathf.Abs(Vector2.Dot(delta, new Vector2(-heading.y, heading.x)));
                 if (along < -0.2f || along > front || across > halfWidth * front / reach + 0.25f) continue;
                 hit.Add(enemy);
-                enemy.TakeDamage(22 + 5 * ranks.x);
+                weapon.ApplyCoreDamage(enemy, 22 + 5 * ranks.x);
+                GameplayAudio.Play(this, 30, GameplayAudio.Phase.Hit);
                 if (Alive(enemy) && ranks.z > 0 && enemy.TryGetComponent<GunSkillTargetEffects>(out var status))
                     status.Push(heading * (0.36f * ranks.z));
             }
@@ -571,6 +584,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator Rift(Vector2 origin, Vector2 heading)
     {
+        GameplayAudio.Play(this, 36);
         const float length = 8f;
         const float duration = 1.35f;
         origin.y = playerView != null && playerView.sprite != null
@@ -587,7 +601,7 @@ internal sealed class GunLevel11 : MonoBehaviour
                 foreach (EnemyHealth enemy in targets)
                 {
                     if (!Alive(enemy) || DistanceSquared(EnemyFootPosition(enemy), origin, end) > 0.50f * 0.50f) continue;
-                    enemy.TakeDamage(5 + 2 * ranks.x);
+                    weapon.ApplyCoreDamage(enemy, 5 + 2 * ranks.x);
                 }
                 nextTick += 0.23f;
             }
@@ -598,6 +612,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator BallLightning(EnemyHealth enemy, Vector2 heading)
     {
+        GameplayAudio.Play(this, 37);
         const float lifetime = 2.4f, tickInterval = 0.3f, flashDuration = 0.18f;
         const int tickCount = 8;
         int damage = 5 + ranks.x;
@@ -630,7 +645,7 @@ internal sealed class GunLevel11 : MonoBehaviour
             while (ticks < tickCount && elapsed >= (ticks + 0.5f) * tickInterval && Alive(enemy))
             {
                 ticks++;
-                enemy.TakeDamage(damage);
+                weapon.ApplyCoreDamage(enemy, damage);
             }
             if (elapsed >= lifetime || !Alive(enemy)) break;
 
@@ -655,6 +670,7 @@ internal sealed class GunLevel11 : MonoBehaviour
             if (ticks != previousTicks)
             {
                 lastStrike = elapsed;
+                GameplayAudio.Play(this, 37, GameplayAudio.Phase.Hit);
                 for (int i = 1; i < offsets.Length - 1; i++)
                     offsets[i] = (i % 2 == 0 ? 1f : -1f) * Random.Range(0.12f, 0.29f);
                 for (int i = 0; i < forks.Length; i++)
@@ -725,6 +741,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator SkyLance(Vector2 position)
     {
+        GameplayAudio.Play(this, 38);
         float radius = 0.85f + 0.17f * ranks.z;
         var fx = CreateVisual("Sky lance", position, Vector2.right, radius / 0.95f, radius / 0.95f);
         bool struck = false;
@@ -740,6 +757,7 @@ internal sealed class GunLevel11 : MonoBehaviour
             if (!struck && elapsed >= impactTime)
             {
                 struck = true;
+                GameplayAudio.Play(this, 38, GameplayAudio.Phase.Hit);
                 Area(position, radius, 38 + 6 * ranks.x, useFeet: true);
             }
             yield return null;
@@ -762,7 +780,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         {
             if (!Alive(enemy)) continue;
             Vector2 position = useFeet ? EnemyFootPosition(enemy) : (Vector2)enemy.transform.position;
-            if ((position - center).sqrMagnitude <= radius * radius) enemy.TakeDamage(damage);
+            if ((position - center).sqrMagnitude <= radius * radius) weapon.ApplyCoreDamage(enemy, damage);
         }
     }
 

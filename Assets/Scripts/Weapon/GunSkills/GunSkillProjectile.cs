@@ -10,8 +10,9 @@ internal struct GunShotEffects
     public GunCoreTwo.Volley CoreVolley;
     public bool Plasma;
     public bool Piercing;
+    public float PiercingDamageFraction;
     public int Ricochets;
-    public int Fragments;
+    public int ImpactAudio;
     public float Knockback;
     public int BlastDamage;
     public float BlastRadius;
@@ -89,20 +90,21 @@ public sealed class GunSkillProjectile : MonoBehaviour
         EnemyHealth enemy = other.GetComponentInParent<EnemyHealth>();
         if (enemy == null || enemy.CurrentHealth <= 0)
             return;
-        if (ricochetTarget != null && ricochetTarget.CurrentHealth > 0 && enemy != ricochetTarget)
-            return;
+        // A piercing shot can hit another enemy on the way to its selected bounce target.
+        bool passingEnemy = ricochetTarget != null && ricochetTarget.CurrentHealth > 0 && enemy != ricochetTarget;
+        if (passingEnemy && !effects.Piercing) return;
         if (!hitEnemies.Add(enemy.GetInstanceID()))
             return;
 
-        ricochetTarget = null;
+        if (!passingEnemy) ricochetTarget = null;
         Vector2 impact = enemy.transform.position;
-        enemy.TakeDamage(weapon.DamageAgainst(enemy, damage));
+        float damageFraction = effects.Piercing && hitEnemies.Count > 1 ? effects.PiercingDamageFraction : 1f;
+        weapon.ApplyDamage(enemy, damage, damageFraction);
+        int impactCue = effects.Piercing ? 25 : effects.ImpactAudio;
+        if (impactCue != 0) GameplayAudio.Play(this, impactCue, GameplayAudio.Phase.Hit, .78f);
         if (effects.Volley != null) weapon.RegisterHit(effects.Volley, enemy);
         if (effects.CoreVolley != null) coreTwo.Hit(effects.CoreVolley, enemy, direction, crossedPortal);
         if (effects.Plasma) coreTwo.ApplyPoison(effects.CoreVolley, enemy);
-
-        if (effects.Fragments > 0 && enemy.CurrentHealth == 0)
-            weapon.ScatterFrom(impact, effects.Fragments);
 
         if (enemy.CurrentHealth > 0 && (effects.Knockback > 0f || effects.SlowFraction > 0f) &&
             enemy.TryGetComponent<GunSkillTargetEffects>(out var targetEffects))
@@ -114,12 +116,13 @@ public sealed class GunSkillProjectile : MonoBehaviour
         if (effects.BlastDamage > 0)
             weapon.RocketBlast(impact, effects.BlastRadius, effects.BlastDamage, enemy);
 
-        if (remainingRicochets > 0)
+        if (!passingEnemy && remainingRicochets > 0)
         {
             ricochetTarget = FindNearestEnemy(impact);
             if (ricochetTarget != null)
             {
                 remainingRicochets--;
+                GameplayAudio.Play(this, 24, GameplayAudio.Phase.Travel);
                 Vector2 toTarget = (Vector2)ricochetTarget.transform.position - body.position;
                 if (toTarget.sqrMagnitude > 0.001f)
                     direction = toTarget.normalized;

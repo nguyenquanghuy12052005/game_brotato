@@ -106,6 +106,7 @@ public class EnemyMeleeAttack : MonoBehaviour
         attacking = true;
         nextAttackTime = Time.time + cooldown + windupTime;
         PlayState(AttackState);
+        GameplayAudio.Play(this, 109);
 
         yield return new WaitForSeconds(windupTime);
 

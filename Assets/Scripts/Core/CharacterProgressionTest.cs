@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 public sealed class CharacterProgressionTest : MonoBehaviour
 {
     private enum Path { Gun, Melee, Mage }
-    private enum Stage { Base, Branch, Passive, FirstCore, SecondCore, Ultimate, Complete }
+    private enum Stage { Base, Branch, BranchUpgrade, Passive, FirstCore, SecondCore, Ultimate }
 
     private struct Card
     {
@@ -23,16 +23,45 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
+    [System.Serializable]
+    private struct CardDescription
+    {
+        public string cardName;
+        [TextArea(2, 4)] public string description;
+    }
+
+    private struct DamageNumber
+    {
+        public string Text;
+        public Vector3 Origin;
+        public float StartedAt;
+        public bool Critical;
+    }
+
     [SerializeField] private GameObject gunRoot, meleeRoot, mageRoot;
+
+    [Header("Mô tả lõi")]
+    [SerializeField] private CardDescription[] coreDescriptions;
+
+    [Header("Số sát thương")]
+    [SerializeField, Min(.05f)] private float damageNumberLifetime = .7f;
+    [SerializeField, Min(0f)] private float damageNumberRise = .85f;
+    [SerializeField, Min(8)] private int damageNumberFontSize = 21;
+    [SerializeField] private Color damageNumberColor = new Color(1f, .89f, .50f);
+    private readonly List<DamageNumber> damageNumbers = new List<DamageNumber>(48);
+    private GUIStyle damageNumberStyle;
+    private int damageNumberSequence;
     private GunSkillTestArena gun;
     private MeleeController melee;
     private MageCombat mage;
     private MageLoadout mageLoadout;
     private MageUltimate mageUltimate;
     private PlayerHealth mageHealth;
+    private MageExperience experience;
     private PracticeTargetMode targetMode;
     private bool targetMenuOpen, targetsMove, sturdyTargets;
     private readonly EnemyHealth[] liveTargets = new EnemyHealth[8];
+    private readonly Queue<int> pendingChoiceLevels = new Queue<int>();
     private Transform liveTargetRoot, meleeTarget;
     private float? resetTargetsAt;
     private Texture2D icons;
@@ -40,44 +69,122 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private readonly int[] skills = { -1, -1, -1 };
     private readonly string[] skillNames = { "Chưa mở", "Chưa mở", "Chưa mở" };
     private readonly float[] nextCast = new float[3];
+    private readonly int[] passiveRanks = new int[4];
+    private int statLevels, branchStatLevels, appliedHealthBonus;
+    private float lifeStealCarry;
+    private const int PracticeContactDamage = 10;
     private static readonly string[] PathNames = { "Súng", "Cận chiến", "Pháp sư" };
     private static readonly string[] MeleeBranches = { "Sát thủ", "Đao sĩ", "Kiếm khí" };
-    private int level = 1, selectedBranch = -1;
+    private int selectedBranch = -1, activeChoiceLevel;
     private Stage stage;
     private Path? chosenPath;
     private bool choosing;
+    private bool gameOver;
+    private bool ownsPause;
     private float priorScale = 1f, openedAt;
-    private string passiveName = "Chưa mở";
+    private string passiveName;
     private string branchName = "Súng cơ bản";
     private GUIStyle title, label, button, small;
 
+    internal float MoveSpeedMultiplier => 1f + GameplayProgressionRules.MovementPerStatLevel * statLevels;
+    internal float DamageMultiplier => 1f + GameplayProgressionRules.DamagePerStatLevel * statLevels;
+    internal float AttackSpeedMultiplier => 1f;
+    internal float CriticalChance => chosenPath == Path.Gun && selectedBranch >= 0
+        ? Mathf.Clamp(GameplayProgressionRules.GunCriticalAtSelection +
+            GameplayProgressionRules.GunCriticalPerStatLevel * branchStatLevels,
+            0f, GameplayProgressionRules.GunCriticalMax) : 0f;
+    internal float LifeSteal => chosenPath == Path.Melee && selectedBranch >= 0
+        ? Mathf.Clamp(GameplayProgressionRules.MeleeLifeStealAtSelection +
+            GameplayProgressionRules.MeleeLifeStealPerStatLevel * branchStatLevels,
+            0f, GameplayProgressionRules.MeleeLifeStealMax) : 0f;
+
+    internal int ScaleCoreDamage(int damage) => damage <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(damage * DamageMultiplier));
+
+    internal int ScaleGunDamage(int damage, out bool critical)
+    {
+        int scaled = ScaleCoreDamage(damage);
+        float chance = CriticalChance;
+        critical = scaled > 0 && chance > 0f && Random.value < chance;
+        return critical
+            ? Mathf.CeilToInt(scaled * Mathf.Max(1f, GameplayProgressionRules.GunCriticalDamageMultiplier)) : scaled;
+    }
+
+    internal int CollectMeleeHeal(int healthLost)
+    {
+        float fraction = LifeSteal;
+        if (fraction <= 0f || healthLost <= 0) return 0;
+        lifeStealCarry += healthLost * fraction;
+        int heal = Mathf.FloorToInt(lifeStealCarry);
+        lifeStealCarry -= heal;
+        return heal;
+    }
+
+    internal int PassiveRank(int index) => passiveRanks[index];
 
     private void Awake()
     {
+        if (gameObject.scene.name == "Gameplay") gameObject.AddComponent<GameplayAudio>();
         gun = gunRoot.GetComponentInChildren<GunSkillTestArena>(true);
         melee = meleeRoot.GetComponentInChildren<MeleeController>(true);
         mage = mageRoot.GetComponentInChildren<MageCombat>(true);
         mageLoadout = mage.GetComponent<MageLoadout>();
         mageUltimate = mage.GetComponent<MageUltimate>();
         mageHealth = mage.GetComponent<PlayerHealth>();
+        experience = GetComponent<MageExperience>();
+        if (experience == null) experience = gameObject.AddComponent<MageExperience>();
+        experience.ConfigureCurve(GameplayProgressionRules.FirstLevelXp,
+            GameplayProgressionRules.XpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
+        experience.LevelReached += OnLevelReached;
         gun.Integrated = true;
         melee.Integrated = true;
         mage.Integrated = true;
+        targetsMove = true;
         icons = Resources.Load<Texture2D>("Magical/MageLevelUpIconsClean");
         gunRoot.SetActive(true);
     }
 
+    private void Start()
+    {
+        // GunSkillTestArena builds its player and targets in Awake; set the test's
+        // default moving-enemy mode only after that setup has completed.
+        gun.ConfigureIntegratedTargets(targetMode, targetsMove, sturdyTargets);
+        gun.SetIntegratedCoreStats(this);
+        melee.SetIntegratedCoreStats(this);
+        mage.SetIntegratedCoreStats(this);
+        ApplyLevelStats(1);
+    }
+
+    private void OnEnable()
+    {
+        EnemyHealth.Defeated += OnPracticeEnemyDied;
+        EnemyHealth.DamageApplied += OnPracticeEnemyDamaged;
+    }
+
     private void OnDisable()
     {
-        if (!choosing) return;
-        Time.timeScale = priorScale;
+        EnemyHealth.Defeated -= OnPracticeEnemyDied;
+        EnemyHealth.DamageApplied -= OnPracticeEnemyDamaged;
+        damageNumbers.Clear();
+        if (ownsPause || gameOver) Time.timeScale = priorScale;
+        ownsPause = false;
         choosing = false;
+        gameOver = false;
     }
 
     private void Update()
     {
+        if (gameOver) return;
         if (choosing) return;
+        if (PracticeHealth <= 0)
+        {
+            priorScale = Time.timeScale;
+            gameOver = true;
+            GameplayAudio.Play(this, 7, GameplayAudio.Phase.Hit);
+            Time.timeScale = 0f;
+            return;
+        }
         UpdatePracticeTargets();
+        ApplyPracticeContactDamage();
         if (chosenPath == null || selectedBranch < 0 || Keyboard.current == null) return;
         var keyboard = Keyboard.current;
         if (keyboard.qKey.wasPressedThisFrame) TryCast(0);
@@ -85,8 +192,194 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (keyboard.rKey.wasPressedThisFrame) TryCast(2);
     }
 
+    private void OnLevelReached(int reachedLevel)
+    {
+        pendingChoiceLevels.Enqueue(reachedLevel);
+        if (!choosing && !gameOver) ShowNextLevelChoice();
+    }
+
+    private void ShowNextLevelChoice()
+    {
+        while (pendingChoiceLevels.Count > 0 && !gameOver)
+        {
+            activeChoiceLevel = pendingChoiceLevels.Peek();
+            ApplyLevelStats(activeChoiceLevel);
+            stage = activeChoiceLevel switch
+            {
+                4 => Stage.Branch,
+                15 => Stage.FirstCore,
+                28 => Stage.SecondCore,
+                40 => Stage.Ultimate,
+                _ when chosenPath == Path.Gun && selectedBranch >= 0 &&
+                    GameplayProgressionRules.OffersGunBranchUpgrade(activeChoiceLevel) => Stage.BranchUpgrade,
+                _ => GameplayProgressionRules.OffersPassive(activeChoiceLevel) ? Stage.Passive : Stage.Base
+            };
+            if (stage != Stage.Base)
+            {
+                FillCards();
+                if (cards.Count > 0)
+                {
+                    GameplayAudio.Play(this, 17);
+                    targetMenuOpen = false;
+                    if (!ownsPause)
+                    {
+                        priorScale = Time.timeScale;
+                        ownsPause = true;
+                    }
+                    choosing = true;
+                    Time.timeScale = 0f;
+                    return;
+                }
+            }
+            pendingChoiceLevels.Dequeue();
+        }
+        if (ownsPause) Time.timeScale = priorScale;
+        ownsPause = false;
+    }
+
+    private void FinishLevelChoice()
+    {
+        cards.Clear();
+        pendingChoiceLevels.Dequeue();
+        if (stage is Stage.FirstCore or Stage.SecondCore or Stage.Ultimate) GameplayAudio.Play(this, 19);
+        choosing = false;
+        ShowNextLevelChoice();
+    }
+
+    private void ApplyLevelStats(int level)
+    {
+        if (!GameplayProgressionRules.GivesStats(level)) return;
+        statLevels++;
+        if (level > 4 && selectedBranch >= 0) branchStatLevels++;
+        RefreshLevelStats();
+    }
+
+    private void RefreshLevelStats()
+    {
+        if (chosenPath == null || chosenPath == Path.Gun) gun.SetIntegratedCoreStats(this);
+        else if (chosenPath == Path.Mage) mage.SetIntegratedCoreStats(this);
+
+        int baseHealth = PracticeMaximumHealth - appliedHealthBonus;
+        int targetBonus = Mathf.RoundToInt(baseHealth * GameplayProgressionRules.HealthPerStatLevel * statLevels);
+        int gained = targetBonus - appliedHealthBonus;
+        if (gained > 0 && PracticeHealth > 0)
+        {
+            switch (chosenPath)
+            {
+                case Path.Melee: melee.AddIntegratedBonusHealth(gained); break;
+                case Path.Mage: mageHealth.IncreaseMaximumHealthAndHeal(gained); break;
+                default: gun.AddIntegratedBonusHealth(gained); break;
+            }
+            appliedHealthBonus = targetBonus;
+        }
+
+        float bonusXp = chosenPath == Path.Mage && selectedBranch >= 0
+            ? GameplayProgressionRules.MageBonusXpAtSelection + GameplayProgressionRules.MageBonusXpPerStatLevel * branchStatLevels
+            : 0f;
+        experience.SetExperienceMultiplier(1f + bonusXp);
+    }
+
+    private GameObject ActiveCharacterRoot => chosenPath switch
+    {
+        Path.Melee => meleeRoot,
+        Path.Mage => mageRoot,
+        _ => gunRoot
+    };
+
+    private bool IsActivePracticeEnemy(EnemyHealth enemy)
+    {
+        if (enemy == null || enemy.gameObject.scene != gameObject.scene ||
+            !enemy.gameObject.activeInHierarchy || !enemy.transform.IsChildOf(ActiveCharacterRoot.transform))
+            return false;
+        EnemyHealth[] roster = chosenPath == null || chosenPath == Path.Gun ? gun.IntegratedTargets : liveTargets;
+        return System.Array.IndexOf(roster, enemy) >= 0;
+    }
+
+    private void OnPracticeEnemyDied(EnemyHealth enemy)
+    {
+        if (gameOver || experience.Level >= experience.LevelLimit || targetMode != PracticeTargetMode.Dummies ||
+            !IsActivePracticeEnemy(enemy)) return;
+        int reward = enemy.ExperienceReward >= 0 ? enemy.ExperienceReward
+            : Mathf.CeilToInt(enemy.MaxHealth * GameplayProgressionRules.XpPerEnemyHp);
+        if (reward <= 0) return;
+        experience.AddExperience(reward);
+        GameplayAudio.Play(this, 15);
+    }
+
+    private void OnPracticeEnemyDamaged(EnemyHealth enemy, int damage, bool critical)
+    {
+        if (!IsActivePracticeEnemy(enemy)) return;
+        var view = enemy.GetComponentInChildren<SpriteRenderer>();
+        Vector3 origin = view != null ? view.bounds.center : enemy.transform.position;
+        origin.y = view != null ? view.bounds.max.y + .12f : origin.y + .45f;
+        origin.x += ((damageNumberSequence++ % 5) - 2) * .14f;
+        if (damageNumbers.Count == 48) damageNumbers.RemoveAt(0);
+        damageNumbers.Add(new DamageNumber
+        {
+            Text = damage.ToString(), Origin = origin, StartedAt = Time.time, Critical = critical
+        });
+    }
+
+    private void DrawDamageNumbers()
+    {
+        if (Event.current.type != EventType.Repaint || damageNumbers.Count == 0) return;
+        Camera camera = ActiveCharacterRoot.GetComponentInChildren<Camera>();
+        if (camera == null) return;
+        damageNumberStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        damageNumberStyle.fontSize = damageNumberFontSize;
+        for (int i = damageNumbers.Count - 1; i >= 0; i--)
+        {
+            DamageNumber number = damageNumbers[i];
+            float progress = (Time.time - number.StartedAt) / Mathf.Max(.05f, damageNumberLifetime);
+            if (progress >= 1f)
+            {
+                damageNumbers.RemoveAt(i);
+                continue;
+            }
+            Vector3 screen = camera.WorldToScreenPoint(number.Origin + Vector3.up * (progress * damageNumberRise));
+            if (screen.z <= 0f || !camera.pixelRect.Contains(screen)) continue;
+            float opacity = Mathf.Clamp01((1f - progress) * 3f);
+            var rect = new Rect(screen.x - 45f, Screen.height - screen.y - 18f, 90f, 36f);
+            damageNumberStyle.normal.textColor = new Color(0f, 0f, 0f, opacity);
+            GUI.Label(new Rect(rect.x + 1f, rect.y + 2f, rect.width, rect.height), number.Text, damageNumberStyle);
+            Color color = number.Critical ? new Color(1f, .62f, .24f) : damageNumberColor;
+            color.a *= opacity;
+            damageNumberStyle.normal.textColor = color;
+            GUI.Label(rect, number.Text, damageNumberStyle);
+
+            if (number.Critical)
+            {
+                float textWidth = damageNumberStyle.CalcSize(new GUIContent(number.Text)).x;
+                var iconCenter = new Vector2(rect.center.x + textWidth * .5f + 7f, rect.center.y);
+                Matrix4x4 previousMatrix = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f, iconCenter);
+                Fill(new Rect(iconCenter.x - 3.5f, iconCenter.y - 3.5f, 7f, 7f), color);
+                GUI.matrix = previousMatrix;
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (experience != null) experience.LevelReached -= OnLevelReached;
+        if (ownsPause) Time.timeScale = priorScale;
+    }
+
     private bool UsesGunTargets => selectedBranch < 0 || chosenPath == Path.Gun;
-    private int PracticeHealth => chosenPath == Path.Mage ? mageHealth.CurrentHealth : melee.IntegratedHealth;
+    private int PracticeHealth => chosenPath switch
+    {
+        Path.Gun => gun.IntegratedHealth,
+        Path.Melee => melee.IntegratedHealth,
+        Path.Mage => mageHealth.CurrentHealth,
+        _ => gun.IntegratedHealth
+    };
+    private int PracticeMaximumHealth => chosenPath switch
+    {
+        Path.Gun => gun.IntegratedMaximumHealth,
+        Path.Melee => melee.IntegratedMaximumHealth,
+        Path.Mage => mageHealth.MaxHealth,
+        _ => gun.IntegratedMaximumHealth
+    };
 
     private void UpdatePracticeTargets()
     {
@@ -103,6 +396,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void ResetPracticeTargets()
     {
+        damageNumbers.Clear();
         resetTargetsAt = null;
         if (UsesGunTargets)
         {
@@ -147,6 +441,56 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         else mageHealth.TakeDamage(damage);
     }
 
+    private void ApplyPracticeContactDamage()
+    {
+        if (chosenPath == null || targetMode == PracticeTargetMode.AttackingBoss || PracticeHealth <= 0)
+            return;
+
+        Bounds playerBounds = chosenPath switch
+        {
+            Path.Gun => gun.IntegratedPlayerBounds,
+            Path.Melee => melee.IntegratedActorBounds,
+            Path.Mage => GetMageBounds(),
+            _ => default
+        };
+
+        EnemyHealth[] contactTargets = chosenPath == Path.Gun ? gun.IntegratedTargets : liveTargets;
+        foreach (EnemyHealth enemy in contactTargets)
+        {
+            if (enemy == null || enemy.CurrentHealth <= 0 || !enemy.gameObject.activeInHierarchy) continue;
+            Collider2D enemyCollider = enemy.GetComponent<Collider2D>();
+            if (enemyCollider == null || !enemyCollider.enabled || !OverlapsIn2D(playerBounds, enemyCollider.bounds)) continue;
+
+            Vector2 source = enemy.transform.position;
+            switch (chosenPath)
+            {
+                case Path.Gun:
+                    if (gun.IntegratedPlayerHealth != null)
+                        gun.IntegratedPlayerHealth.TakeDamage(PracticeContactDamage);
+                    break;
+                case Path.Melee:
+                    melee.ReceiveIntegratedHit(source, PracticeContactDamage);
+                    break;
+                case Path.Mage:
+                    mageHealth.TakeDamage(PracticeContactDamage);
+                    break;
+            }
+            return;
+        }
+    }
+
+    private Bounds GetMageBounds()
+    {
+        Collider2D collider = mage.GetComponent<Collider2D>();
+        return collider != null
+            ? collider.bounds
+            : new Bounds(mage.transform.position, Vector3.one * 0.5f);
+    }
+
+    private static bool OverlapsIn2D(Bounds first, Bounds second) =>
+        Mathf.Abs(first.center.x - second.center.x) <= first.extents.x + second.extents.x &&
+        Mathf.Abs(first.center.y - second.center.y) <= first.extents.y + second.extents.y;
+
     private bool TryCast(int slot)
     {
         if (choosing || skills[slot] < 0 || Time.time < nextCast[slot]) return false;
@@ -156,11 +500,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         {
             case Path.Gun:
                 fired = gun.UseIntegratedSkill(slot, choice);
-                if (fired && slot != 2) nextCast[slot] = Time.time + (slot == 0 ? 4f : 6f);
+                if (fired && slot != 2)
+                    nextCast[slot] = Time.time + (slot == 0 ? GameplayProgressionRules.GunCoreOneCooldown : GameplayProgressionRules.GunCoreTwoCooldown);
                 return fired;
             case Path.Melee:
                 fired = melee.UseIntegratedSkill(slot, choice);
-                if (fired) nextCast[slot] = Time.time + (slot == 2 ? 12f : 5f);
+                if (fired)
+                    nextCast[slot] = Time.time + (slot == 2 ? GameplayProgressionRules.MeleeUltimateCooldown :
+                        slot == 0 ? GameplayProgressionRules.MeleeCoreOneCooldown : GameplayProgressionRules.MeleeCoreTwoCooldown);
                 return fired;
             case Path.Mage:
                 return slot == 2 ? mageUltimate.TryCast() : mage.UseIntegratedStarter(choice);
@@ -169,40 +516,49 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
-    private void OpenNextStage()
-    {
-        if (choosing || stage == Stage.Complete) return;
-        targetMenuOpen = false;
-        level++;
-        stage++;
-        priorScale = Time.timeScale;
-        Time.timeScale = 0f;
-        choosing = true;
-        FillCards();
-    }
-
     private void Choose(Card card)
     {
         if (!choosing) return;
+        GameplayAudio.Play(this, 18);
         int choice = card.Choice;
         switch (stage)
         {
             case Stage.Branch:
                 if (chosenPath == null)
                 {
+                    damageNumbers.Clear();
                     chosenPath = (Path)choice;
+                    if (chosenPath != Path.Gun) appliedHealthBonus = 0;
+                    ActivatePath();
                     FillCards();
                     return;
                 }
+                damageNumbers.Clear();
                 selectedBranch = choice;
                 branchName = card.Name;
                 ActivateBranch(choice);
+                RefreshLevelStats();
+                break;
+            case Stage.BranchUpgrade:
+                gun.UpgradeIntegratedBranch(choice);
                 break;
             case Stage.Passive:
-                passiveName = card.Name;
-                if (chosenPath == Path.Gun) gun.SetIntegratedPassive(choice);
-                else if (chosenPath == Path.Melee) melee.SetIntegratedPassive(choice);
-                else mageLoadout.SetCore(choice, true);
+                int rank = ++passiveRanks[choice];
+                if (chosenPath == Path.Gun)
+                {
+                    gun.SetIntegratedPassive(choice, rank);
+                    var names = new List<string>(GunSkillTestArena.PassiveCount);
+                    for (int i = 0; i < GunSkillTestArena.PassiveCount; i++)
+                        if (passiveRanks[i] > 0)
+                            names.Add($"{GunSkillTestArena.PassiveChoice(i)} ({passiveRanks[i]})");
+                    passiveName = string.Join(" · ", names);
+                }
+                else
+                {
+                    passiveName = $"{card.Name} · bậc {rank}";
+                    if (chosenPath == Path.Melee) melee.SetIntegratedPassive(choice);
+                    else mageLoadout.SetCore(choice, true);
+                }
                 break;
             case Stage.FirstCore:
             case Stage.SecondCore:
@@ -210,16 +566,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 int slot = (int)stage - (int)Stage.FirstCore;
                 skills[slot] = choice;
                 skillNames[slot] = card.Name;
-                if (stage == Stage.Ultimate)
-                {
-                    if (chosenPath == Path.Mage) mageLoadout.SelectUltimate((MageUltimateKind)choice);
-                    stage = Stage.Complete;
-                }
+                if (stage == Stage.Ultimate && chosenPath == Path.Mage)
+                    mageLoadout.SelectUltimate((MageUltimateKind)choice);
                 break;
         }
-        choosing = false;
-        cards.Clear();
-        Time.timeScale = priorScale;
+        FinishLevelChoice();
     }
 
     private void ActivateBranch(int choice)
@@ -246,6 +597,32 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
+    private void ActivatePath()
+    {
+        targetsMove = true;
+        gunRoot.SetActive(chosenPath == Path.Gun);
+        meleeRoot.SetActive(chosenPath == Path.Melee);
+        mageRoot.SetActive(chosenPath == Path.Mage);
+
+        switch (chosenPath)
+        {
+            case Path.Gun:
+                gun.SetIntegratedBranch(0);
+                ResetPracticeTargets();
+                break;
+            case Path.Melee:
+                melee.ConfigureIntegratedBranch(0);
+                ResetPracticeTargets();
+                break;
+            case Path.Mage:
+                mageLoadout.SelectElement(MageElement.Fire);
+                for (int i = 0; i < 4; i++) mageLoadout.SetCore(i, false);
+                for (int i = 0; i < 3; i++) mageLoadout.SetTier(i, 0);
+                ResetPracticeTargets();
+                break;
+        }
+    }
+
     private void FillCards()
     {
         openedAt = Time.unscaledTime;
@@ -261,6 +638,37 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             case Path.Melee: FillMeleeCards(); break;
             case Path.Mage: FillMageCards(); break;
         }
+        if (stage != Stage.Branch) LimitCoreOffers();
+        for (int i = 0; i < cards.Count; i++)
+        {
+            Card card = cards[i];
+            string detail = card.Detail;
+            if (coreDescriptions != null)
+                foreach (CardDescription entry in coreDescriptions)
+                {
+                    if (entry.cardName != card.Name || string.IsNullOrWhiteSpace(entry.description)) continue;
+                    detail = entry.description;
+                    break;
+                }
+            if (stage == Stage.Passive)
+                detail = $"Bậc {passiveRanks[card.Choice] + 1}\n{detail}";
+            cards[i] = new Card(card.Choice, card.Name, detail, card.Icon);
+        }
+    }
+
+    private void LimitCoreOffers()
+    {
+        const int offerCount = 3;
+        if (cards.Count <= offerCount) return;
+
+        // Partial shuffle keeps each card unique during this choice.
+        for (int i = 0; i < offerCount; i++)
+        {
+            int other = Random.Range(i, cards.Count);
+            (cards[i], cards[other]) = (cards[other], cards[i]);
+        }
+
+        cards.RemoveRange(offerCount, cards.Count - offerCount);
     }
 
     private void FillGunCards()
@@ -268,7 +676,27 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         switch (stage)
         {
             case Stage.Branch: AddCards(3, GunSkillTestArena.BranchChoice); break;
-            case Stage.Passive: AddCards(3, GunSkillTestArena.PassiveChoice); break;
+            case Stage.BranchUpgrade:
+                for (int i = 0; i < GunSkillTestArena.BranchUpgradeCount; i++)
+                {
+                    int rank = gun.BranchUpgradeRank(i);
+                    if (rank >= GunSkillTestArena.MaxBranchUpgradeRank) continue;
+                    cards.Add(new Card(i, GunSkillTestArena.BranchUpgradeName(selectedBranch, i),
+                        $"Bậc {rank} → {rank + 1}/{GunSkillTestArena.MaxBranchUpgradeRank}"));
+                }
+                break;
+            case Stage.Passive:
+                int ricochetChoice = GunSkillTestArena.RicochetChoice;
+                int piercingChoice = GunSkillTestArena.PiercingChoice;
+                int ricochetRank = PassiveRank(ricochetChoice) + 1;
+                float piercingFraction = GameplayProgressionRules.GunPiercingDamageFraction(PassiveRank(piercingChoice) + 1);
+                int scatterChoice = GunSkillTestArena.DeathScatterChoice;
+                int fragments = GameplayProgressionRules.GunScatterBaseFragments + PassiveRank(scatterChoice);
+                cards.Add(new Card(ricochetChoice, GunSkillTestArena.PassiveChoice(ricochetChoice), $"Nảy sang tối đa {ricochetRank} quái khác."));
+                cards.Add(new Card(piercingChoice, GunSkillTestArena.PassiveChoice(piercingChoice), $"Từ quái thứ hai, mỗi quái nhận {piercingFraction:P1} sát thương."));
+                cards.Add(new Card(scatterChoice, GunSkillTestArena.PassiveChoice(scatterChoice),
+                    $"Mỗi quái chết bung ra {fragments} viên. Dùng cùng bị động khác."));
+                break;
             case Stage.FirstCore: AddCards(3, i => GunSkillTestArena.FirstCoreChoice(selectedBranch, i)); break;
             case Stage.SecondCore: AddCards(2, i => GunSkillTestArena.SecondCoreChoice(selectedBranch, i)); break;
             case Stage.Ultimate: AddCards(4, GunSkillTestArena.UltimateChoice); break;
@@ -297,8 +725,6 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         {
             for (int i = 0; i < 4; i++)
             {
-                // The movement-speed core stays outside this animation-only test.
-                if (selectedBranch == (int)MageElement.Light && i == 2) continue;
                 cards.Add(new Card(i, MageLevelProgression.CoreNames[selectedBranch][i],
                     MageLevelProgression.CoreDescriptions[selectedBranch][i], 12 + selectedBranch * 4 + i));
             }
@@ -321,34 +747,106 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         for (int i = 0; i < count; i++) cards.Add(new Card(i, name(i), icon: firstIcon < 0 ? -1 : firstIcon + i));
     }
 
+    private string SkillStatus(int slot)
+    {
+        int choice = skills[slot];
+        if (choice < 0) return skillNames[slot];
+        if (chosenPath == Path.Gun && slot == 2)
+            return $"{skillNames[slot]} · {gun.IntegratedUltimateStatus(choice)}";
+        if (chosenPath == Path.Mage && slot == 2 && mageUltimate.IsChargingOrb)
+            return $"{skillNames[slot]} · R để phóng";
+        float remaining = chosenPath == Path.Mage
+            ? (slot == 2 ? mageUltimate.Remaining : mage.IntegratedStarterRemaining(choice))
+            : Mathf.Max(0f, nextCast[slot] - Time.time);
+        return $"{skillNames[slot]} · {(remaining > 0f ? $"{remaining:0.0}s" : "Sẵn sàng")}";
+    }
+
     private void OnGUI()
     {
         title ??= Style(GUI.skin.label, 24, FontStyle.Bold);
         label ??= Style(GUI.skin.label, 15, FontStyle.Normal);
         button ??= Style(GUI.skin.button, 14, FontStyle.Bold);
         small ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 13 };
-        if (choosing) { DrawCards(); return; }
-        string health = UsesGunTargets ? "" : $" · HP {PracticeHealth}";
-        GUI.Box(new Rect(10, 10, Mathf.Min(Screen.width - 20, 360), 108),
-            $"Cấp {level} · {branchName}{health}\nBị động: {passiveName}\nQ: {skillNames[0]}\nE: {skillNames[1]}\nR: {skillNames[2]}", small);
-        if (chosenPath == Path.Melee)
-            GUI.Label(new Rect(10, 120, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
-        if (stage != Stage.Complete && GUI.Button(new Rect(Screen.width - 158, 10, 148, 34), "Thử lên cấp"))
+        if (gameOver)
         {
-            OpenNextStage();
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .02f, .06f, .86f));
+            GUI.Box(new Rect(Screen.width / 2f - 180f, Screen.height / 2f - 66f, 360f, 132f), "GAME OVER", title);
+            if (GUI.Button(new Rect(Screen.width / 2f - 90f, Screen.height / 2f + 20f, 180f, 34f), "Chơi lại", button))
+                ReloadGameplay();
             return;
         }
+        DrawDamageNumbers();
+        if (choosing) { DrawCards(); return; }
+        string health = $" · HP {PracticeHealth}/{PracticeMaximumHealth}";
+        string branchStat = chosenPath switch
+        {
+            Path.Gun => $" · Chí mạng {CriticalChance:P0}",
+            Path.Melee => $" · Hút máu {LifeSteal:P0}",
+            _ => ""
+        };
+        string xp = experience.Level >= experience.LevelLimit
+            ? $"Cấp {experience.Level} · Tối đa"
+            : $"Cấp {experience.Level} · EXP {experience.CurrentExperience}/{experience.ExperienceToNextLevel}" +
+              (experience.ExperienceMultiplier > 1f ? $" · ×{experience.ExperienceMultiplier:0.##}" : "");
+        GUI.Box(new Rect(10, 10, Mathf.Min(Screen.width - 20, 360), 126),
+            $"{xp}\n{branchName}{health}{branchStat}\nBị động: {passiveName ?? "Chưa mở"}\nQ: {SkillStatus(0)}\nE: {SkillStatus(1)}\nR: {SkillStatus(2)}", small);
+        if (chosenPath == Path.Melee)
+            GUI.Label(new Rect(10, 138, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
         if (GUI.Button(new Rect(Screen.width - 158, 49, 148, 34), "Chơi lại"))
         {
-#if UNITY_EDITOR
-            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
-                gameObject.scene.path, new LoadSceneParameters(LoadSceneMode.Single));
-#else
-            SceneManager.LoadScene(gameObject.scene.path);
-#endif
+            ReloadGameplay();
             return;
         }
         DrawTargetMenu();
+#if UNITY_EDITOR
+        DrawEditorExperienceControls();
+#endif
+    }
+
+#if UNITY_EDITOR
+    private void DrawEditorExperienceControls()
+    {
+        float y = Screen.height - 36f;
+        if (GUI.Button(new Rect(10, y, 82, 28), "+1 EXP")) experience.AddExperience(1);
+        if (GUI.Button(new Rect(98, y, 104, 28), "Đủ ngưỡng"))
+        {
+            int needed = experience.ExperienceToNextLevel - experience.CurrentExperience;
+            if (needed > 0) experience.AddExperience(BaseAmountForAward(needed));
+        }
+        if (GUI.Button(new Rect(208, y, 122, 28), "Dư 3 cấp"))
+        {
+            int needed = 0;
+            int level = experience.Level;
+            int carry = experience.CurrentExperience;
+            for (int i = 0; i < 3 && level < experience.LevelLimit; i++, level++)
+            {
+                needed += experience.RequiredExperienceForLevel(level) - carry;
+                carry = 0;
+            }
+            if (needed > 0) experience.AddExperience(BaseAmountForAward(needed + 2));
+        }
+    }
+
+    private int BaseAmountForAward(int actualExperience)
+    {
+        for (int amount = 1; amount < 100000; amount++)
+            if (Mathf.Max(1, Mathf.RoundToInt(amount * experience.ExperienceMultiplier)) == actualExperience)
+                return amount;
+        for (int amount = 1; amount < 100000; amount++)
+            if (Mathf.Max(1, Mathf.RoundToInt(amount * experience.ExperienceMultiplier)) > actualExperience)
+                return amount;
+        return actualExperience;
+    }
+#endif
+
+    private void ReloadGameplay()
+    {
+#if UNITY_EDITOR
+        UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
+            gameObject.scene.path, new LoadSceneParameters(LoadSceneMode.Single));
+#else
+        SceneManager.LoadScene(gameObject.scene.path);
+#endif
     }
 
     private void DrawTargetMenu()
@@ -396,11 +894,12 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         float left = (Screen.width - width) / 2f;
         float top = (Screen.height - height) / 2f + (1f - appear) * 22f;
         Fill(new Rect(left, top, width, height), new Color(.06f, .08f, .14f));
-        GUI.Label(new Rect(left, top + 11f, width, 34f), $"LÊN CẤP {level}", title);
+        GUI.Label(new Rect(left, top + 11f, width, 34f), $"LÊN CẤP {activeChoiceLevel}", title);
         string instruction = stage switch
         {
             Stage.Branch => chosenPath == null ? "Chọn hệ" : "Chọn chuyên nhánh",
             Stage.Passive => "Chọn kỹ năng bị động",
+            Stage.BranchUpgrade => $"Chọn lõi nâng cấp {branchName}",
             Stage.FirstCore => "Chọn Lõi 1 · Q",
             Stage.SecondCore => "Chọn Lõi 2 · E",
             _ => "Chọn chiêu cuối · R"

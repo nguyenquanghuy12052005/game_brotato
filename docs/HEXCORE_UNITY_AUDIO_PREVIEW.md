@@ -39,3 +39,11 @@ Mở [AudioPreviewScene](../Assets/Scenes/AudioPreviewScene.unity) trong Unity *
 - Đã đối chiếu 146 mục, 10 nhóm và 1.557 đường dẫn WAV với thư viện. Các scene nguồn chính trùng byte với bản sao trước khi dựng. Build Settings không gọi Studio.
 - Unity 6000.3.22f1 Direct3D 11 đã chạy Play Mode trên bản sao. Đã chọn và lấy mẫu sân minh họa cho cả 146 mục. Test phát WAV đại diện xác nhận điểm đáp Thiên Vẫn, đợt kiếm Tam Thiên ở 0,5×, đổi biến thể, phát hụt, tắt VFX/Animation/Dummy trên Vạn Ảnh, cùng luồng Súng, Mage, Forest, đổi nhạc và UI. Đã xem ảnh render sân Thiên Vẫn tại mốc đáp.
 - Cần xác minh thủ công các mốc hình/tiếng chưa có neo riêng, cân âm bằng tai và timing sau khi đưa cue vào gameplay.
+
+## Phát âm trong Gameplay
+
+Gameplay lấy biến thể đầu của cue AudioPreview. Các lớp được nhập vào `Assets/Resources/GameplayAudio/` theo ID và giai đoạn. Các lớp ngắn bắt đầu gần mốc được đánh dấu trong catalog. Các loop rời của Lốc lửa, Pháo đài và Lồng đạn chạy theo vòng đời VFX, kể cả khi tạm dừng.
+
+Âm bắn vang ở nòng hoặc từng viên SMG. Tiếng đạn nảy, xuyên, vụ nổ và chạm mục tiêu theo callback gameplay. Cận chiến dùng ID kỹ năng nguồn cùng nhịp clip, tiếng trúng và bị động theo đối tượng nhận sát thương. Pháp sư phát âm theo từng phép, thời điểm hiệu ứng và điều kiện proc. Lên cấp, thẻ và boss có cue tại các điểm tương ứng. Di chuyển thường trong Gameplay không phát tiếng bước chân. Gameplay giữ một AudioListener xuyên suốt các camera nhân vật.
+
+Roslyn runtime và Editor biên dịch qua. Đã đối chiếu thư viện âm và các cặp ID/giai đoạn, đồng thời so 24 ID nguồn Cận chiến với AudioPreview. Chờ nghe cân âm và xác nhận timing trực tiếp trong Game View. Project đang mở trong Unity nên chưa chạy một phiên Play Mode riêng.

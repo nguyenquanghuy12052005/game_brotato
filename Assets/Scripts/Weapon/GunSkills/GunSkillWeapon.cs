@@ -3,7 +3,15 @@ using UnityEngine;
 
 public sealed class GunSkillWeapon : MonoBehaviour
 {
+    private const float BasicShotInterval = 0.5f;
+    private const float ShotgunShotInterval = 1.25f;
+    private const float RocketShotInterval = 1.75f;
+    private const float ShotgunDamageMultiplier = 1.25f;
+    private const float RocketDamageMultiplier = 1.75f;
     private const float BurstSpacing = 0.32f;
+    internal static float ShotgunSpreadAngle(int rank) =>
+        60f - 15f * Mathf.Min(rank, 3) - 5f * Mathf.Max(0, rank - 3);
+
     private const int BaseDamage = 10;
     private Sprite bulletSprite;
     private Sprite piercingSprite;
@@ -23,7 +31,8 @@ public sealed class GunSkillWeapon : MonoBehaviour
     private Material material;
     private Transform muzzle;
     private Transform effects;
-    private GunSkill skill;
+    private int ricochetRank;
+    private int piercingRank;
     private GunBranch branch;
     private Vector3Int ranks;
     private GunLevel11 level11;
@@ -31,9 +40,12 @@ public sealed class GunSkillWeapon : MonoBehaviour
     private GunCoreTwo.Volley coreBurstVolley;
     private GunLevel11.Volley burstVolley;
     private int burstRemaining;
-    private Vector2 burstDirection;
     private float nextShot;
     private float nextBurstRound;
+    private CharacterProgressionTest coreStats;
+
+    internal void SetIntegratedCoreStats(CharacterProgressionTest stats) => coreStats = stats;
+    private float AttackSpeedMultiplier => coreStats != null ? coreStats.AttackSpeedMultiplier : 1f;
 
     public void Setup(Transform firePoint, Transform effectsRoot, Material spriteMaterial,
         Sprite basic, Sprite piercing)
@@ -187,10 +199,11 @@ public sealed class GunSkillWeapon : MonoBehaviour
         foreach (var sprite in frames) Destroy(sprite);
     }
 
-    public void Select(GunSkill effect, GunBranch firingMode, Vector3Int upgradeRanks)
+    internal void Select(int ricochet, int piercing, GunBranch firingMode, Vector3Int upgradeRanks)
     {
-        if (effect == skill && firingMode == branch && upgradeRanks == ranks) return;
-        skill = effect;
+        if (ricochet == ricochetRank && piercing == piercingRank && firingMode == branch && upgradeRanks == ranks) return;
+        ricochetRank = ricochet;
+        piercingRank = piercing;
         branch = firingMode;
         ranks = upgradeRanks;
         ResetShots();
@@ -213,6 +226,20 @@ public sealed class GunSkillWeapon : MonoBehaviour
     internal void SetLevel11(GunLevel11 prototype) => level11 = prototype;
     internal int DamageAgainst(EnemyHealth enemy, int damage) =>
         level11 != null ? level11.DamageAgainst(enemy, damage) : damage;
+    internal void ApplyDamage(EnemyHealth enemy, int damage, float damageFraction)
+    {
+        if (enemy == null || enemy.CurrentHealth <= 0 || damage <= 0) return;
+        ApplyCoreDamage(enemy, DamageAgainst(enemy, damage), damageFraction);
+    }
+
+    internal void ApplyCoreDamage(EnemyHealth enemy, int damage, float damageFraction = 1f)
+    {
+        if (enemy == null || enemy.CurrentHealth <= 0 || damage <= 0) return;
+        bool critical = false;
+        int adjusted = coreStats != null ? coreStats.ScaleGunDamage(damage, out critical) : damage;
+        if (damageFraction < 1f) adjusted = Mathf.CeilToInt(adjusted * damageFraction);
+        enemy.TakeDamage(adjusted, critical);
+    }
     internal void RegisterHit(GunLevel11.Volley volley, EnemyHealth enemy) => level11?.Hit(volley, enemy);
 
     internal void FireEcho(Vector2 position, Vector2 heading) =>
@@ -232,13 +259,13 @@ public sealed class GunSkillWeapon : MonoBehaviour
         {
             if (Time.time >= nextBurstRound)
             {
-                FireRound(burstDirection, burstVolley, coreBurstVolley);
+                FireRound(muzzle.right, burstVolley, coreBurstVolley);
                 burstRemaining--;
-                nextBurstRound = Time.time + BurstSpacing;
+                nextBurstRound = Time.time + BurstSpacing / AttackSpeedMultiplier;
                 if (burstRemaining == 0)
                 {
                     if (ranks.y > 0 && grenadeArt != null) ThrowSmgGrenades(aimPoint);
-                    nextShot = Time.time + 1.20f;
+                    nextShot = Time.time + 1.20f / AttackSpeedMultiplier;
                 }
             }
             return;
@@ -250,9 +277,10 @@ public sealed class GunSkillWeapon : MonoBehaviour
         {
             case GunBranch.Spread:
                 int count = 3 + ranks.x;
+            GameplayAudio.Play(this, 21);
                 var spreadVolley = level11?.BeginVolley(muzzle.position, heading, count);
                 var coreSpreadVolley = coreTwo?.BeginVolley();
-                float halfAngle = (60f - 15f * ranks.y) * 0.5f;
+                float halfAngle = ShotgunSpreadAngle(ranks.y) * 0.5f;
                 for (int i = 0; i < count; i++)
                 {
                     float angle = Mathf.Lerp(-halfAngle, halfAngle, i / (float)(count - 1));
@@ -260,19 +288,19 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 }
                 if (shotgunFlash != null)
                     StartCoroutine(PlayMuzzleFlash("Shotgun muzzle flash", shotgunFlash, muzzle.position, heading, 60f));
-                nextShot = Time.time + 2.60f;
+                nextShot = Time.time + ShotgunShotInterval / AttackSpeedMultiplier;
                 break;
             case GunBranch.Burst:
                 int burstCount = 5 + 2 * ranks.z;
                 burstVolley = level11?.BeginVolley(muzzle.position, heading, burstCount);
                 coreBurstVolley = coreTwo?.BeginVolley();
                 FireRound(heading, burstVolley, coreBurstVolley);
-                burstDirection = heading;
                 burstRemaining = burstCount - 1;
-                nextBurstRound = Time.time + BurstSpacing;
+                nextBurstRound = Time.time + BurstSpacing / AttackSpeedMultiplier;
                 break;
             case GunBranch.Piercing:
                 int rocketCount = 1 + ranks.z;
+            GameplayAudio.Play(this, 23);
                 var rocketVolley = level11?.BeginVolley(muzzle.position, heading, rocketCount);
                 var coreRocketVolley = coreTwo?.BeginVolley();
                 for (int i = 0; i < rocketCount; i++)
@@ -282,11 +310,11 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 }
                 if (rocketFlash != null)
                     StartCoroutine(PlayMuzzleFlash("Rocket muzzle flash", rocketFlash, muzzle.position, heading, 90f));
-                nextShot = Time.time + 0.80f;
+                nextShot = Time.time + RocketShotInterval / AttackSpeedMultiplier;
                 break;
             default:
                 FireRound(heading, level11?.BeginVolley(muzzle.position, heading, 1), coreTwo?.BeginVolley());
-                nextShot = Time.time + 0.20f;
+                nextShot = Time.time + BasicShotInterval / AttackSpeedMultiplier;
                 break;
         }
     }
@@ -297,14 +325,24 @@ public sealed class GunSkillWeapon : MonoBehaviour
         bool isRocket = branch == GunBranch.Piercing;
         bool isPlasma = isBurst && coreTwo != null && coreTwo.PlasmaRound(coreVolley);
         bool isIce = isBurst && ranks.x > 0;
+        if (branch == GunBranch.Basic) GameplayAudio.Play(this, 20);
+        else if (isBurst) GameplayAudio.Play(this, isPlasma ? 41 : isIce ? 28 : 22);
+        bool canPierce = piercingRank > 0;
         var effectsOnHit = new GunShotEffects
         {
             Volley = volley,
             CoreVolley = coreVolley,
             Plasma = isPlasma,
-            Piercing = skill == GunSkill.Piercing,
-            Ricochets = skill == GunSkill.Ricochet ? 1 : 0,
-            Fragments = skill == GunSkill.DeathScatter ? 3 : 0,
+            Piercing = canPierce,
+            PiercingDamageFraction = canPierce ? GameplayProgressionRules.GunPiercingDamageFraction(piercingRank) : 1f,
+            Ricochets = ricochetRank,
+            ImpactAudio = branch switch
+            {
+                GunBranch.Spread => 21,
+                GunBranch.Burst => isIce && !isPlasma ? 28 : 22,
+                GunBranch.Piercing => 23,
+                _ => 20
+            },
             SlowFraction = isIce ? 0.15f * ranks.x : 0f,
             Knockback = branch == GunBranch.Spread ? 0.25f * ranks.z : isRocket ? 0.25f * ranks.y : 0f,
             BlastDamage = isRocket && ranks.x > 0 ? 5 + 3 * (ranks.x - 1) : 0,
@@ -318,7 +356,13 @@ public sealed class GunSkillWeapon : MonoBehaviour
             GunBranch.Burst when isIce && iceTracer != null => iceTracer,
             _ => branchTracer
         };
-        SpawnProjectile(muzzle.position, heading, BaseDamage,
+        int damage = branch switch
+        {
+            GunBranch.Spread => Mathf.CeilToInt(BaseDamage * ShotgunDamageMultiplier),
+            GunBranch.Piercing => Mathf.CeilToInt(BaseDamage * RocketDamageMultiplier),
+            _ => BaseDamage
+        };
+        SpawnProjectile(muzzle.position, heading, damage,
             effectsOnHit, tracerFrames: tracer, fallbackSprite: isRocket ? piercingSprite : bulletSprite);
         if (branch == GunBranch.Basic && pistolFlash != null)
             StartCoroutine(PlayMuzzleFlash("Pistol muzzle flash", pistolFlash, muzzle.position, heading, 48f));
@@ -328,7 +372,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
             StartCoroutine(PlayMuzzleFlash("SMG muzzle flash", smgFlash, muzzle.position, heading, 30f));
     }
 
-    public void ScatterFrom(Vector2 position, int count)
+    internal void ScatterFrom(Vector2 position, int count)
     {
         float startAngle = Random.Range(0f, 360f);
         float spacing = 360f / count;
@@ -336,10 +380,11 @@ public sealed class GunSkillWeapon : MonoBehaviour
         {
             float angle = startAngle + i * spacing + Random.Range(-spacing * 0.29f, spacing * 0.29f);
             Vector2 heading = Quaternion.Euler(0f, 0f, angle) * Vector2.right;
-            SpawnProjectile(position, heading, BaseDamage / 2, default,
+            SpawnProjectile(position, heading, BaseDamage / 2, new GunShotEffects { ImpactAudio = 20 },
                 projectileName: "Scatter fragment", tracerFrames: pistolTracer);
         }
         ShowImpact(position, new Color(1f, 0.75f, 0.30f));
+        GameplayAudio.Play(this, 26);
     }
 
     private void SpawnProjectile(Vector2 position, Vector2 direction, int damage, GunShotEffects effectsOnHit,
@@ -380,6 +425,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         DamageNearby(position, radius, blastDamage, source);
         if (rocketArt == null) return;
         StartCoroutine(AnimateRocketBlast(position, radius));
+        GameplayAudio.Play(this, 29, GameplayAudio.Phase.Hit);
     }
 
     private void DamageNearby(Vector2 position, float radius, int damage, EnemyHealth excluded = null)
@@ -388,13 +434,13 @@ public sealed class GunSkillWeapon : MonoBehaviour
         foreach (EnemyHealth enemy in FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None))
             if (enemy != excluded && enemy.CurrentHealth > 0 &&
                 ((Vector2)enemy.transform.position - position).sqrMagnitude <= radiusSquared)
-                enemy.TakeDamage(damage);
+                ApplyCoreDamage(enemy, damage);
     }
 
     private void ThrowSmgGrenades(Vector2? aimPoint)
     {
         Vector2 origin = muzzle.position;
-        Vector2 aim = aimPoint.HasValue ? grenadeArt.GroundAim(aimPoint.Value) : origin + burstDirection * 4f;
+        Vector2 aim = aimPoint.HasValue ? grenadeArt.GroundAim(aimPoint.Value) : origin + (Vector2)muzzle.right * 4f;
         Vector2 axis = (aim - origin).normalized;
         Vector2 side = new Vector2(-axis.y, axis.x);
         for (int i = 0; i < ranks.y; i++)
@@ -414,6 +460,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         grenade.transform.SetParent(effects);
         grenade.transform.localScale = Vector3.one * 0.8f;
         var renderer = AddSprite(grenade, frames[0], 9);
+        GameplayAudio.Play(this, 28);
         for (float elapsed = 0f; renderer != null && elapsed < flight; elapsed += Time.deltaTime)
         {
             float t = elapsed / flight;
@@ -424,6 +471,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         if (renderer == null || !grenade.activeInHierarchy) yield break;
 
         grenade.name = "SMG grenade blast";
+        GameplayAudio.Play(this, 28, GameplayAudio.Phase.Hit);
         grenade.transform.position = impact;
         DamageNearby(impact, 1.15f, 18);
         for (float elapsed = 0f; renderer != null && elapsed < (frames.Length - blastStart) / blastFps; elapsed += Time.deltaTime)

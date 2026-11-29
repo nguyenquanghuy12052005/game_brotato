@@ -187,7 +187,8 @@ internal sealed class GunCoreTwo : MonoBehaviour
         if (!HasShield) return false;
         Vector2 aim = muzzle.right;
         shieldUntil = 0f;
-        weapon.FireCounter(muzzle.position, aim, 3 + ranks.x, 60f - 15f * ranks.y);
+        GameplayAudio.Play(this, 39, GameplayAudio.Phase.Hit);
+        weapon.FireCounter(muzzle.position, aim, 3 + ranks.x, GunSkillWeapon.ShotgunSpreadAngle(ranks.y));
         return true;
     }
 
@@ -203,6 +204,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
         newHeading = -portalDirection;
         destination = exit + newHeading * 0.18f;
+        GameplayAudio.Play(this, 43, GameplayAudio.Phase.Travel);
         StartCoroutine(Flash("Portal entrance flash", Art.Transit, entrance, heading, 1.45f, 40));
         StartCoroutine(Flash("Portal exit flash", Art.Transit, exit, newHeading, 1.45f, 40));
         return true;
@@ -215,6 +217,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
     private IEnumerator Shield()
     {
+        GameplayAudio.Play(this, 39);
         var sprite = Visual("Counter shield", player.position, Vector2.right, 1f);
         float start = Time.time;
         while (HasShield)
@@ -228,6 +231,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
     private IEnumerator Saw(EnemyHealth enemy)
     {
+        GameplayAudio.Play(this, 40);
         const float duration = 2.4f;
         const float revolutions = 3f;
         var sprite = Visual("Pursuit saw", enemy.transform.position, Vector2.right, 1.30f);
@@ -258,7 +262,11 @@ internal sealed class GunCoreTwo : MonoBehaviour
             sprite.sprite = newArt.Loop(GunNewSkillArt.Clip.Saw, elapsed, 30f, 0, 15);
             if (Time.time >= nextHit)
             {
-                if (close) enemy.TakeDamage(7 + ranks.x);
+                if (close)
+                {
+                    GameplayAudio.Play(this, 40, GameplayAudio.Phase.Hit);
+                    weapon.ApplyCoreDamage(enemy, 7 + ranks.x);
+                }
                 nextHit += 0.35f;
             }
             yield return null;
@@ -312,7 +320,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
             float now = Time.time;
             while (Alive(enemy) && now >= nextTick && nextTick <= poison.ExpiresAt)
             {
-                enemy.TakeDamage(3);
+                weapon.ApplyCoreDamage(enemy, 3);
                 float slow = Mathf.Min(0.45f, 0.10f + 0.10f * (nextTick - start));
                 poison.Movement?.SetPoisonSlow(slow);
                 nextTick += interval;
@@ -378,11 +386,13 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
         if (Time.time < nextDecayHit) return;
         nextDecayHit = Time.time + 0.24f;
-        enemy.TakeDamage(4 + 2 * ranks.y);
+        weapon.ApplyCoreDamage(enemy, 4 + 2 * ranks.y);
+        GameplayAudio.Play(this, 42, GameplayAudio.Phase.Hit);
     }
 
     private IEnumerator DecayAura(EnemyHealth enemy)
     {
+        GameplayAudio.Play(this, 42);
         var sprite = Visual("Disintegration aura", enemy.transform.position, Vector2.right, 1f);
         var targetView = enemy.GetComponentInChildren<SpriteRenderer>();
         float start = Time.time;
@@ -425,6 +435,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
     private IEnumerator Portals()
     {
+        GameplayAudio.Play(this, 43);
         const float beamInterval = 0.25f;
         const float beamWidthInSheet = 180f / 64f;
         var entrySprite = Visual("Portal entrance", entrance, Vector2.right, 1.25f);
@@ -469,12 +480,13 @@ internal sealed class GunCoreTwo : MonoBehaviour
         foreach (var hit in portalBeamHits)
         {
             var enemy = hit.collider.GetComponentInParent<EnemyHealth>();
-            if (Alive(enemy) && damagedByBeam.Add(enemy)) enemy.TakeDamage(damage);
+            if (Alive(enemy) && damagedByBeam.Add(enemy)) weapon.ApplyCoreDamage(enemy, damage);
         }
     }
 
     private IEnumerator Anchor(EnemyHealth enemy, Vector2 heading)
     {
+        GameplayAudio.Play(this, 44);
         const float lifetime = 2.35f, breakDistance = 2.65f;
         var view = enemy.GetComponentInChildren<SpriteRenderer>();
         Bounds body = TargetBounds(enemy, view);
@@ -512,7 +524,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
                 status.Stun(1.25f);
                 if (anchorStuns.Add(status)) StartCoroutine(ShowAnchorStun(enemy, view, status));
             }
-            enemy.TakeDamage(30 + 5 * ranks.x);
+            weapon.ApplyCoreDamage(enemy, 30 + 5 * ranks.x);
             yield break;
         }
 
@@ -524,7 +536,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
             Bounds nearbyBody = TargetBounds(nearby, nearby.GetComponentInChildren<SpriteRenderer>());
             Vector2 foot = new Vector2(nearbyBody.center.x, nearbyBody.min.y);
             if (Vector2.Distance(foot, origin) <= radius)
-                nearby.TakeDamage(15 + 3 * ranks.x);
+                weapon.ApplyCoreDamage(nearby, 15 + 3 * ranks.x);
         }
     }
 
@@ -533,6 +545,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
 
     private IEnumerator Thunderclap(Vector2 origin, float scale)
     {
+        GameplayAudio.Play(this, 44, GameplayAudio.Phase.Hit);
         var blast = Visual("Tesla anchor explosion", origin, Vector2.right, scale);
         const int first = 4, end = 52;
         const float fps = 46f;

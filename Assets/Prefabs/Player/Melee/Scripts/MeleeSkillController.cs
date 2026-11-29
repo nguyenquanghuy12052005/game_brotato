@@ -1683,8 +1683,33 @@ public sealed partial class MeleeController
     public static string AudioCueName(int index) => ((Cue)index).ToString();
     public bool PlayedDashCues => (playedCues & DashCueMask) == DashCueMask;
 
+    // Inverse of AudioPreviewCharacterDriver.SourceSkills, keyed by the stable source index.
+    private static readonly int[] GameplaySkillCue =
+    {
+        53, 54, 55, 56, 57, 59, 62, 63, 65, 68, 69, 71,
+        74, 75, 76, 58, 60, 61, 64, 66, 67, 70, 72, 73
+    };
+
+    private int CurrentGameplayMeleeCue => freeCasting ? GameplaySkillCue[skillIndex] :
+        basicCasting ? 49 + formIndex : 0;
+
     private void Play(Cue cue)
     {
+        if (GameplayAudio.EnabledFor(this))
+        {
+            int id = CurrentGameplayMeleeCue;
+            if (id == 0 || cue is Cue.Impact or Cue.Finisher or Cue.Foot || paused || scrubbing) return;
+            var phase = cue switch
+            {
+                Cue.Charge => GameplayAudio.Phase.Windup,
+                Cue.Dash or Cue.Vanish => GameplayAudio.Phase.Travel,
+                Cue.Return => GameplayAudio.Phase.End,
+                Cue.Slam or Cue.Burst => GameplayAudio.Phase.Hit,
+                _ => GameplayAudio.Phase.Launch
+            };
+            GameplayAudio.Play(this, id, phase);
+            return;
+        }
         if (AudioStudio || scrubbing || paused || !hear) return;
         playedCues |= 1 << (int)cue;
         audioSource.PlayOneShot(cues[(int)cue], audioSource.isPlaying ? .7f : 1f);
@@ -2052,7 +2077,7 @@ public sealed partial class MeleeController
                 continue;
             }
             PreviewArea region = formIndex == 3 && strike == 1
-                ? Lane(root, root + AimVector * 2.35f, .60f) : Fan(root, AimVector, 1.82f, 61);
+                ? Lane(root, root + AimVector * (2.35f * BasicReachMultiplier), .60f) : Fan(root, AimVector, BasicMeleeRange, 61);
             if (StyleReady)
             {
                 region = StyleBasicArea(root, strike, out string cut);
@@ -2095,13 +2120,11 @@ public sealed partial class MeleeController
     internal void ReceiveIntegratedHit(Vector2? source, int damage)
     {
         if (!previewV2 || paused || playerDummyHp <= 0f) return;
-        if (source.HasValue)
-        {
-            if (Time.time < nextIntegratedDamage) return;
-            nextIntegratedDamage = Time.time + .58f;
-        }
+        if (Time.time < nextIntegratedDamage) return;
+        nextIntegratedDamage = Time.time + .75f;
         bool counter = SelectedPassive == 2 && practiceTime >= parryReadyAt;
         playerDummyHp = Mathf.Max(0, playerDummyHp - (counter ? damage * .4f : damage));
+        if (!counter) GameplayAudio.Play(this, 4);
         if (!counter) return;
         parryReadyAt = practiceTime + 2;
         var attacker = NearestTarget(ActorPosition, AimVector, false);
@@ -2115,6 +2138,7 @@ public sealed partial class MeleeController
     {
         Vector3 ground = ActorPosition + TrainingFloor;
         forward = forward.sqrMagnitude > .001f ? forward.normalized : AimVector;
+        GameplayAudio.Play(this, 53 + SelectedPassive);
         passiveStart = practiceTime;
         passiveForward = forward;
         orbitPrevious = 0;
@@ -2122,18 +2146,18 @@ public sealed partial class MeleeController
             Lane(ground, ground + forward * (SelectedPassive == 0 ? 3.5f : 3.2f), SelectedPassive == 0 ? .58f : .40f);
         passiveProcs++;
         if (SelectedPassive == 2) EmitStyle("hit_spark", origin, forward, .19f, 1.50f);
-        if (SelectedPassive == 1 && !StyleReady) HitTargets(passivePulse, 12);
-        Play(SelectedPassive == 2 ? Cue.Parry : Cue.Wave);
+        if (SelectedPassive == 1 && !StyleReady) HitTargets(passivePulse, 12, audioCue: 54);
+        if (!GameplayAudio.EnabledFor(this)) Play(SelectedPassive == 2 ? Cue.Parry : Cue.Wave);
     }
 
     private int HitTargets(PreviewArea area, float damage, int mask = 0, float stagger = 0,
-        bool execute = false, bool styleImpact = false)
+        bool execute = false, bool styleImpact = false, int audioCue = 0)
     {
         int count = 0;
         foreach (var target in trainingTargets)
         {
             if (target == null || target.Hp <= 0 || (target.HitMask & mask) != 0 || !area.Contains(target.Ground)) continue;
-            ApplyTrainingDamage(target, damage * (execute && target.Hp <= 35 ? 1.6f : 1));
+            ApplyTrainingDamage(target, damage * (execute && target.Hp <= 35 ? 1.6f : 1), audioCue);
             if (styleImpact) EmitStyle("hit_spark", target.Ground, AimVector, .25f, 1.20f);
             target.HitMask |= mask;
             target.FlashUntil = practiceTime + .24f;
@@ -2727,7 +2751,7 @@ public sealed partial class MeleeController
                         !passivePulse.Contains(target.Ground) ||
                         Vector3.Dot(target.Ground - passivePulse.Origin, passiveForward) > age * passivePulse.Length + .18f) continue;
                     target.LastPassive = passiveProcs;
-                    ApplyStyleContact(target, 12, passiveForward);
+                    ApplyStyleContact(target, 12, passiveForward, 53 + SelectedPassive);
                 }
             }
             if (age < 1)
@@ -2982,15 +3006,15 @@ public sealed partial class MeleeController
             _ => "crescent"
         };
         if (id == "basic_thrust" || formIndex == 2 && strike == 1)
-            return Lane(root, root + AimVector * 1.85f, id == "basic_thrust" ? .32f : .53f);
+            return Lane(root, root + AimVector * (1.85f * BasicReachMultiplier), id == "basic_thrust" ? .32f : .53f);
         float angle = formIndex switch { 0 => 51, 1 => 43, 2 => 63, _ => 46 };
-        return Fan(root, AimVector, 1.82f, angle);
+        return Fan(root, AimVector, BasicMeleeRange, angle);
     }
 
     private void StartStyleBasicWave(int strike, float elapsed)
     {
         Vector2 tip = strike == 0 ? QiBasicFirstTip[aim] : QiBasicBlade[aim];
-        Vector3 start = ActorPosition + TrainingFloor + AimVector * .42f;
+        Vector3 start = ActorPosition + TrainingFloor + AimVector * BasicWaveLaunchOffset;
         Vector3 weapon = ActorPosition + WorldSpriteOffset(tip);
         basicWaves[strike] = new BasicWave
         {
@@ -3043,7 +3067,7 @@ public sealed partial class MeleeController
             ref var wave = ref basicWaves[strike];
             if (!wave.Active) continue;
             float age = Mathf.Clamp01((practiceTime - wave.Start) / BasicWaveDuration);
-            Vector3 current = wave.Origin + wave.Forward * (age * BasicWaveTravel);
+            Vector3 current = wave.Origin + wave.Forward * (age * BasicWaveRange);
             if (!scrubbing)
             {
                 Vector3 side = new(-wave.Forward.y, wave.Forward.x);
@@ -3069,7 +3093,7 @@ public sealed partial class MeleeController
             }
             if (age < 1)
             {
-                Vector3 center = ProjectileVisualPoint(current, wave.LaunchOffset, age * BasicWaveTravel);
+                Vector3 center = ProjectileVisualPoint(current, wave.LaunchOffset, age * BasicWaveRange);
                 DrawStyle("crescent", age, center, wave.Forward, BasicWaveWidth * 2 / .84f, mirror: strike == 1);
                 if (showAreas) TraceBlade(wave.Previous, current, wave.Forward, BasicWaveWidth);
             }
@@ -3097,7 +3121,7 @@ public sealed partial class MeleeController
                 float distance = Vector2.Distance(center, target.Ground);
                 if (!RingHit(distance, orbitPrevious, radius)) continue;
                 target.LastPassive = passiveProcs;
-                ApplyStyleContact(target, 12, (target.Ground - center).normalized);
+                ApplyStyleContact(target, 12, (target.Ground - center).normalized, 54);
             }
             orbitPrevious = radius;
         }
@@ -3108,17 +3132,28 @@ public sealed partial class MeleeController
         if (inside > 0) TraceArea(Circle(center, inside), AreaTint, .023f, true);
     }
 
-    private void ApplyTrainingDamage(PreviewTarget target, float damage)
+    private void ApplyTrainingDamage(PreviewTarget target, float damage, int audioCue = 0)
     {
+        int appliedDamage = Mathf.RoundToInt(damage);
+        if (Integrated && integratedCoreStats != null) appliedDamage = integratedCoreStats.ScaleCoreDamage(appliedDamage);
         if (target.LiveEnemy != null)
-            target.LiveEnemy.TakeDamage(Mathf.RoundToInt(damage));
+        {
+            GameplayAudio.Play(this, audioCue != 0 ? audioCue : CurrentGameplayMeleeCue, GameplayAudio.Phase.Hit);
+            int before = target.LiveEnemy.CurrentHealth;
+            target.LiveEnemy.TakeDamage(appliedDamage);
+            if (Integrated && integratedCoreStats != null && IntegratedHealth > 0 && playerDummyHp < integratedMaximumHealth)
+            {
+                int heal = integratedCoreStats.CollectMeleeHeal(before - target.LiveEnemy.CurrentHealth);
+                playerDummyHp = Mathf.Min(integratedMaximumHealth, playerDummyHp + heal);
+            }
+        }
         else
-            target.Hp = Mathf.Max(0, target.Hp - damage);
+            target.Hp = Mathf.Max(0, target.Hp - appliedDamage);
     }
 
-    private void ApplyStyleContact(PreviewTarget target, float damage, Vector3 forward)
+    private void ApplyStyleContact(PreviewTarget target, float damage, Vector3 forward, int audioCue = 0)
     {
-        ApplyTrainingDamage(target, damage);
+        ApplyTrainingDamage(target, damage, audioCue);
         target.FlashUntil = practiceTime + .24f;
         trainingHits++;
         EmitStyle("hit_spark", target.Ground, forward, .25f, 1.20f);
@@ -3140,7 +3175,7 @@ public sealed partial class MeleeController
 
     private void SampleDaoBladeWave(Vector3 weapon, float age, int mask)
     {
-        Vector3 groundedBlade = ActorPosition + TrainingFloor + AimVector * .42f;
+        Vector3 groundedBlade = ActorPosition + TrainingFloor + AimVector * BasicWaveLaunchOffset;
         if (!projectileLocked && !scrubbing)
         {
             projectileOrigin = groundedBlade;
@@ -3181,7 +3216,7 @@ public sealed partial class MeleeController
 
     private void SampleStyleCrescent(int mask, float age, Vector3 weapon)
     {
-        Vector3 launch = ActorPosition + TrainingFloor + AimVector * .42f;
+        Vector3 launch = ActorPosition + TrainingFloor + AimVector * BasicWaveLaunchOffset;
         if (!projectileLocked && !scrubbing)
         {
             projectileLocked = true;

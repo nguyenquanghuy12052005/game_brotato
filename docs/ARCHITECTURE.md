@@ -1,18 +1,14 @@
-# Actual architecture
 
-## Audio Preview Studio
+## Three-system selection test in Gameplay
 
-`Assets/Scenes/AudioPreviewScene.unity` là scene review độc lập trong Unity Editor. Setup tạo bản catalog Unity từ demo web và lấy các tham chiếu rig/atlas từ scene Cận chiến, scene Súng và prefab Mage. Studio đọc WAV cục bộ từ checkout khi người dùng bấm phát. Hai AudioSource của Studio tách Nhạc và SFX, còn phối cuối dùng Master riêng.
+`Gameplay.unity` retains its original Player, Enemy and Camera objects as inactive legacy layout, then hosts cloned Gun, Melee, Mage and `CharacterProgressionTest` roots from the independent test scene. `GameplayCharacterSelectionSetup` copies roots through Unity's scene API and rewires the manager's three serialized root references; it does not assume source and destination scene fileIDs match. Selecting a system activates its matching root immediately, before branch selection. The menu command is `Tools > Brotato > Setup Gameplay Character Selection` and requires Gameplay to be the open destination scene. This test setup does not touch `GameScene.unity`.
 
-AudioPreviewCharacterDriver lấy thời gian theo mẫu âm thanh để điều khiển rig Cận chiến hoặc dựng hình Súng/Pháp sư bằng atlas. Cờ `AudioStudio` chỉ tắt clock, GUI và cue cũ của rig trong scene này. [Cách dùng và mức độ minh họa](HEXCORE_UNITY_AUDIO_PREVIEW.md)
+For this three-system trial, `CharacterProgressionTest` owns one shared `MageExperience` component, sets its level cap to 6, and receives kill events from active practice enemies. Ordinary moving enemies in the normal-dummy target mode award `ceil(MaxHealth × 0.25)` directly; stationary training dummies and both boss modes award zero. It reuses the Mage XP thresholds (`10 + 2 × (level − 1)`), carries overflow, and discards remaining XP at the trial cap. Level events enter a queue: each existing path/branch/passive/skill/ultimate choice is shown separately while `Time.timeScale` remains zero, then combat resumes after the final queued choice. Choosing Mage applies the existing 1.3 XP multiplier after its level-2 branch choice; Gun and Melee use 1.0. The inactive Mage root receives `Integrated=true` before activation, so `MageCombat` does not create a second `MageExperience` or `MageLevelProgression`; the test UI and Editor-only XP controls live on the manager. Shared stat-core cards are appended at level-up as described below; this trial is not wired into GameScene.
 
-Studio lấy bảy take Gun/Mage đã ghi từ scene nguồn qua VideoPlayer, ưu tiên đồng hồ AudioSource. Mode so sánh, loop rời và bản hụt chưa có take phù hợp dùng audition tách hình. Trạng thái duyệt và nhận xét được khóa theo ID, biến thể và vòng phối.
+In the integrated combat preview, Gun and Mage route boss hits through their spawned Player prefab's `PlayerHealth`; Melee routes integrated hits through its existing preview HP. All three use the 0.75-second damage interval, clamp HP at zero and trigger the shared Game Over pause through `CharacterProgressionTest`. Melee's selected test targets move toward the player to enter its serialized basic-attack reach. Enemy death stops all root MonoBehaviour coroutines and disables root components before deferred destruction, including dynamically attached test boss scripts.
 
-## Scene MainMenu
-
-`Assets/Scenes/MainMenu.unity` có Camera, MainCanvas, EventSystem với Input System và MainMenuController. Controller tạo panel uGUI theo khung 1920×1080. Phần Guide dùng catalog JSON và sprite Idle. Tranh, logo, mặt nút và dữ liệu menu được nạp từ `Assets/Resources/BrotatoMenu`. Các nút và nội dung Guide là control Unity có focus và cuộn.
-
-MainMenu tải GameScene qua SceneManager khi người chơi vào Forest. Cài đặt nhạc, âm lượng và chuyển động menu lưu qua PlayerPrefs. Tiến trình của Guide chỉ dùng dữ liệu trình diễn trong scene.
+Post-patch Play Mode on Unity 6000.3.25f1 selected Gun/Shotgun, Melee/Assassin and Mage/Fire in separate retries. Boss attacks reduced player HP and produced Game Over for all three; Gun/Mage reached logged 0 HP and Melee showed decreasing integrated HP before Game Over. Gun's selected dead target showed CurrentHealth 0, Dying and disabled hitbox in Debug Inspector. Needs verification: per-hit target HP delta and exactly-once damage for a single identified hit, a second attack inside 0.75 seconds, direct runtime observation of stale coroutine/projectile cleanup, and continuous WASD/sprite orientation. Attack logs observed during Mage were at least one second apart, so they do not prove the sub-0.75-second immunity case.
+>>>>>>> origin/gameplay-basic
 
 `MageAim.CastPoint` uses the Staff transform and a serialized local sprite-tip offset, so projectile origins follow staff rotation and scale. `MageCombat` uses this point for Fire, Dark and Ice casting; `MageUltimate` uses it for Arcane missiles. Projectile sprite pivots align their visible rear with the origin, and `MageProjectile` checks collisions immediately on spawn as well as during movement.
 
@@ -121,4 +117,6 @@ GunSkillTestArena.skillNoGlowMaterial supplies a dedicated Sprite-compatible alp
 
 Trong sân thử ba hệ, nút Thử lên cấp là nguồn duy nhất mở thẻ. Menu quái dùng chung bộ tạo bia và boss của GunSkillTestArena. Cận chiến liên kết vùng tác động của clip với EnemyHealth của quái thật; Pháp sư dùng cùng quần thể thay cho bộ bia riêng của MageDemoHUD.
 
-Ba lõi cuối Cận chiến chạy cùng timeline trong hai sân thử. `MeleeSkillController.cs` dùng chung kích thước cho VFX và vùng đánh, tái sử dụng bộ vẽ đường và sprite dư ảnh. Vùng đáp dùng điểm neo của clip. Các đợt kiếm khí và lao chém quét từ vị trí mẫu trước đến vị trí hiện tại và đánh dấu mục tiêu đã trúng bằng mặt nạ theo nhịp.
+
+`CharacterProgressionTest` cũng giữ rank bốn lõi chỉ số dùng chung trong bộ nhớ của một lượt Gameplay. Nó cung cấp multiplier cho di chuyển/tốc độ đánh và hàm scale sát thương; GunSkillWeapon làm điểm scale chung cho đạn, skill và ultimate, MeleeController/MeleeSkillController áp dụng vào di chuyển, đòn thường và hit skill, còn MageCombat/MageEnemyStatus áp dụng lên auto attack, skill và DoT. Bonus HP gọi API HP hiện có của Gun/Mage và HP mô phỏng của Melee. Không thêm component hay ghi dữ liệu vào prefab/scene để lưu rank; reload scene tạo lượt mới. Attack speed chỉ được dùng tại nhịp tự đánh, không nối vào cooldown Q/E/R.
+>>>>>>> origin/gameplay-basic

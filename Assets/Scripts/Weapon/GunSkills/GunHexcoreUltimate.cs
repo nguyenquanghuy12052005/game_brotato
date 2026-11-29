@@ -12,7 +12,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
 
     internal const int TurretLimit = 3;
     internal const int TornadoCapacity = 3;
-    private const float TornadoRechargeSeconds = 2.4f;
+    private const float TornadoRechargeSeconds = GameplayProgressionRules.GunTornadoRecharge;
     private int tornadoCharges = TornadoCapacity;
     private float nextTornadoCharge;
     private float nextTornadoCast;
@@ -103,13 +103,15 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
     private Material material;
     private float readyAt;
     private int turretCount;
+    private GunSkillWeapon damageOwner;
 
     internal float CooldownLeft => Mathf.Max(0f, readyAt - Time.time);
     internal int TurretCount => turretCount;
 
-    internal void Setup(Transform firePoint, Material spriteMaterial, EnemyHealth[] practiceTargets,
+    internal void Setup(GunSkillWeapon owner, Transform firePoint, Material spriteMaterial, EnemyHealth[] practiceTargets,
         Texture2D[] textures, Texture2D grenadeTexture, Texture2D meteorTexture, GunNewSkillArt importedArt)
     {
+        damageOwner = owner;
         muzzle = firePoint;
         material = spriteMaterial;
         targets = practiceTargets;
@@ -119,6 +121,21 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         meteorAtlas = meteorTexture;
         visuals = new GameObject("Hexcore ultimate effects").transform;
         visuals.SetParent(transform, false);
+    }
+
+    internal string SkillStatus(HexcoreUltimate selected)
+    {
+        if (selected == HexcoreUltimate.Tornado)
+        {
+            int charges = TornadoCharges;
+            float remaining = Mathf.Max(CooldownLeft, Mathf.Max(0f, nextTornadoCast - Time.time));
+            if (charges == 0) remaining = Mathf.Max(remaining, TornadoRechargeLeft);
+            return remaining > 0f ? $"{remaining:0.0}s · {charges}/{TornadoCapacity}" :
+                $"{charges}/{TornadoCapacity} lượt" + (TornadoRechargeLeft > 0f ? $" · +1 sau {TornadoRechargeLeft:0.0}s" : "");
+        }
+        if (selected == HexcoreUltimate.Turret && turretCount >= TurretLimit)
+            return $"Đủ {TurretLimit} trụ" + (CooldownLeft > 0f ? $" · {CooldownLeft:0.0}s" : "");
+        return CooldownLeft > 0f ? $"{CooldownLeft:0.0}s" : "Sẵn sàng";
     }
 
     internal bool CanCast(HexcoreUltimate selected)
@@ -147,16 +164,16 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
                 StartCoroutine(Tornado(origin, heading));
                 break;
             case HexcoreUltimate.Meteors:
-                readyAt = Time.time + 5f;
+                readyAt = Time.time + GameplayProgressionRules.GunMeteorsCooldown;
                 StartCoroutine(MeteorShower(center));
                 break;
             case HexcoreUltimate.Turret:
-                readyAt = Time.time + 2.4f;
+                readyAt = Time.time + GameplayProgressionRules.GunTurretCooldown;
                 turretCount++;
                 StartCoroutine(Turret(center));
                 break;
             case HexcoreUltimate.Cage:
-                readyAt = Time.time + 5f;
+                readyAt = Time.time + GameplayProgressionRules.GunCageCooldown;
                 StartCoroutine(Cage(center, heading));
                 break;
             default:
@@ -191,9 +208,11 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
 
     private IEnumerator Tornado(Vector2 origin, Vector2 heading)
     {
+        GameplayAudio.Play(this, 45);
         const float lifetime = 7f, travelSpeed = 1.1f, radius = 1.8f, pullSpeed = 2.8f, tickInterval = 0.5f;
         const int damage = 6;
         var column = Visual("Hexcore blizzard vortex", origin, Vector2.right, 2f, 2f, 9);
+        GameplayAudio.StartLoop(this, column.gameObject, 45);
         column.sharedMaterial = newArt.NoGlowMaterial;
         float start = Time.time;
         float nextTick = 0f;
@@ -217,6 +236,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             yield return null;
         }
         Destroy(column.gameObject);
+        GameplayAudio.Play(this, 45, GameplayAudio.Phase.End);
     }
 
     internal Sprite[] GetGrenadeFrames()
@@ -250,6 +270,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
 
     private IEnumerator MeteorStrike(Vector2 impact)
     {
+        GameplayAudio.Play(this, 46, GameplayAudio.Phase.Travel);
         const float fps = 40f;
         const int impactFrame = 19;
         const int count = 144;
@@ -264,13 +285,18 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             {
                 hit = true;
                 sprite.name = "Hexcore meteor impact";
+                GameplayAudio.Play(this, 46, GameplayAudio.Phase.Hit);
                 DamageArea(impact, 1.36f, 47);
             }
             sprite.color = new Color(1f, 1f, 1f, Mathf.Clamp01((count - frame) / 12f));
             yield return null;
         }
         // Preserve damage even if a long frame skips the contact frame.
-        if (!hit) DamageArea(impact, 1.36f, 47);
+        if (!hit)
+        {
+            GameplayAudio.Play(this, 46, GameplayAudio.Phase.Hit);
+            DamageArea(impact, 1.36f, 47);
+        }
         Destroy(sprite.gameObject);
     }
 
@@ -290,9 +316,11 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
 
     private IEnumerator Turret(Vector2 position)
     {
+        GameplayAudio.Play(this, 47);
         const float lifetime = 15f, interval = 1f, waveDuration = 0.46f, radius = 4f;
         const int damage = 12;
         var core = Visual("Hexcore energy turret", position, Vector2.right, 1f, 1f, 7);
+        GameplayAudio.StartLoop(this, core.gameObject, 47);
         var wave = Visual("Hexcore plasma wave", position, Vector2.right, 1f, 1f, 6);
         float start = Time.time;
         float nextPulse = 0f;
@@ -302,6 +330,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             while (nextPulse < lifetime && elapsed >= nextPulse)
             {
                 DamageArea(position, radius, damage);
+                GameplayAudio.Play(this, 47, GameplayAudio.Phase.Hit);
                 nextPulse += interval;
             }
             if (elapsed >= lifetime) break;
@@ -321,14 +350,17 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         }
         Destroy(wave.gameObject);
         Destroy(core.gameObject);
+        GameplayAudio.Play(this, 47, GameplayAudio.Phase.End);
         turretCount--;
     }
 
     private IEnumerator Cage(Vector2 center, Vector2 heading)
     {
+        GameplayAudio.Play(this, 48);
         const float radius = 2.6f;
         const float radiusToSpriteSize = 1f;
         var field = Visual("Hexcore cage", center, heading, radiusToSpriteSize, radiusToSpriteSize, 3);
+        GameplayAudio.StartLoop(this, field.gameObject, 48);
         float start = Time.time;
         float nextPulse = start + 0.44f;
         int pulses = 0;
@@ -341,6 +373,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
                 float angle = (pulses % 3) * 60f;
                 Vector2 edge = Quaternion.Euler(0f, 0f, angle) * heading * radius;
                 CagePulse(center + edge, center);
+                GameplayAudio.Play(this, 48, GameplayAudio.Phase.Hit);
                 CagePulse(center - edge, center);
                 pulses++;
                 nextPulse = Time.time + 0.28f;
@@ -350,6 +383,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
 
         yield return new WaitForSeconds(0.30f);
         Destroy(field.gameObject);
+        GameplayAudio.Play(this, 48, GameplayAudio.Phase.End);
         StartCoroutine(PixelAt("Hexcore cage collapse", GunNewSkillArt.Clip.CageCollapse,
             center, Vector2.right, 48, 30f));
     }
@@ -382,7 +416,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             Vector2 closest = enemy.TryGetComponent<Collider2D>(out var hitbox)
                 ? hitbox.ClosestPoint(center) : (Vector2)enemy.transform.position;
             if ((closest - center).sqrMagnitude <= radius * radius)
-                enemy.TakeDamage(damage);
+                damageOwner.ApplyCoreDamage(enemy, damage);
         }
     }
 
@@ -395,7 +429,8 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         foreach (var hit in lineHits)
         {
             EnemyHealth enemy = hit.collider.GetComponentInParent<EnemyHealth>();
-            if (Alive(enemy) && damaged.Add(enemy)) enemy.TakeDamage(damage);
+            if (Alive(enemy) && damaged.Add(enemy))
+                damageOwner.ApplyCoreDamage(enemy, damage);
         }
     }
 
