@@ -4,7 +4,13 @@ using UnityEngine;
 [Serializable]
 public class WaveSettings
 {
-    [Min(1f)] public float duration = 30f;
+    [Tooltip("Tổng số quái phải sinh ra trong đợt. Sinh đủ và giết hết thì mới hết đợt.")]
+    [Min(1)] public int totalToSpawn = 20;
+
+    [Tooltip("Lưới an toàn: hết số giây này thì tự kết thúc đợt dù còn quái. " +
+             "Để 0 = tắt, đợt chỉ kết thúc khi giết hết quái.")]
+    [Min(0f)] public float duration = 0f;
+
     [Min(1)] public int maxEnemiesAlive = 10;
     [Min(1)] public int enemyHealth = 10;
     [Min(0.05f)] public float spawnInterval = 1.5f;
@@ -47,7 +53,9 @@ public class WaveManager : MonoBehaviour
 
     private void Awake()
     {
-        RemainingTime = Mathf.Max(1f, CurrentSettings.duration);
+        RemainingTime = CurrentSettings.duration > 0f
+            ? Mathf.Max(1f, CurrentSettings.duration)
+            : 0f;
     }
 
     private void Start()
@@ -68,7 +76,7 @@ public class WaveManager : MonoBehaviour
         if (gameManager == null) return;
 
         // Phím tắt để thử nhanh, không ảnh hưởng lúc chơi bình thường.
-        // N = bỏ qua wave hiện tại, M = sang map kế ngay.
+        // N = giết sạch quái đợt này (để đợt kết thúc ngay), M = sang map kế.
         if (gameManager.IsPlaying)
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
@@ -76,13 +84,14 @@ public class WaveManager : MonoBehaviour
             {
                 if (keyboard.nKey.wasPressedThisFrame)
                 {
-                    RemainingTime = 0f;
+                    // Dọn sạch quái + đánh dấu đã sinh đủ để đợt kết thúc.
+                    enemySpawner.SkipRemainingSpawns();
+                    enemySpawner.ClearEnemies();
                 }
                 if (keyboard.mKey.wasPressedThisFrame && mapManager != null && !mapManager.IsLastMap)
                 {
                     mapManager.AdvanceToNextMap();
                     CurrentWave = 1;
-                    RemainingTime = Mathf.Max(1f, CurrentSettings.duration);
                     enemySpawner.ConfigureForWave(CurrentSettings);
                     Debug.Log($"[Map] Nhảy sang map {CurrentMapNumber}/{TotalMaps}.");
                 }
@@ -98,9 +107,26 @@ public class WaveManager : MonoBehaviour
         }
 
         if (!gameManager.IsPlaying) return;
-        RemainingTime = Mathf.Max(0f, RemainingTime - Time.deltaTime);
-        if (RemainingTime <= 0f) gameManager.CompleteWave();
+
+        // ĐỢT KẾT THÚC KHI GIẾT HẾT QUÁI: đã sinh đủ tổng số và trên sân không còn con nào.
+        if (enemySpawner.AllSpawned && enemySpawner.AliveCount == 0)
+        {
+            gameManager.CompleteWave();
+            return;
+        }
+
+        // Lưới an toàn: chỉ chạy khi duration > 0 (mặc định tắt).
+        if (CurrentSettings.duration > 0f)
+        {
+            RemainingTime = Mathf.Max(0f, RemainingTime - Time.deltaTime);
+            if (RemainingTime <= 0f) gameManager.CompleteWave();
+        }
     }
+
+    // Số quái còn phải giết trong đợt = chưa sinh + đang sống.
+    public int RemainingToKill => enemySpawner == null
+        ? 0
+        : enemySpawner.RemainingSpawns + enemySpawner.AliveCount;
 
     public void BeginIntermission()
     {
@@ -128,9 +154,13 @@ public class WaveManager : MonoBehaviour
             CurrentWave++;
         }
 
-        RemainingTime = Mathf.Max(1f, CurrentSettings.duration);
+        // Chỉ dùng đồng hồ khi duration > 0; mặc định đợt kết thúc theo số quái.
+        RemainingTime = CurrentSettings.duration > 0f
+            ? Mathf.Max(1f, CurrentSettings.duration)
+            : 0f;
         enemySpawner.ConfigureForWave(CurrentSettings);
         gameManager.BeginNextWave();
-        Debug.Log($"Map {CurrentMapNumber}/{TotalMaps} — Wave {CurrentWave}/{TotalWaves} bắt đầu!");
+        Debug.Log($"Map {CurrentMapNumber}/{TotalMaps} — Đợt {CurrentWave}/{TotalWaves}: " +
+                  $"cần giết {RemainingToKill} quái.");
     }
 }

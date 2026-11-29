@@ -22,6 +22,15 @@ public class EnemySpawner : MonoBehaviour
 
     private WaveSettings settings;
     private float nextSpawnTime;
+    private int spawnedThisWave;
+    private int spawnTarget = -1;
+
+    // Đợt này còn phải sinh thêm bao nhiêu con.
+    public int RemainingSpawns =>
+        spawnTarget < 0 ? 0 : Mathf.Max(0, spawnTarget - spawnedThisWave);
+
+    // Đã sinh đủ tổng số chưa.
+    public bool AllSpawned => spawnTarget >= 0 && spawnedThisWave >= spawnTarget;
 
     public int AliveCount
     {
@@ -39,6 +48,8 @@ public class EnemySpawner : MonoBehaviour
     {
         settings = wave;
         nextSpawnTime = Time.time;
+        spawnedThisWave = 0;
+        spawnTarget = wave != null ? Mathf.Max(1, wave.totalToSpawn) : -1;
 
         // Đồng bộ cả quái đặt sẵn trong scene ở Wave 1.
         if (enemiesParent != null)
@@ -63,6 +74,12 @@ public class EnemySpawner : MonoBehaviour
         if (settings == null || player == null ||
             enemiesParent == null || gameplayCamera == null || Time.time < nextSpawnTime)
             return;
+
+        // Sinh đủ tổng số thì dừng, không sinh thêm.
+        if (AllSpawned)
+        {
+            return;
+        }
 
         nextSpawnTime = Time.time + Mathf.Max(0.05f, settings.spawnInterval);
         if (AliveCount < Mathf.Max(1, settings.maxEnemiesAlive)) SpawnEnemy();
@@ -111,7 +128,8 @@ public class EnemySpawner : MonoBehaviour
             if (Vector2.Distance(position, player.position) < minimumPlayerDistance) continue;
             GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
             ConfigureEnemy(enemy);
-            Debug.Log($"[Spawner] Sinh quái: {prefab.name}");
+            spawnedThisWave++;
+            Debug.Log($"[Spawner] Sinh quái: {prefab.name} ({spawnedThisWave}/{spawnTarget})");
             return;
         }
     }
@@ -140,6 +158,12 @@ public class EnemySpawner : MonoBehaviour
                 ? Mathf.Max(1, Mathf.RoundToInt(settings.enemyHealth * 0.8f))
                 : settings.enemyHealth);
         }
+    }
+
+    // Phím tắt N: coi như đã sinh đủ, để đợt kết thúc ngay sau khi dọn sân.
+    public void SkipRemainingSpawns()
+    {
+        if (spawnTarget >= 0) spawnedThisWave = spawnTarget;
     }
 
     public void ClearEnemies()

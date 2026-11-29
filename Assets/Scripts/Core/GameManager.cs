@@ -173,7 +173,7 @@ public class GameManager : MonoBehaviour
             $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps}\n" +
             $"Wave {waveManager.CurrentWave}/{waveManager.TotalWaves}\n" +
             $"HP: {playerHealth.CurrentHealth}/{playerHealth.MaxHealth}\n" +
-            $"Time: {Mathf.CeilToInt(waveManager.RemainingTime)}s");
+            $"Còn lại: {waveManager.RemainingToKill} quái");
 
         if (IsPlaying)
         {

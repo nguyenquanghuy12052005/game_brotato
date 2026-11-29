@@ -35332,7 +35332,8 @@ MonoBehaviour:
   mapManager: {fileID: 1197364665}
   intermissionDuration: 2
   waves:
-  - duration: 30
+  - totalToSpawn: 20
+    duration: 0
     maxEnemiesAlive: 10
     enemyHealth: 10
     spawnInterval: 1.5
