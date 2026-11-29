@@ -6,7 +6,16 @@ using UnityEngine;
 public class EnemySpawnEntry
 {
     public GameObject prefab;
-    [Min(0f)] public float weight = 1f;
+
+    [Tooltip("Tổng số con loại này phải sinh ra trong đợt.")]
+    [Min(1)] public int count = 12;
+
+    [Tooltip("Số con loại này được sống cùng lúc. 0 = không giới hạn riêng.")]
+    [Min(0)] public int maxAlive = 0;
+
+    [Tooltip("Trễ bao nhiêu giây kể từ đầu đợt thì loại này mới bắt đầu ra. " +
+             "Dùng để tinh nhuệ ra muộn hơn lính thường trong CÙNG một đợt.")]
+    [Min(0f)] public float spawnDelay = 0f;
 }
 
 public class EnemySpawner : MonoBehaviour
@@ -22,15 +31,25 @@ public class EnemySpawner : MonoBehaviour
 
     private WaveSettings settings;
     private float nextSpawnTime;
-    private int spawnedThisWave;
-    private int spawnTarget = -1;
+    private float waveStartTime;
+    private int[] spawnedPerType;
+    private int[] quotaPerType;
 
-    // Đợt này còn phải sinh thêm bao nhiêu con.
-    public int RemainingSpawns =>
-        spawnTarget < 0 ? 0 : Mathf.Max(0, spawnTarget - spawnedThisWave);
+    // Đợt này còn phải sinh thêm bao nhiêu con (tổng mọi loại).
+    public int RemainingSpawns
+    {
+        get
+        {
+            if (quotaPerType == null || spawnedPerType == null) return 0;
+            int total = 0;
+            for (int i = 0; i < quotaPerType.Length; i++)
+                total += Mathf.Max(0, quotaPerType[i] - spawnedPerType[i]);
+            return total;
+        }
+    }
 
-    // Đã sinh đủ tổng số chưa.
-    public bool AllSpawned => spawnTarget >= 0 && spawnedThisWave >= spawnTarget;
+    // Đã sinh đủ tổng số của mọi loại chưa.
+    public bool AllSpawned => RemainingSpawns == 0;
 
     public int AliveCount
     {
@@ -48,13 +67,35 @@ public class EnemySpawner : MonoBehaviour
     {
         settings = wave;
         nextSpawnTime = Time.time;
-        spawnedThisWave = 0;
-        spawnTarget = wave != null ? Mathf.Max(1, wave.totalToSpawn) : -1;
+        waveStartTime = Time.time;
+
+        // Nạp số lượng phải sinh của từng loại trong đợt này.
+        int n = wave != null && wave.enemies != null ? wave.enemies.Length : 0;
+        quotaPerType = new int[n];
+        spawnedPerType = new int[n];
+        int total = 0;
+        for (int i = 0; i < n; i++)
+        {
+            EnemySpawnEntry e = wave.enemies[i];
+            quotaPerType[i] = e != null && e.prefab != null ? Mathf.Max(1, e.count) : 0;
+            total += quotaPerType[i];
+        }
+
+        Debug.Log($"[Spawner] Đợt bắt đầu: {n} loại, tổng {total} con.");
 
         // Đồng bộ cả quái đặt sẵn trong scene ở Wave 1.
         if (enemiesParent != null)
             foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
                 ConfigureEnemy(enemy.gameObject);
+    }
+
+    private static int CountValid(EnemySpawnEntry[] list)
+    {
+        int n = 0;
+        if (list != null)
+            foreach (EnemySpawnEntry e in list)
+                if (e != null && e.prefab != null) n++;
+        return n;
     }
 
     // MapManager gọi khi đổi map: thay bảng màu quái.
@@ -75,7 +116,7 @@ public class EnemySpawner : MonoBehaviour
             enemiesParent == null || gameplayCamera == null || Time.time < nextSpawnTime)
             return;
 
-        // Sinh đủ tổng số thì dừng, không sinh thêm.
+        // Sinh đủ tổng số của mọi loại thì dừng.
         if (AllSpawned)
         {
             return;
@@ -85,51 +126,70 @@ public class EnemySpawner : MonoBehaviour
         if (AliveCount < Mathf.Max(1, settings.maxEnemiesAlive)) SpawnEnemy();
     }
 
-    // Chọn loại quái theo trọng số. Danh sách rỗng thì dùng enemyPrefab cũ.
-    private GameObject PickPrefab()
+    // Chọn loại quái còn chỉ tiêu, đã hết spawnDelay, và chưa vượt cap sống riêng.
+    private int PickType()
     {
-        if (enemies == null || enemies.Length == 0)
+        if (settings == null || settings.enemies == null || quotaPerType == null)
         {
-            return enemyPrefab;
+            return -1;
         }
 
-        float total = 0f;
-        foreach (EnemySpawnEntry entry in enemies)
+        float elapsed = Time.time - waveStartTime;
+        int chosen = -1;
+        int candidates = 0;
+        for (int i = 0; i < quotaPerType.Length; i++)
         {
-            if (entry != null && entry.prefab != null) total += Mathf.Max(0f, entry.weight);
-        }
-        if (total <= 0f)
-        {
-            return enemyPrefab;
-        }
+            if (spawnedPerType[i] >= quotaPerType[i]) continue;
 
-        float roll = UnityEngine.Random.Range(0f, total);
-        foreach (EnemySpawnEntry entry in enemies)
-        {
-            if (entry == null || entry.prefab == null) continue;
-            roll -= Mathf.Max(0f, entry.weight);
-            if (roll <= 0f) return entry.prefab;
+            EnemySpawnEntry e = settings.enemies[i];
+            if (e == null || e.prefab == null) continue;
+            if (e.spawnDelay > 0f && elapsed < e.spawnDelay) continue;
+            if (!UnderCap(e)) continue;
+
+            candidates++;
+            if (UnityEngine.Random.Range(0, candidates) == 0) chosen = i;
         }
-        return enemyPrefab;
+        return chosen;
+    }
+
+    // Loại này còn dưới cap sống riêng không.
+    private bool UnderCap(EnemySpawnEntry entry)
+    {
+        if (entry.maxAlive <= 0) return true;
+
+        int alive = 0;
+        if (enemiesParent != null)
+            foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
+                if (enemy.CurrentHealth > 0 && enemy.name.StartsWith(entry.prefab.name))
+                    alive++;
+        return alive < entry.maxAlive;
     }
 
     private void SpawnEnemy()
     {
-        GameObject prefab = PickPrefab();
+        int type = PickType();
+        if (type < 0)
+        {
+            return;
+        }
+
+        GameObject prefab = settings.enemies[type].prefab;
         if (prefab == null)
         {
             return;
         }
 
-        // Không sinh ngay trên Player, kể cả khi camera chưa kịp cập nhật frame đầu.
+        // Không sinh ngay trên Player, kể cả khi camera chưa cập nhật frame đầu.
         for (int attempt = 0; attempt < 16; attempt++)
         {
             Vector3 position = GetSpawnPosition();
             if (Vector2.Distance(position, player.position) < minimumPlayerDistance) continue;
             GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
             ConfigureEnemy(enemy);
-            spawnedThisWave++;
-            Debug.Log($"[Spawner] Sinh quái: {prefab.name} ({spawnedThisWave}/{spawnTarget})");
+            spawnedPerType[type]++;
+            int done = 0;
+            foreach (int s in spawnedPerType) done += s;
+            Debug.Log($"[Spawner] Sinh {prefab.name} ({done}/{done + RemainingSpawns})");
             return;
         }
     }
@@ -163,7 +223,9 @@ public class EnemySpawner : MonoBehaviour
     // Phím tắt N: coi như đã sinh đủ, để đợt kết thúc ngay sau khi dọn sân.
     public void SkipRemainingSpawns()
     {
-        if (spawnTarget >= 0) spawnedThisWave = spawnTarget;
+        if (spawnedPerType == null || quotaPerType == null) return;
+        for (int i = 0; i < spawnedPerType.Length; i++)
+            spawnedPerType[i] = quotaPerType[i];
     }
 
     public void ClearEnemies()

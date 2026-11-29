@@ -4,9 +4,6 @@ using UnityEngine;
 [Serializable]
 public class WaveSettings
 {
-    [Tooltip("Tổng số quái phải sinh ra trong đợt. Sinh đủ và giết hết thì mới hết đợt.")]
-    [Min(1)] public int totalToSpawn = 20;
-
     [Tooltip("Lưới an toàn: hết số giây này thì tự kết thúc đợt dù còn quái. " +
              "Để 0 = tắt, đợt chỉ kết thúc khi giết hết quái.")]
     [Min(0f)] public float duration = 0f;
@@ -15,6 +12,10 @@ public class WaveSettings
     [Min(1)] public int enemyHealth = 10;
     [Min(0.05f)] public float spawnInterval = 1.5f;
     [Min(0.1f)] public float enemySpeed = 2f;
+
+    [Tooltip("Quái ra trong đợt NÀY. Thứ tự tuỳ ý; loại nào có spawnDelay lớn " +
+             "thì ra muộn hơn (vd tinh nhuệ ra sau 15 giây).")]
+    public EnemySpawnEntry[] enemies;
 
     public WaveSettings(float seconds, int count, int health, float interval, float speed)
     {
@@ -68,7 +69,22 @@ public class WaveManager : MonoBehaviour
         }
 
         if (mapManager != null) mapManager.ApplyCurrentMap();
+        ApplyMapEnemies();
         enemySpawner.ConfigureForWave(CurrentSettings);
+    }
+
+    // Bảng quái do MAP quyết định (đúng màu biome). Mỗi map có 1 đợt duy nhất,
+    // nên chép danh sách quái của map vào đợt hiện tại trước khi spawner đọc.
+    private void ApplyMapEnemies()
+    {
+        if (mapManager == null || mapManager.CurrentSettings == null) return;
+        if (CurrentSettings == null) return;
+
+        EnemySpawnEntry[] mapEnemies = mapManager.CurrentSettings.enemies;
+        if (mapEnemies != null && mapEnemies.Length > 0)
+        {
+            CurrentSettings.enemies = mapEnemies;
+        }
     }
 
     private void Update()
@@ -158,6 +174,7 @@ public class WaveManager : MonoBehaviour
         RemainingTime = CurrentSettings.duration > 0f
             ? Mathf.Max(1f, CurrentSettings.duration)
             : 0f;
+        ApplyMapEnemies();
         enemySpawner.ConfigureForWave(CurrentSettings);
         gameManager.BeginNextWave();
         Debug.Log($"Map {CurrentMapNumber}/{TotalMaps} — Đợt {CurrentWave}/{TotalWaves}: " +
