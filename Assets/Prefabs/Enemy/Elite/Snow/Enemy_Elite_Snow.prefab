@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: -5407872345908605151}
   - component: {fileID: -1597412540496676259}
   - component: {fileID: 299941802261918150}
+  - component: {fileID: -777000000000000001}
   m_Layer: 0
   m_Name: Enemy_Elite_Snow
   m_TagString: Untagged
@@ -176,6 +177,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
   target: {fileID: 0}
   moveSpeed: 1.6
+  avoidRadius: 0.7
 --- !u!114 &-7901652928733229832
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -188,7 +190,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 30
+  maxHealth: 300
 --- !u!95 &-5407872345908605151
 Animator:
   serializedVersion: 7
@@ -242,3 +244,17 @@ MonoBehaviour:
   healthPercentPerSecond: 0.02
   damagePercentPerSecond: 0.01
   maxGrowthSeconds: 60
+--- !u!114 &-777000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 295ca1a8d537431083a843abd3c1a46a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySeparation
+  radius: 1.0
+  pushStrength: 1.5

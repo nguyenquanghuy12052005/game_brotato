@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: -8149215170000000001}
   - component: {fileID: -8149215170000000002}
   - component: {fileID: 299941802261918150}
+  - component: {fileID: -777000000000000001}
   m_Layer: 0
   m_Name: Enemy_Bow_Red
   m_TagString: Untagged
@@ -189,7 +190,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 30
+  maxHealth: 8
 --- !u!95 &-5407872345908605151
 Animator:
   serializedVersion: 7
@@ -242,6 +243,7 @@ MonoBehaviour:
   approachDistance: 5.5
   retreatDistance: 3.5
   moveSpeed: 2
+  avoidRadius: 0.45
 --- !u!114 &-8149215170000000002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -259,3 +261,17 @@ MonoBehaviour:
   cooldown: 1
   projectilePrefab: {fileID: 814321400000000006, guid: 039d0a84d59f4e628ccb1ff344cd0e55, type: 3}
   spawnOffset: 1.3
+--- !u!114 &-777000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 295ca1a8d537431083a843abd3c1a46a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySeparation
+  radius: 0.7
+  pushStrength: 1.5

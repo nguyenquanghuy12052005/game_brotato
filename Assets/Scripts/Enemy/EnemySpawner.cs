@@ -16,6 +16,7 @@ public class EnemySpawnEntry
     [Tooltip("Trễ bao nhiêu giây kể từ đầu đợt thì loại này mới bắt đầu ra. " +
              "Dùng để tinh nhuệ ra muộn hơn lính thường trong CÙNG một đợt.")]
     [Min(0f)] public float spawnDelay = 0f;
+
 }
 
 public class EnemySpawner : MonoBehaviour
@@ -203,7 +204,7 @@ public class EnemySpawner : MonoBehaviour
             controller.SetMoveSpeed(settings.enemySpeed);
         }
 
-        // Cung thủ giữ khoảng cách thay vì lao vào; máu chỉ còn 80% lính thường.
+        // Cung thủ giữ khoảng cách thay vì lao vào.
         EnemyRangedMovement ranged = enemy.GetComponent<EnemyRangedMovement>();
         if (ranged != null)
         {
@@ -211,12 +212,13 @@ public class EnemySpawner : MonoBehaviour
             ranged.SetMoveSpeed(settings.enemySpeed);
         }
 
+        // Máu lấy thẳng từ prefab (mỗi prefab đã ghi maxHealth riêng:
+        // lính thường 10, cung thủ 8, tinh nhuệ 300).
         EnemyHealth health = enemy.GetComponent<EnemyHealth>();
         if (health != null)
         {
-            health.InitializeHealth(ranged != null
-                ? Mathf.Max(1, Mathf.RoundToInt(settings.enemyHealth * 0.8f))
-                : settings.enemyHealth);
+            health.InitializeHealth(health.MaxHealth);
+            Debug.Log($"[Spawner] {enemy.name} HP={health.MaxHealth}");
         }
     }
 

@@ -15,6 +15,10 @@ public class EnemyRangedMovement : MonoBehaviour
     [SerializeField, Min(0.1f)] private float retreatDistance = 3.5f;
     [SerializeField, Min(0f)] private float moveSpeed = 2f;
 
+    [Header("Né vật cản")]
+    [Tooltip("Bán kính thân dùng để dò núi đá.")]
+    [SerializeField, Min(0.1f)] private float avoidRadius = 0.45f;
+
     private Rigidbody2D enemyRigidbody;
     private Transform target;
     private SpriteRenderer view;
@@ -91,7 +95,9 @@ public class EnemyRangedMovement : MonoBehaviour
         }
 
         float step = Mathf.Min(moveSpeed * Time.fixedDeltaTime, travel);
-        enemyRigidbody.MovePosition(enemyRigidbody.position + direction * step);
+
+        // Đi vòng qua núi đá thay vì xuyên qua.
+        EnemySteering.MoveAvoiding(enemyRigidbody, direction * step, avoidRadius);
     }
 
     // Cung thủ nhìn về phía Player. Đây là chỗ DUY NHẤT ghi flipX —

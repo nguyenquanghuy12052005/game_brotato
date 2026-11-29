@@ -7,6 +7,10 @@ public class EnemyController : MonoBehaviour
     [SerializeField] private float moveSpeed = 2f;
     [SerializeField] private float stopDistance = 0f;
 
+    [Header("Né vật cản")]
+    [Tooltip("Bán kính thân dùng để dò núi đá. Quái to thì tăng lên.")]
+    [SerializeField, Min(0.1f)] private float avoidRadius = 0.45f;
+
     private Rigidbody2D enemyRigidbody;
     
         private void Start()
@@ -66,6 +70,7 @@ public class EnemyController : MonoBehaviour
             step = step.normalized * (distance - stopDistance);
         }
 
-        enemyRigidbody.MovePosition(enemyRigidbody.position + step);
+        // Đi vòng qua núi đá thay vì xuyên qua.
+        EnemySteering.MoveAvoiding(enemyRigidbody, step, avoidRadius);
     }
 }

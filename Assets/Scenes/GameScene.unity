@@ -40184,14 +40184,17 @@ MonoBehaviour:
       count: 15
       maxAlive: 10
       spawnDelay: 0
+      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 175f6a1ecbea408fb8261472ff7cfd3c, type: 3}
       count: 10
       maxAlive: 3
       spawnDelay: 0
+      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 836d9b3160c4475aaef733a6a54ddebf, type: 3}
       count: 4
       maxAlive: 4
       spawnDelay: 15
+      healthMultiplier: 30.0
   - biomeName: Moon
     centerX: 35
     enemies:
@@ -40199,14 +40202,17 @@ MonoBehaviour:
       count: 16
       maxAlive: 10
       spawnDelay: 0
+      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 47f8d03362f7405ca63609ee2d1b984f, type: 3}
       count: 11
       maxAlive: 3
       spawnDelay: 0
+      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 836d9b3160c4475aaef733a6a54ddebf, type: 3}
       count: 5
       maxAlive: 5
       spawnDelay: 15
+      healthMultiplier: 30.0
   - biomeName: Inferno
     centerX: 70
     enemies:
@@ -40214,14 +40220,17 @@ MonoBehaviour:
       count: 17
       maxAlive: 10
       spawnDelay: 0
+      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 9df70a5f78624770a0d0cd7184db8861, type: 3}
       count: 12
       maxAlive: 3
       spawnDelay: 0
+      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: fc940b3f4f284e64bafa608507984296, type: 3}
       count: 6
       maxAlive: 6
       spawnDelay: 15
+      healthMultiplier: 30.0
   - biomeName: Tundra
     centerX: 105
     enemies:
@@ -40229,14 +40238,17 @@ MonoBehaviour:
       count: 18
       maxAlive: 10
       spawnDelay: 0
+      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 29f0d1fcd2be24d498ea857338954118, type: 3}
       count: 13
       maxAlive: 3
       spawnDelay: 0
+      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 4fb7a7af424e4f0ca94835da91403930, type: 3}
       count: 7
       maxAlive: 7
       spawnDelay: 15
+      healthMultiplier: 30.0
   mapHalfWidth: 14
   mapHalfHeight: 8
 --- !u!4 &1197364666
