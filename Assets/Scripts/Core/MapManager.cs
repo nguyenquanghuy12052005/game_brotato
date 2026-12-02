@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Một map trong scene. Bốn biome đã dựng sẵn nằm cạnh nhau trên trục X,
-/// cách nhau 35 đơn vị: Forest 0, Moon 35, Inferno 70, Tundra 105.
+/// cách nhau 42 đơn vị: Forest 0, Moon 42, Inferno 84, Tundra 126.
 /// </summary>
 [Serializable]
 public class MapSettings
@@ -48,6 +48,8 @@ public class MapManager : MonoBehaviour
         if (enemySpawner != null)
         {
             enemySpawner.SetEnemyTypes(CurrentSettings.enemies);
+            // Quái ra ở viền map, nên spawner phải biết viền của map hiện tại.
+            enemySpawner.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
         }
 
         if (playerController != null)

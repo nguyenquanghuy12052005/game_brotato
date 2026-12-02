@@ -31,18 +31,17 @@ public static class RobodenMapBuilder
     private const string DecorSpriteRoot = "Assets/Tilesets/Roboden/Sprites";
     private const string MapRootName = "RobodenMaps";
 
-    // Kích thước map: 30 x 18 ô. Camera nhìn thấy 10 unit, mỗi ô = 1 unit,
-    // nên map rộng gấp 3 lần và cao gấp 1.8 lần màn hình.
-    private const int Width = 30;
-    private const int Height = 18;
+    // Kích thước map: 36 x 22 ô. Camera nhìn thấy 10 unit, mỗi ô = 1 unit,
+    // nên map rộng gấp 3,6 lần và cao gấp 2,2 lần màn hình.
+    private const int Width = 36;
+    private const int Height = 22;
 
     // Sorting Order âm để map vẽ sau Player (Player đang để mặc định 0).
     private const int SortingOrder = -10;
 
     // Khoảng cách giữa các map, tính bằng đơn vị (ô).
-    // 30 ô rộng + 5 ô hở. Nếu đặt cả 4 ở (0,0) chúng sẽ chồng lên nhau
-    // và chỉ thấy map vẽ sau cùng, nên mỗi map phải nằm ở một vị trí khác nhau.
-    private const float MapSpacing = 35f;
+    // 36 ô rộng + 6 ô hở cho camera không thấy map bên cạnh.
+    private const float MapSpacing = 42f;
 
     /// <summary>
     /// Một loại vật thể trang trí: file PNG riêng, cắt thành nhiều ô.
@@ -156,10 +155,12 @@ public static class RobodenMapBuilder
     // Giữ thấp: map phải còn lối chạy cho player né quái, không nhốt người chơi.
     private static readonly Biome[] Biomes =
     {
-        new Biome("Forest", "forest_tiles.json", ForestDecor, 4, 4),
-        new Biome("Moon", "moon_tiles.json", MoonDecor, 3, 4),
-        new Biome("Inferno", "inferno_tiles.json", InfernoDecor, 3, 4),
-        new Biome("Tundra", "snow_tiles.json", TundraDecor, 3, 4),
+        // Số chòm núi / núi lẻ đã tăng theo diện tích map mới (36x22 thay vì 30x18).
+        // Diện tích tăng ~1,47 lần nên số núi cũng tăng để map không trống.
+        new Biome("Forest", "forest_tiles.json", ForestDecor, 6, 6),
+        new Biome("Moon", "moon_tiles.json", MoonDecor, 5, 6),
+        new Biome("Inferno", "inferno_tiles.json", InfernoDecor, 5, 6),
+        new Biome("Tundra", "snow_tiles.json", TundraDecor, 5, 6),
     };
 
     private struct ForestPlacement
@@ -665,6 +666,97 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Đếm số biến thể ngang của một file trang trí, dựa vào bề rộng ảnh thật.
+    // Tránh hardcode vì mỗi biome có ảnh rộng khác nhau.
+    private static int CountVariants(string seedKey, string fileName, int cellWidth)
+    {
+        // seedKey dạng "ForestExtension" -> lấy tên biome ở đầu.
+        string biomeName = seedKey;
+        int cut = biomeName.IndexOf("Extension", System.StringComparison.Ordinal);
+        if (cut > 0) biomeName = biomeName.Substring(0, cut);
+
+        string path = TilesetRoot + "/" + biomeName + "/" + fileName;
+        if (!System.IO.File.Exists(path)) return 1;
+
+        Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        source.LoadImage(System.IO.File.ReadAllBytes(path));
+        int variants = Mathf.Max(1, source.width / cellWidth);
+        Object.DestroyImmediate(source);
+        return variants;
+    }
+
+    /// <summary>
+    /// Rải thêm núi đá cho phần map MỚI (bên phải), nơi bố cục gốc 448x288
+    /// không phủ tới.
+    ///
+    /// Bố cục gốc đặt vật thể bằng toạ độ pixel cố định, quy đổi theo hệ 288px
+    /// nên chỉ phủ tới localX ~27,5. Map cũ rộng 30 nên vừa đủ; map mới rộng 36
+    /// nên phần X 28..35 trống hoàn toàn.
+    ///
+    /// Hàm này sinh thêm núi trong dải pixel tương ứng localX 27..35
+    /// (PixelX 800..1080), dùng seed cố định để chạy lại vẫn ra cùng bố cục.
+    /// </summary>
+    private static void AddExtensionMountains(
+        List<ForestPlacement> placements, string seedKey)
+    {
+        // localX = 2 + PixelX/32  =>  PixelX = (localX - 2) * 32
+        // Bố cục gốc đã phủ tới localX ~27,5. Vùng cần phủ thêm: localX 27..36
+        // => PixelX 800..1088.
+        const int minPixelX = 800;
+        const int maxPixelX = 1088;
+
+        // localY = 3 + (288 - PixelY - h/2)/32
+        // Để localY trải 1..21 (cao map mới): PixelY tu 288-(21-3)*32=-288
+        // den 288-(1-3)*32=352. Lay rong ra: -288..344.
+        const int minPixelY = -288;
+        const int maxPixelY = 344;
+
+        // Các cỡ núi có sẵn. Số biến thể KHÔNG được đoán: mỗi biome có ảnh
+        // rộng khác nhau (vd mountain_small.png của Forest rộng 64 = 2 biến thể,
+        // của Inferno rộng 128 = 4 biến thể). Đoán sai sẽ trích sprite ra ngoài
+        // ảnh và làm hỏng cả biome.
+        (string file, int w, int h)[] shapes =
+        {
+            ("mountain_big.png", 64, 64),
+            ("mountain_medium.png", 48, 48),
+            ("mountain_small.png", 32, 32),
+            ("mountain_tall.png", 48, 64),
+            ("mountain_wide.png", 64, 48),
+        };
+
+        System.Random random = new System.Random(GetStableSeed(seedKey));
+
+        // Rải theo lưới ô ảo rồi lệch ngẫu nhiên, để không dồn cục mà cũng
+        // không đều máy móc.
+        const int gridCols = 4;
+        const int gridRows = 5;
+        int count = 0;
+
+        for (int row = 0; row < gridRows; row++)
+        for (int col = 0; col < gridCols; col++)
+        {
+            // Bỏ ngẫu nhiên ~10% ô: vùng cũ khá dày nên vùng mới cũng phải
+            // tương đương, chỉ chừa lối đi nhỏ.
+            if (random.Next(100) < 10) continue;
+
+            var shape = shapes[random.Next(shapes.Length)];
+
+            float cellW = (maxPixelX - minPixelX) / (float)gridCols;
+            float cellH = (maxPixelY - minPixelY) / (float)gridRows;
+
+            int px = (int)(minPixelX + cellW * (col + 0.15f + (float)random.NextDouble() * 0.7f));
+            int py = (int)(minPixelY + cellH * (row + 0.15f + (float)random.NextDouble() * 0.7f));
+
+            // Số biến thể đọc từ ảnh thật của biome này.
+            int variants = CountVariants(seedKey, shape.file, shape.w);
+            placements.Add(new ForestPlacement(
+                shape.file, shape.w, shape.h, random.Next(variants), px, py, true));
+            count++;
+        }
+
+        Debug.Log($"[RobodenMapBuilder] Vùng mới: thêm {count} núi cho {seedKey}.");
+    }
+
     private static void CreateReferenceDecorations(
         Transform parent, Biome biome, List<ForestPlacement> placements)
     {
@@ -695,8 +787,20 @@ public static class RobodenMapBuilder
 
                 Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 source.LoadImage(File.ReadAllBytes(sourcePath));
+
+                // Kẹp biến thể vào trong ảnh. Nếu biến thể vượt quá bề rộng thật
+                // thì GetPixels sẽ ném lỗi và làm hỏng cả biome.
+                int maxVariant = Mathf.Max(0, source.width / placement.Width - 1);
+                int variant = Mathf.Clamp(placement.Variant, 0, maxVariant);
+                if (variant != placement.Variant)
+                {
+                    Debug.LogWarning(
+                        $"[RobodenMapBuilder] {biome.Name}/{placement.FileName}: " +
+                        $"biến thể {placement.Variant} vượt quá ảnh, dùng {variant}.");
+                }
+
                 Color[] pixels = source.GetPixels(
-                    placement.Variant * placement.Width,
+                    variant * placement.Width,
                     0,
                     placement.Width,
                     placement.Height);
@@ -933,6 +1037,7 @@ public static class RobodenMapBuilder
             List<ForestPlacement> forestPlacements =
                 new List<ForestPlacement>(ForestPlacements);
             AddOuterForestTrees(forestPlacements);
+            AddExtensionMountains(forestPlacements, "ForestExtension");
             CreateReferenceDecorations(decor.transform, biome, forestPlacements);
         }
         else if (biome.Name == "Moon")
@@ -940,6 +1045,7 @@ public static class RobodenMapBuilder
             List<ForestPlacement> moonPlacements =
                 new List<ForestPlacement>(MoonPlacements);
             AddOuterMoonDecorations(moonPlacements);
+            AddExtensionMountains(moonPlacements, "MoonExtension");
             CreateReferenceDecorations(decor.transform, biome, moonPlacements);
         }
         else if (biome.Name == "Inferno")
@@ -947,6 +1053,7 @@ public static class RobodenMapBuilder
             List<ForestPlacement> infernoPlacements =
                 new List<ForestPlacement>(InfernoPlacements);
             AddOuterInfernoDecorations(infernoPlacements);
+            AddExtensionMountains(infernoPlacements, "InfernoExtension");
             CreateReferenceDecorations(decor.transform, biome, infernoPlacements);
         }
         else if (biome.Name == "Tundra")
@@ -954,6 +1061,7 @@ public static class RobodenMapBuilder
             List<ForestPlacement> tundraPlacements =
                 new List<ForestPlacement>(TundraPlacements);
             AddOuterTundraDecorations(tundraPlacements);
+            AddExtensionMountains(tundraPlacements, "TundraExtension");
             CreateReferenceDecorations(decor.transform, biome, tundraPlacements);
         }
         else

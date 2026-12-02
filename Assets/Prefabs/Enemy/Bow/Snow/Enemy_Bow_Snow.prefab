@@ -243,7 +243,7 @@ MonoBehaviour:
   approachDistance: 5.5
   retreatDistance: 3.5
   moveSpeed: 2
-  avoidRadius: 0.55
+  avoidRadius: 0.75
 --- !u!114 &-8149215170000000002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -275,4 +275,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySeparation
   radius: 0.7
   pushStrength: 1.5
-  wallRadius: 0.55
+  wallRadius: 0.75

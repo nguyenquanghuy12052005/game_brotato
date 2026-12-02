@@ -70,9 +70,17 @@ public static class EnemySpawnerSetup
 
             SerializedProperty element = list.GetArrayElementAtIndex(i);
             element.FindPropertyRelative("prefab").objectReferenceValue = prefab;
-            element.FindPropertyRelative("weight").floatValue = Prefabs[i].weight;
-            Debug.Log($"[Setup] Ô {i}: {prefab.name} weight {Prefabs[i].weight}");
+            element.FindPropertyRelative("count").intValue = 12;
+            element.FindPropertyRelative("maxAlive").intValue = 0;
+            element.FindPropertyRelative("spawnDelay").floatValue = 0f;
+            Debug.Log($"[Setup] Ô {i}: {prefab.name}");
+
+            // Bảng quái thật của từng map nằm ở MapManager; danh sách này chỉ
+            // là phương án dự phòng nên để trống cho khỏi gây nhầm.
         }
+
+        // Số quái mỗi map do MapManager quyết định — xoá danh sách ở spawner.
+        list.arraySize = 0;
 
         serialized.ApplyModifiedProperties();
         EditorUtility.SetDirty(spawner);

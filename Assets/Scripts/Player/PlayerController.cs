@@ -8,9 +8,9 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Transform playerVisual;
 
     [Header("Biên map")]
-    [Tooltip("Nửa bề rộng vùng chơi. Map rộng 30 ô nên 15 là vừa khít.")]
-    [SerializeField, Min(1f)] private float halfWidth = 14f;
-    [SerializeField, Min(1f)] private float halfHeight = 8f;
+    [Tooltip("Nửa bề rộng vùng chơi. Map rộng 36 ô nên 17 là vừa khít.")]
+    [SerializeField, Min(1f)] private float halfWidth = 17f;
+    [SerializeField, Min(1f)] private float halfHeight = 10f;
     [SerializeField] private float centerX;
 
     private Rigidbody2D playerRigidbody;

@@ -12,12 +12,21 @@ public static class MapSetupTool
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
     private const string MapManagerName = "MapManager";
 
-    private static readonly (string biome, float centerX, string[] prefabs)[] Maps =
+    // Mỗi map có 3 loại quái: lính thường, cung thủ, tinh nhuệ.
+    // Tinh nhuệ ra muộn 15 giây so với đầu đợt.
+    private const float EliteDelay = 15f;
+
+    private static readonly (string biome, float centerX, string normal, string bow, string elite,
+                              int normalCount, int bowCount, int eliteCount)[] Maps =
     {
-        ("Forest", 0f, new[] { "Normal/Brown/Enemy_Normal_Brown" }),
-        ("Moon", 35f, new[] { "Normal/Green/Enemy_Normal_Green" }),
-        ("Inferno", 70f, new[] { "Normal/Red/Enemy_Normal_Red" }),
-        ("Tundra", 105f, new[] { "Normal/Snow/Enemy_Normal_Snow" })
+        ("Forest",  0f,   "Normal/Brown/Enemy_Normal_Brown", "Bow/Brown/Enemy_Bow_Brown",
+         "Elite/Green/Enemy_Elite_Green", 15, 10, 4),
+        ("Moon",    42f,  "Normal/Green/Enemy_Normal_Green", "Bow/Green/Enemy_Bow_Green",
+         "Elite/Green/Enemy_Elite_Green", 16, 11, 5),
+        ("Inferno", 84f,  "Normal/Red/Enemy_Normal_Red", "Bow/Red/Enemy_Bow_Red",
+         "Elite/Red/Enemy_Elite_Red", 17, 12, 6),
+        ("Tundra",  126f, "Normal/Snow/Enemy_Normal_Snow", "Bow/Snow/Enemy_Bow_Snow",
+         "Elite/Snow/Enemy_Elite_Snow", 18, 13, 7)
     };
 
     [MenuItem("Tools/Brotato/Nối 4 map vào Scene")]
@@ -69,10 +78,15 @@ public static class MapSetupTool
             element.FindPropertyRelative("centerX").floatValue = Maps[i].centerX;
 
             SerializedProperty enemies = element.FindPropertyRelative("enemies");
-            enemies.arraySize = Maps[i].prefabs.Length;
-            for (int j = 0; j < Maps[i].prefabs.Length; j++)
+            string[] paths = { Maps[i].normal, Maps[i].bow, Maps[i].elite };
+            int[] counts = { Maps[i].normalCount, Maps[i].bowCount, Maps[i].eliteCount };
+            int[] caps = { 10, 3, Maps[i].eliteCount };
+            float[] delays = { 0f, 0f, EliteDelay };
+
+            enemies.arraySize = paths.Length;
+            for (int j = 0; j < paths.Length; j++)
             {
-                string path = $"Assets/Prefabs/Enemy/{Maps[i].prefabs[j]}.prefab";
+                string path = $"Assets/Prefabs/Enemy/{paths[j]}.prefab";
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (prefab == null)
                 {
@@ -81,10 +95,12 @@ public static class MapSetupTool
                 }
                 SerializedProperty entry = enemies.GetArrayElementAtIndex(j);
                 entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
-                entry.FindPropertyRelative("weight").floatValue = 1f;
+                entry.FindPropertyRelative("count").intValue = counts[j];
+                entry.FindPropertyRelative("maxAlive").intValue = caps[j];
+                entry.FindPropertyRelative("spawnDelay").floatValue = delays[j];
             }
             Debug.Log($"[Setup] Map {i + 1} {Maps[i].biome}: tâm X {Maps[i].centerX}, " +
-                      $"{Maps[i].prefabs.Length} loại quái");
+                      $"{counts[0]} lính + {counts[1]} cung thủ + {counts[2]} tinh nhuệ.");
         }
         map.ApplyModifiedProperties();
 

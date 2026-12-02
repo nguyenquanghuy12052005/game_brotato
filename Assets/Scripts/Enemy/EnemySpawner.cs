@@ -30,6 +30,11 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField, Min(0.1f)] private float spawnMargin = 1f;
     [SerializeField, Min(0f)] private float minimumPlayerDistance = 3f;
 
+    // Biên map hiện tại. Quái ra ở viền map rồi chạy vào, không ra ngoài map.
+    private float mapCenterX;
+    private float mapHalfWidth = 17f;
+    private float mapHalfHeight = 10f;
+
     private WaveSettings settings;
     private float nextSpawnTime;
     private float waveStartTime;
@@ -181,18 +186,59 @@ public class EnemySpawner : MonoBehaviour
         }
 
         // Không sinh ngay trên Player, kể cả khi camera chưa cập nhật frame đầu.
+        Vector3 chosen = Vector3.zero;
+        bool found = false;
+
         for (int attempt = 0; attempt < 16; attempt++)
         {
             Vector3 position = GetSpawnPosition();
             if (Vector2.Distance(position, player.position) < minimumPlayerDistance) continue;
-            GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
-            ConfigureEnemy(enemy);
-            spawnedPerType[type]++;
-            int done = 0;
-            foreach (int s in spawnedPerType) done += s;
-            Debug.Log($"[Spawner] Sinh {prefab.name} ({done}/{done + RemainingSpawns})");
-            return;
+            chosen = position;
+            found = true;
+            break;
         }
+
+        // Player đứng sát viền map: mọi điểm trên viền đều quá gần. Vẫn phải
+        // sinh, nếu không sẽ kẹt không bao giờ hết đợt. Chọn cạnh xa Player nhất.
+        if (!found) chosen = GetFarthestEdgePoint();
+
+        GameObject enemy = Instantiate(prefab, chosen, Quaternion.identity, enemiesParent);
+        ConfigureEnemy(enemy);
+        spawnedPerType[type]++;
+        int done = 0;
+        foreach (int s in spawnedPerType) done += s;
+        Debug.Log($"[Spawner] Sinh {prefab.name} ({done}/{done + RemainingSpawns})");
+    }
+
+    // Điểm trên viền map xa Player nhất — dùng khi không tìm được chỗ đủ xa.
+    private Vector3 GetFarthestEdgePoint()
+    {
+        float margin = Mathf.Max(0.1f, spawnMargin);
+        float left = mapCenterX - mapHalfWidth + margin;
+        float right = mapCenterX + mapHalfWidth - margin;
+        float bottom = -mapHalfHeight + margin;
+        float top = mapHalfHeight - margin;
+        float z = player != null ? player.position.z : 0f;
+        float px = player != null ? player.position.x : mapCenterX;
+        float py = player != null ? player.position.y : 0f;
+
+        // Bốn điểm giữa mỗi cạnh.
+        Vector3[] candidates =
+        {
+            new Vector3(left, Mathf.Clamp(py, bottom, top), z),
+            new Vector3(right, Mathf.Clamp(py, bottom, top), z),
+            new Vector3(Mathf.Clamp(px, left, right), bottom, z),
+            new Vector3(Mathf.Clamp(px, left, right), top, z),
+        };
+
+        Vector3 best = candidates[0];
+        float bestDistance = -1f;
+        foreach (Vector3 c in candidates)
+        {
+            float d = Vector2.Distance(c, player != null ? player.position : c);
+            if (d > bestDistance) { bestDistance = d; best = c; }
+        }
+        return best;
     }
 
     private void ConfigureEnemy(GameObject enemy)
@@ -240,22 +286,44 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Quái ra ở VIỀN map rồi chạy vào đánh Player.
+    ///
+    /// Trước đây quái ra ở rìa camera, nên khi Player đứng sát biên thì quái
+    /// sinh ra ngoài map (X ~27 trong khi map chỉ tới 18) — trông như quái
+    /// từ ngoài bay vào. Giờ vị trí sinh bị kẹp vào trong viền map.
+    /// </summary>
     private Vector3 GetSpawnPosition()
     {
-        float halfHeight = gameplayCamera.orthographicSize;
-        float halfWidth = halfHeight * gameplayCamera.aspect;
-        Vector3 center = gameplayCamera.transform.position;
         float margin = Mathf.Max(0.1f, spawnMargin);
-        float left = center.x - halfWidth - margin;
-        float right = center.x + halfWidth + margin;
-        float bottom = center.y - halfHeight - margin;
-        float top = center.y + halfHeight + margin;
+
+        // Viền trong của map (chừa margin để thân quái không lòi ra ngoài).
+        float left = mapCenterX - mapHalfWidth + margin;
+        float right = mapCenterX + mapHalfWidth - margin;
+        float bottom = -mapHalfHeight + margin;
+        float top = mapHalfHeight - margin;
+
+        // Nếu map quá hẹp thì lùi về tâm cho an toàn.
+        if (right <= left) { left = mapCenterX - 0.5f; right = mapCenterX + 0.5f; }
+        if (top <= bottom) { bottom = -0.5f; top = 0.5f; }
+
+        float z = player != null ? player.position.z : 0f;
+
+        // Chọn 1 trong 4 cạnh của map.
         switch (UnityEngine.Random.Range(0, 4))
         {
-            case 0: return new Vector3(left, UnityEngine.Random.Range(bottom, top), player.position.z);
-            case 1: return new Vector3(right, UnityEngine.Random.Range(bottom, top), player.position.z);
-            case 2: return new Vector3(UnityEngine.Random.Range(left, right), bottom, player.position.z);
-            default: return new Vector3(UnityEngine.Random.Range(left, right), top, player.position.z);
+            case 0: return new Vector3(left, UnityEngine.Random.Range(bottom, top), z);
+            case 1: return new Vector3(right, UnityEngine.Random.Range(bottom, top), z);
+            case 2: return new Vector3(UnityEngine.Random.Range(left, right), bottom, z);
+            default: return new Vector3(UnityEngine.Random.Range(left, right), top, z);
         }
+    }
+
+    // MapManager gọi khi đổi map để spawner biết viền map hiện tại.
+    public void SetMapBounds(float centerX, float halfWidth, float halfHeight)
+    {
+        mapCenterX = centerX;
+        mapHalfWidth = Mathf.Max(1f, halfWidth);
+        mapHalfHeight = Mathf.Max(1f, halfHeight);
     }
 }

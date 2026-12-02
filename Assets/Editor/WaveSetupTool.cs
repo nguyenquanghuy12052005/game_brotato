@@ -4,7 +4,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Đặt lại danh sách wave cho GameScene: mỗi wave là một loại quái mới xuất hiện thêm.
+/// Đặt lại cấu hình đợt cho GameScene.
+///
+/// Mỗi map là MỘT đợt duy nhất, kết thúc khi giết hết sạch quái — KHÔNG dùng
+/// đồng hồ. Vì vậy duration phải là 0; đặt số giây sẽ khiến map tự chuyển
+/// khi vẫn còn quái.
+///
+/// Danh sách quái của từng map nằm ở MapManager, không nằm ở WaveManager.
 /// Menu Tools > Brotato > Đặt lại Wave theo loại quái.
 /// </summary>
 public static class WaveSetupTool
@@ -36,9 +42,14 @@ public static class WaveSetupTool
         SerializedObject serialized = new SerializedObject(wave);
         SerializedProperty waves = serialized.FindProperty("waves");
 
-        // Hiện chỉ có lính thường -> 1 wave. Thêm cung thủ/tinh nhuệ/trùm thì thêm dòng ở đây.
+        // Một đợt cho mỗi map. duration = 0 để đợt chỉ kết thúc khi giết hết quái.
         waves.arraySize = 1;
-        SetWave(waves.GetArrayElementAtIndex(0), 30f, 10, 10, 1.5f, 2f);
+        SetWave(waves.GetArrayElementAtIndex(0), 0f, 40, 10, 1.5f, 2f);
+
+        // Danh sách quái để trống ở đây; WaveManager chép từ MapManager lúc chạy.
+        SerializedProperty enemies =
+            waves.GetArrayElementAtIndex(0).FindPropertyRelative("enemies");
+        enemies.arraySize = 0;
 
         serialized.ApplyModifiedProperties();
         EditorUtility.SetDirty(wave);
@@ -46,7 +57,8 @@ public static class WaveSetupTool
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
 
-        Debug.Log("[Setup] Đã đặt 1 wave (chỉ lính thường) cho cả 4 map và lưu scene.");
+        Debug.Log("[Setup] Đã đặt 1 đợt/map với duration = 0 (đợt kết thúc khi giết hết quái). " +
+                  "Số quái của từng map vẫn lấy từ MapManager.");
     }
 
     private static void SetWave(SerializedProperty element, float duration, int alive,
