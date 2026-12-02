@@ -1,0 +1,277 @@
+# TASK-01 — Market benchmark (2026-12-02)
+
+## Trạng thái
+
+Đã khảo sát nguồn tham khảo và đối chiếu với `GameScene` ở nhánh `main`, commit `c77117ae`. **Chỉ nghiên cứu; chưa chốt thông số cân bằng, chưa sửa gameplay/Scene/Prefab/script, chưa chạy Play Mode.** TASK-01 hoàn thành; TASK-02 (đề xuất và thử cân bằng) chưa bắt đầu.
+
+## Mốc thực tế của dự án
+
+- Scene chơi chính `Assets/Scenes/GameScene.unity` có **1 wave x 4 map** Forest/Moon/Inferno/Tundra, mỗi map 30 giây; nghỉ 2 giây giữa map. Tổng thời gian gameplay theo đồng hồ là 120 giây, cộng 6 giây nghỉ nếu chuyển đủ ba lần, chưa tính menu/tải scene. Mỗi map chỉ đổi prefab quái thường theo màu, cùng cấu hình HP 10, tốc độ 2 unit/giây, tối đa 10 con sống và thử spawn mỗi 1,5 giây. Một quái Brown được đặt sẵn ở Forest. Cap 10 là số đang sống, không phải tổng số spawn.
+- Player: 100 HP, tốc độ 5 unit/giây, đạn 10 damage, bắn tự động mỗi 0,2 giây, miễn sát thương 0,75 giây sau hit. Quái cận chiến mới sinh: 10 HP, gây 10 damage/hit; `EnemyGrowth` tăng HP tối đa 2% và damage 1% mỗi giây nó còn sống (tối đa 60 giây). Chuyển map hồi đầy máu. GameScene **không có EXP, lên cấp hay nâng cấp Player**; các hệ đó hiện ở scene thử `Gameplay.unity`/`Magical.unity`.
+- Tỷ lệ ban đầu: HP quái / damage một viên = **1** (một viên trúng giết quái mới sinh); HP Player / damage một hit = **10** nếu không hồi máu; tốc độ quái / Player = **0,4**. Nhịp thử spawn 0,67 lần/giây so với nhịp bắn tối đa 5 viên/giây; đây không phải tỷ lệ kill thực tế vì còn ngắm trượt, thời gian đạn bay, cap sống và quái tăng trưởng.
+- `docs/GAME_DESIGN.md`/`docs/DECISIONS.md` mô tả MVP 3 wave 30/30/45 giây với cap 10/15/30; **không khớp dữ liệu serialized hiện tại**. Khi triển khai cần xác nhận nhóm muốn 1 wave mỗi map hay nhiều wave mỗi map. Giá trị trong Scene là mốc khảo sát hiện tại.
+
+## Benchmark thị trường
+
+| Game | Khung lượt chơi / wave đã xác minh | Mật độ, độ khó và tiến trình | Giới hạn số liệu |
+| --- | --- | --- | --- |
+| **Brotato** | Nhà phát triển mô tả wave dài **20–90 giây**, lượt chơi **dưới 30 phút**. Wiki cộng đồng ghi **20 wave** cho lượt thường; số này chưa được xác nhận từ nguồn nhà phát triển. | Vũ khí tự bắn; vật liệu, EXP, vật phẩm và shop giữa wave làm sức mạnh Player tăng theo lượt. Có tùy chỉnh HP/damage/speed quái. Thích hợp tham khảo nhịp wave ngắn và khoảng nghỉ rõ. | Trang chính thức không cung cấp bảng HP/damage/speed, số hit để hạ quái hoặc spawn/giây theo wave. Không chuyển trực tiếp độ dày quái sang project một súng không nâng cấp. [Nguồn: trang Steam của nhà phát triển](https://store.steampowered.com/app/1942280/Brotato/), [wiki cộng đồng](https://brotato.wiki.spellsandguns.com/Waves). |
+| **Vampire Survivors** | Nguồn Steam của nhà phát triển mô tả game sống sót theo thời gian và tăng sức mạnh qua lựa chọn; thành tựu chính thức có mốc **30 phút** ở một số stage. | Áp lực đến từ lượng quái lớn và sức mạnh Player có thể tăng mạnh. Phù hợp tham khảo **nhịp áp lực theo mốc thời gian**, không lấy số lượng quái làm mục tiêu cho GameScene hiện tại. | Không xác minh được một lịch spawn/HP/damage/speed chính thức áp dụng chung cho mọi stage hoặc số hit tiêu chuẩn; stage và vũ khí khác nhau. [Nguồn: trang Steam](https://store.steampowered.com/app/1794680/Vampire_Survivors/), [thành tựu Steam](https://steamcommunity.com/stats/1794680/achievements/). |
+| **HoloCure** | Trang nhà phát triển xác nhận chiến đấu với các đợt fan liên tục và chọn vũ khí/vật phẩm. **Mốc 20 phút/boss của Stage Mode chỉ tìm thấy ở wiki cộng đồng**, cần kiểm chứng trực tiếp trong game nếu dùng làm số liệu thiết kế. | Nhiều build và vật phẩm nâng sức mạnh trong lượt; thích hợp tham khảo cách phân biệt stage theo quái và áp lực. | Không có nguồn nhà phát triển đủ chi tiết để xác nhận số wave, spawn/giây, tỷ lệ HP/damage/speed hoặc hit-to-kill. [Nguồn: trang Steam](https://store.steampowered.com/app/2420510/HoloCure__Save_the_Fans/), [wiki cộng đồng — độ tin cậy thấp hơn](https://holocure.wiki.gg/wiki/Stage). |
+| **20 Minutes Till Dawn** | Nhà phát triển xác nhận mục tiêu sống sót **20 phút**; mô tả phiên chơi **10–20 phút**. | Ngắm theo hướng, tăng sức mạnh bằng EXP/nâng cấp, vũ khí và rune; gần với cơ chế ngắm chuột của project, nhưng project tự bắn và chưa có nâng cấp. | Không xác minh được lịch spawn, HP/damage/speed hay số hit chuẩn từ trang chính thức. Không áp tỷ lệ quái của một lượt 20 phút có nâng cấp vào lượt 2 phút cố định. [Nguồn: trang Steam của nhà phát triển](https://store.steampowered.com/app/1966900/20_Minutes_Till_Dawn/). |
+
+**Kết luận đối chiếu:** Các game tham khảo thay đổi *cả áp lực quái lẫn năng lực Player* trong một lượt. Vì GameScene hiện giữ damage và tốc độ Player cố định, tăng đồng thời HP quái, mật độ và tốc độ theo đường cong dài của chúng có nguy cơ vượt quá khả năng dọn quái. Không có một tỷ lệ HP/damage hay spawn/giây chung, đáng tin để sao chép giữa bốn game.
+
+## Nguyên tắc phù hợp cho bước sau (chưa phải đề xuất chỉ số)
+
+1. Dùng `ceil(enemy HP / damage mỗi viên)` để theo dõi số viên tối thiểu hạ quái mới sinh; đo thêm thời gian hạ quái thật trong Play Mode. Phân biệt quái mới sinh và quái đã tăng trưởng.
+2. Dùng `enemySpeed / playerSpeed`, `playerHP / enemyDamage`, số quái còn sống theo thời gian và số hit Player thực nhận để đánh giá sức ép. Kiểm tra riêng tác động của việc hồi đầy HP khi đổi map.
+3. Tăng độ khó có kiểm soát bằng các trường sẵn có `duration`, `maxEnemiesAlive`, `enemyHealth`, `spawnInterval`, `enemySpeed`; thay từng nhóm chỉ số và thử đủ thời lượng. Ghi rõ cap sống khác tổng spawn.
+4. Ưu tiên lộ trình ngắn, có thể hoàn thành với một súng và không có EXP. Chỉ dùng bốn quái màu hiện được nối vào GameScene; cung thủ và boss không nằm trong phạm vi cân bằng hiện tại.
+
+## Chưa xác minh / tiến độ tiếp theo
+
+- **Needs verification:** tốc độ kill, số hit Player chịu, số quái sống/trên màn, tỷ lệ thắng và cảm giác khó khi chơi đủ 4 map. Chưa chạy Unity/Play Mode trong TASK-01.
+- **Unknown:** bảng chỉ số và spawn chính thức, đồng nhất theo wave của bốn game tham khảo. Không suy diễn số hit-to-kill từ video hoặc wiki chưa đối chiếu phiên bản.
+- Trước TASK-02, nhóm cần chốt cấu trúc màn mong muốn vì tài liệu 3 wave khác Scene 1 wave x 4 map. Sau đó lập mốc thử theo tỷ lệ trong project và Play Mode, không chép chỉ số thị trường.
+
+## TASK-01B — Baseline của `Gameplay.unity` (2026-12-02)
+
+**Phạm vi:** đọc `Assets/Scenes/Gameplay.unity`, các prefab/script liên quan và so với `GameScene.unity`; chưa chỉnh gameplay. Scene lưu root Gun (`GunSkillTestArena`), Melee (`MeleeController`), Mage (`MageCombat`/`MageLoadout`) và `CharacterProgressionTest`. Ba root nhân vật ban đầu bất hoạt, manager bật hệ được chọn. Player/Camera/Enemy cũ bất hoạt; Enemy 100 HP đặt trong các sân preview không đồng nghĩa quái của lượt chơi chính. Scene không có `EnemySpawner`, `WaveManager`, `MapManager` hay `GameManager`.
+
+### Chỉ số đang có trong sân thử
+
+| Thành phần | HP / di chuyển | Đòn thường, nhịp và sát thương gốc | Ghi chú |
+| --- | --- | --- | --- |
+| Gun | `Player.prefab`: 100 HP, tốc độ 5, miễn sát thương 0,75 giây | `GunSkillWeapon`: súng cơ bản 10 damage/0,5 giây; Shotgun 3 viên, 13 damage/viên, 1,25 giây/loạt; SMG 5 viên cơ bản, 10 damage/viên, cách 0,32 giây trong loạt rồi chờ 1,2 giây; Rocket 18 damage/viên, 1,75 giây. | Gun arena tạo Player, súng, camera và bia **lúc chạy**; các nhánh/nâng cấp có thể đổi thông số sau chọn. Không dùng nhịp 0,2 giây của `WeaponAim` trong GameScene. |
+| Melee | HP mô phỏng 100 trong `MeleeController`, `freeMoveSpeed` serialized 3,6; miễn hit tích hợp 0,75 giây | Đòn thường tự động khi có bia trong tầm; 7 damage mỗi lần chạm cơ bản, timeline 0,9 giây (có thể có nhiều lần chạm/chiêu và hệ số nhánh). | Ba nhánh Sát thủ/Đao sĩ/Kiếm khí; nhịp thực phụ thuộc animation, cự ly và nâng cấp, nên **0,9 giây không phải DPS cố định**. |
+| Mage | Scene serialize 100 HP, tốc độ 5, miễn sát thương 0,75 giây | Chu kỳ auto theo hệ: Hỏa 0,8 giây (đòn gốc 20), Băng 1 giây (15), Quang 2,5 giây (8 mỗi nhịp), Ám 1 giây (hit gốc 8 và hiệu ứng nguyền). | `MageLoadout` serialize các rank ban đầu bằng 0; sát thương thực phụ thuộc số mục tiêu, nhịp, DoT và skill. Hệ khởi động được manager chọn qua UI. |
+| Bia/quái thử | Scene có Enemy nâu đặt sẵn 100 HP, tốc độ 2, melee 10 damage, cooldown 1,5 giây, windup 0,35 giây, tăng trưởng HP 2%/giây và damage 1%/giây. | Sân tích hợp sinh từ prefab Brown: tối đa 8 bia thường, bia đầu 50 HP và các bia còn lại 100 HP; chế độ bền 100 HP/bia; boss giả 1500 HP, boss tấn công giả 2500 HP, tốc độ boss tấn công 2,7. | Khi sinh bia, mã **gỡ `EnemyMeleeAttack`**; bia thường di chuyển chỉ gây 10 damage khi chạm qua `CharacterProgressionTest`. Boss giả tấn công dùng `GunLabBoss` thêm lúc chạy (đòn 12/20), không phải prefab boss của GameScene. |
+
+Nguồn cục bộ: `Gameplay.unity`, `Assets/Prefabs/Player/Player.prefab`, `Assets/Scripts/Weapon/GunSkills/{GunSkillTestArena,GunSkillWeapon,GunLabBoss}.cs`, `Assets/Prefabs/Player/Melee/Scripts/{MeleeController,MeleeSkillController}.cs`, `Assets/Scripts/Weapon/MageCombat.cs`, `Assets/Scripts/Core/CharacterProgressionTest.cs`.
+
+### EXP, cấp và sức mạnh Player
+
+- `CharacterProgressionTest` tạo **một** `MageExperience` chung lúc chạy; Scene không lưu component EXP. Mã hiện đặt cấp tối đa **50**, ngưỡng lên cấp kế `10 + 5 × (cấp hiện tại − 1)`, giữ EXP dư. EXP quái thường trong danh sách sân thử bằng `ceil(MaxHealth × 0,25)` nếu prefab không ghi thưởng riêng; 50 HP → 13 EXP, 100 HP → 25 EXP. Boss giả không thưởng. Mage sau chọn nhánh được +20% EXP, thêm 2 điểm phần trăm ở mỗi mốc chỉ số nhánh; Gun/Melee không có bonus EXP này.
+- Tại các mốc `GivesStats` trong `GameplayProgressionRules`, mỗi mốc cộng **10% HP gốc, 2,5% tốc độ gốc, 10% damage gốc** theo tổng số mốc; mốc đầu là cấp 1. Chọn hệ và nhánh ở cấp 4; nâng nhánh ở 6/12/24/32/45, lõi Q ở 15, lõi E ở 28, chiêu R ở 40; một số cấp mở bị động. Gun có chí mạng ban đầu 30% sau chọn nhánh (+1 điểm phần trăm/mốc nhánh, cap 65%, damage ×1,5); Melee có hút máu 10% (+0,75 điểm phần trăm/mốc nhánh, cap 35%). Nâng nhánh Melee có các bước +8% lực đòn, +6% nhịp và +4% tầm mỗi bậc, tối đa 5.
+- **Đối chiếu serialized/source:** `Gameplay.unity` còn lưu `xpPerEnemyHp: 1`, `xpToLevelTwo: 10`, `xpIncreasePerLevel: 2`, `levelLimit: 6` và các trường lõi `+15 HP/+7%`/5 rank. Các trường này **không còn được khai báo** trong `CharacterProgressionTest` hiện tại; logic dùng các hằng `GameplayProgressionRules` nêu trên. `AttackSpeedMultiplier` dùng chung hiện trả về **1**, nên không có buff tốc độ auto chung +7% như tài liệu cũ. Cooldown kỹ năng tích hợp: Gun Q 4 giây/E 6 giây, R theo chiêu (Lốc hồi lượt 12 giây, Mưa thiên thạch/Lồng đạn 5 giây, Trụ 7 giây); Melee Q/E 5 giây/R 12 giây; Mage Hồi phục/Sóng xung kích 5 giây, Trọng lực 12 giây, các R 12 giây (mốc bắt đầu hồi tùy chiêu). Đây là cooldown kỹ năng, không phải chu kỳ auto.
+- **Needs verification:** hành vi thực trong Unity Editor sau khi deserialize Scene có trường cũ, các HP sau mốc cấp 1/chọn hệ, sát thương từng nhánh, nhịp đánh và tỷ lệ EXP khi bia đứng yên. Source `OnPracticeEnemyDied` không kiểm tra cờ `targetsMove`, nên mô tả cũ “bia đứng yên cho 0 EXP” có thể đã lỗi thời. Chưa Play Mode trong TASK-01B.
+
+### So sánh Scene và phương án TASK-02
+
+| | `Gameplay.unity` | `GameScene.unity` |
+| --- | --- | --- |
+| Mục đích | Sân thử ba hệ, lựa chọn, EXP/cấp/skill và bia sinh lại sau khi chết | Scene chính của nhóm, vòng chơi 4 map với timer, spawn ngoài camera, cap sống, thắng/thua và chơi lại |
+| Quái/mật độ | Prefab Brown và bia giả có vị trí, số lượng cố định tối đa 8; không có wave hay spawn liên tục | Bốn màu quái theo map, tối đa 10 con sống, thử spawn mỗi 1,5 giây; hiện 1 wave 30 giây/map |
+| Tái sử dụng | Công thức chỉ số/EXP/nhánh và các controller Gun/Melee/Mage để **đo sức mạnh từng hệ** | `WaveManager`, `EnemySpawner`, `MapManager`, `GameManager` và prefab quái để **đo áp lực và hoàn thành lượt thực tế** |
+
+**Nếu chỉ chọn một bản sao `BalancingTest.unity` cho kiểm thử tích hợp, đề xuất sao chép `GameScene.unity`.** Nó giữ đúng luồng spawn, map, timer và điểm tích hợp cuối; bản sao Gameplay sẽ phải dựng lại những cơ chế đó. **Giới hạn:** bản sao GameScene hiện chỉ đo được Player/súng cũ; chưa thể đại diện Gun/Melee/Mage có EXP và nâng cấp. Dùng `Gameplay.unity` hiện có để đo riêng đường tăng sức mạnh các hệ, rồi chỉ so sánh với vòng chơi chính sau khi nhóm quyết định cách tích hợp. Không tạo scene trong TASK-01B.
+
+**Đánh giá lại TASK-01:** kết luận “không có nâng cấp” chỉ đúng cho `GameScene`, không đúng cho sân thử `Gameplay`. Vì thế các nguyên tắc thị trường về tăng sức mạnh song song với tăng áp lực quái **có liên quan nếu** ba hệ được tích hợp sau này; mức +10% HP/damage mỗi mốc và các skill có thể đổi số hit-to-kill đáng kể. Chưa dùng đường tăng trưởng 50 cấp của sân thử để đặt wave trong GameScene vì hai scene chưa nối với nhau. TASK-01B hoàn thành; TASK-02 chưa bắt đầu.
+
+## TASK-02 — Thiết kế cân bằng (2026-12-02; chưa triển khai)
+
+**Phạm vi hai phép đo tách biệt:** lấy `Gameplay.unity` để thiết kế chỉ số Gun/Melee/Mage trước bia Brown; lấy `GameScene.unity` để thiết kế bốn map, spawn và lượt sống sót với **Player/súng cũ**. Không coi kết quả của hai sân là cân bằng gameplay sau tích hợp. Các game ở TASK-01 cho nguyên tắc nhịp tăng áp lực và sức mạnh song song; không sao chép HP, damage hoặc mật độ của chúng.
+
+### A. Player và Enemy trong `CombatBalanceTest` dự kiến
+
+Các giá trị đề xuất là **mốc gốc trước khi áp mốc chỉ số cấp 1**, không phải kết quả Play Mode; mã hiện cộng chỉ số ngay tại cấp 1. DPS lý tưởng giả định tất cả đòn trúng *một* bia; AoE, hiệu ứng, di chuyển, đạn trượt và thời gian gọi skill chưa tính.
+
+| Hệ / chỉ số | Hiện tại | Đề xuất thử | Vai trò và mục tiêu |
+| --- | --- | --- | --- |
+| Gun | 100 HP, tốc độ 5; pistol 10/0,5 giây = 20 DPS; sau chọn nhánh có crit 30%, ×1,5 | **Giữ** HP/tốc độ/đòn cơ bản/crit; Q 4 giây, E 6 giây và R theo từng chiêu giữ nguyên | Cơ động, tầm xa, nhắm chính xác; crit cho DPS kỳ vọng khoảng 23 sau chọn nhánh, trước tăng damage theo cấp. |
+| Melee | 100 HP, tốc độ 3,6; khoảng 7 damage mỗi contact cơ bản, timeline 0,9 giây; hút máu 10% sau chọn nhánh | **110 HP, tốc độ 4,2, 9 damage/contact**; giữ hút máu, Q/E 5 giây, R 12 giây | Chịu rủi ro áp sát đổi lấy HP/hút máu. Nếu một chu kỳ có hai contact trúng, DPS lý tưởng khoảng 20; phải đo số contact thực, không mặc định luôn đạt 20. |
+| Mage | 100 HP, tốc độ 5; auto Hỏa 20/0,8 giây = 25 DPS; Băng 15/1; Quang 8/nhịp, chu kỳ 2,5; Ám hit 8/1 + curse | **90 HP, tốc độ 5, Hỏa 16/0,8 giây = 20 DPS**; tạm giữ Băng/Quang/Ám và cooldown Q/E/R hiện có | Sát thương diện rộng/khống chế đổi lấy HP thấp; Băng/Quang/Ám phải đo cả hiệu ứng, không cân bằng chỉ bằng hit đầu. |
+| Bia/quái thường | Brown tạo lúc chạy: bia đầu 50 HP, còn lại 100 HP; tốc độ 2; 10 damage khi chạm, Player miễn hit 0,75 giây. Prefab tăng HP 2%/giây, damage 1%/giây; `EnemyMeleeAttack` bị gỡ khỏi bia sinh. | **Giữ** 50/100 HP, tốc độ 2, contact 10 và tăng trưởng để có cùng mốc so sánh; đo riêng bia mới sinh và bia sống lâu. | TTK lý tưởng bia 50 HP khoảng 2–3 giây, bia 100 HP khoảng 4–6 giây ở cấp thấp, tùy hệ/nhánh. Boss giả 1500/2500 HP và đòn 12/20 chỉ để stress test, không dùng làm chuẩn TTK quái thường. |
+
+| Chỉ số tiến trình chung | Hiện tại | Đề xuất thử | Lý do |
+| --- | --- | --- | --- |
+| EXP / level | `ceil(HP quái × 0,25)`; ngưỡng `10 + 5 × (level − 1)`; tối đa 50; Mage +20% EXP sau nhánh và +2 điểm phần trăm/mốc nhánh | **Giữ** trước phép thử; ghi số kill để đạt cấp 4/15/28/40 | Đổi EXP cùng lúc với damage khiến khó quy nguyên nhân. Cấp 4 mới chọn hệ/nhánh; cấp 15/28/40 mở Q/E/R. |
+| Mỗi mốc `GivesStats` | +10% HP gốc, +2,5% tốc độ gốc, +10% damage gốc; tốc độ auto chung ×1 | **+5% HP gốc, +1% tốc độ gốc, +5% damage gốc; giữ tốc độ auto chung ×1** | Có 38 mốc tới cấp 50: hệ số HP/damage từ 4,8× còn 2,9×, tốc độ từ 1,95× còn 1,38× nếu nhận đủ mốc; tránh đường tăng trưởng quá mạnh trước khi có enemy scaling tương ứng. Skill/nhánh vẫn tạo khác biệt. |
+| Nâng nhánh/skill | Gun crit, Melee hút máu/nhịp/tầm, Mage hệ nguyên tố và cooldown riêng | **Giữ** trước phép thử; không thêm buff attack speed chung | Đo DPS, TTK và HP sau cấp 4, 15, 28, 40 cho từng nhánh trước khi đổi tiếp. |
+
+**Mục tiêu kiểm thử A:** với ba cấu hình đại diện Gun pistol, Melee trúng đủ hai contact và Mage Hỏa, DPS đơn mục tiêu cơ bản cùng bậc **18–24** trước crit/skill, TTK bia 50 HP **2–3 giây** và bia 100 HP **4–6 giây** khi trúng đều ở cấp thấp; độ lệch DPS không quá khoảng **25%** khi so cùng cấp và cùng điều kiện. Băng/Quang/Ám và các nhánh Gun có đánh đổi về AoE, khống chế hoặc số mục tiêu nên cần đo riêng. Sau cấp 15 đo thêm AoE, CC, hút máu, TTK và HP nhận sát thương; không ép ba hệ có cùng DPS khi lợi ích kỹ năng khác nhau. Melee cần sống sót qua áp sát thường xuyên hơn, Mage phải có khoảng trống né, Gun thắng bằng tầm và độ ổn định. Đây là tiêu chí thử, **Needs verification** bằng các lượt có số hit và điều kiện giống nhau.
+
+### B. Map và số quái trong `WaveBalanceTest` dự kiến
+
+| Phương án | Thời lượng gameplay tham chiếu | Đánh giá |
+| --- | --- | --- |
+| **4 map × 1 wave — chọn** | Đề xuất 30/35/40/45 giây = **150 giây**, khoảng 156 giây tính ba lần nghỉ 2 giây | Giữ cấu trúc hiện tại, phù hợp Player GameScene không lên cấp; mỗi biome là một nấc áp lực. Cần cấu hình wave riêng theo map bằng mở rộng nhỏ ở `MapManager`/`WaveManager`. |
+| 4 map × 2 wave | Nếu mỗi wave 30 giây: 240 giây + 14 giây nghỉ | Tăng số lần dừng, trong khi Player không nhận nâng cấp; mảng wave hiện lặp lại ở cả bốn map. |
+| 4 map × 3 wave | Nếu dùng mốc 30/30/45 mỗi map: 420 giây + 22 giây nghỉ | Giữ đúng bộ 3 wave trong tài liệu cũ nhưng lặp bốn lần, kéo dài 7 phút mà Player chính không tăng sức mạnh; hoãn đến khi tích hợp tiến trình. |
+
+| Map / wave duy nhất | Duration | Enemy HP lúc sinh | Enemy damage/hit | Enemy speed | Spawn interval | Max alive | Tổng quái dự kiến* |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forest / 1 | 30 giây | 15 | 10 | 2,0 | 1,8 giây | 8 | tối đa ~18, gồm 1 quái đặt sẵn |
+| Moon / 1 | 35 giây | 20 | 10 | 2,1 | 1,5 giây | 10 | tối đa ~24 |
+| Inferno / 1 | 40 giây | 25 | 10 | 2,2 | 1,25 giây | 12 | tối đa ~32 |
+| Tundra / 1 | 45 giây | 30 | 10 | 2,3 | 1,0 giây | 14 | tối đa ~45 |
+
+*Cột cuối là **trần lượt spawn theo đồng hồ** xấp xỉ `ceil(Duration / Interval)` (Forest cộng quái đặt sẵn), **không phải tổng kill bảo đảm**: cap sống, 16 lần thử chọn vị trí và thứ tự frame có thể làm số thực thấp hơn. Tổng trần khoảng 119 con; cần đo thực. GameScene dùng cùng một prefab cận chiến theo màu ở mỗi map; `EnemySpawner` ghi đè HP/speed từ wave. Damage 10 giữ chung vì `WaveSettings` **không có trường damage**; đổi damage theo map sẽ cần thêm code, không nằm trong phương án tối thiểu. Với đạn 10 damage của Player chính, HP mới sinh tương ứng ít nhất **2/2/3/3 viên trúng**; `EnemyGrowth` có thể tăng số viên cần khi quái sống lâu.
+
+**Mục tiêu kiểm thử B:** quái sống đồng thời thường khoảng 3–6 ở Forest, 6–10 ở Tundra, không vượt cap 8/10/12/14; áp lực tăng từng map nhưng Player có khoảng né. Ghi HP **ngay trước hồi đầy khi đổi map**: Forest còn 70–100, Moon 55–85, Inferno 40–70, Tundra 30–60 ở lượt thắng. Mục tiêu tham khảo là khoảng 60–75% lượt thắng sau khi người thử đã quen điều khiển; tối thiểu 20 lượt đủ thời lượng, báo cả độ phân tán giữa người chơi. Các ngưỡng này là tiêu chí quan sát, chưa là bằng chứng cân bằng. Không dùng EXP/skill từ Gameplay để biện hộ cho mật độ của GameScene.
+
+### C. Hai scene thử và vị trí chỉnh khi triển khai sau này
+
+- **`CombatBalanceTest.unity` từ `Gameplay.unity`: khả thi** để đo ba hệ/EXP/upgrade trong sân cô lập. Chỉnh trên bản sao và mã hiện có khi TASK sau cho phép: `MeleeController.integratedMaximumHealth`/`playerDummyHp`/`freeMoveSpeed`, hệ số damage contact cơ bản trong `MeleeSkillController`, `Mage` `PlayerHealth.maxHealth` ở Scene, damage Hỏa trong `MageCombat`, và `GameplayProgressionRules.HealthPerStatLevel`/`MovementPerStatLevel`/`DamagePerStatLevel`. `GunSkillWeapon`/prefab Player giữ nguyên ở vòng đầu. Tránh chỉnh prefab Brown dùng chung chỉ để làm bia dễ hơn. Các trường EXP/lõi cũ trong Scene không điều khiển source hiện tại.
+- **`WaveBalanceTest.unity` từ `GameScene.unity`: khả thi** để đo spawn/map/vòng thắng thua đúng bản chính. Chỉnh các giá trị `WaveSettings` serialized của `WaveManager` trên bản sao; để bốn map có thông số khác nhau, cần **mở rộng tối thiểu cấu hình sẵn có** trong `MapManager.MapSettings` và cách `WaveManager` chọn `CurrentSettings` theo map, rồi gán qua Inspector. Giữ `EnemySpawner.ConfigureForWave`, bảng prefab theo map và `EnemyMeleeAttack.damage` 10. Không cần hệ thống spawn mới, ScriptableObject mới hay boss.
+- Kết quả A chứng minh cân bằng tương đối **giữa ba hệ trong sân bia**; kết quả B chứng minh cân bằng **vòng chơi súng cũ**. Chưa thể gọi hai kết quả đó là cân bằng sau tích hợp Gun/Melee/Mage vào `GameScene`. Tích hợp không thuộc TASK-02.
+
+**Giới hạn:** chưa tạo scene thử, chưa sửa chỉ số, chưa compile/Play Mode, chưa đo hit rate/DPS/HP/win rate. Mốc cấp 50 và các chỉ số cũ trong Scene cần xác nhận trực tiếp ở Unity trước khi triển khai. TASK-02 hoàn thành ở mức thiết kế; các số trong hai bảng là giả thuyết để thử, chưa được phê duyệt làm luật gameplay ổn định.
+
+## TASK-01C — Tiến trình cấp và nhịp quái (2026-12-02; chỉ khảo sát/thiết kế)
+
+**Nguồn đang chạy trong `Gameplay.unity`:** `CharacterProgressionTest` tạo `MageExperience` lúc Play và gọi `ConfigureCurve(10, 5, 50)` từ `GameplayProgressionRules`. Ngưỡng từ cấp `L` lên `L+1` là `5L+5` EXP; tổng EXP từ đầu lượt để **đạt** cấp `L` là `5(L−1)(L+2)/2`. EXP dư được giữ qua cấp. Đạt cấp 50 cần **6.370 EXP**, sau đó EXP không tăng thêm. Các khóa `xpPerEnemyHp: 1`, `xpIncreasePerLevel: 2`, `levelLimit: 6` còn lưu trong scene là dữ liệu cũ không điều khiển logic hiện tại.
+
+| Cấp đạt | EXP tích lũy | EXP lên cấp tiếp | Cấp đạt | EXP tích lũy | EXP lên cấp tiếp |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 10 | 26 | 1.750 | 135 |
+| 2 | 10 | 15 | 27 | 1.885 | 140 |
+| 3 | 25 | 20 | 28 | 2.025 | 145 |
+| 4 | 45 | 25 | 29 | 2.170 | 150 |
+| 5 | 70 | 30 | 30 | 2.320 | 155 |
+| 6 | 100 | 35 | 31 | 2.475 | 160 |
+| 7 | 135 | 40 | 32 | 2.635 | 165 |
+| 8 | 175 | 45 | 33 | 2.800 | 170 |
+| 9 | 220 | 50 | 34 | 2.970 | 175 |
+| 10 | 270 | 55 | 35 | 3.145 | 180 |
+| 11 | 325 | 60 | 36 | 3.325 | 185 |
+| 12 | 385 | 65 | 37 | 3.510 | 190 |
+| 13 | 450 | 70 | 38 | 3.700 | 195 |
+| 14 | 520 | 75 | 39 | 3.895 | 200 |
+| 15 | 595 | 80 | 40 | 4.095 | 205 |
+| 16 | 675 | 85 | 41 | 4.300 | 210 |
+| 17 | 760 | 90 | 42 | 4.510 | 215 |
+| 18 | 850 | 95 | 43 | 4.725 | 220 |
+| 19 | 945 | 100 | 44 | 4.945 | 225 |
+| 20 | 1.045 | 105 | 45 | 5.170 | 230 |
+| 21 | 1.150 | 110 | 46 | 5.400 | 235 |
+| 22 | 1.260 | 115 | 47 | 5.635 | 240 |
+| 23 | 1.375 | 120 | 48 | 5.875 | 245 |
+| 24 | 1.495 | 125 | 49 | 6.120 | 250 |
+| 25 | 1.620 | 130 | 50 | 6.370 | — |
+
+**EXP từ quái:** `OnPracticeEnemyDied` chỉ thưởng khi quái thuộc danh sách bia thường đang hoạt động và `targetMode == Dummies`. `EnemyHealth.experienceReward >= 0` ghi đè; nếu là `−1` thì thưởng `ceil(MaxHealth × 0,25)`: bia 50 HP → 13 EXP, 100 HP → 25 EXP. Boss giả không thưởng trong chế độ boss. `MaxHealth` có thể tăng theo thời gian, nên thưởng thực tế theo HP tại lúc chết có thể cao hơn. Gun/Melee nhận 1×; Mage sau chọn nhánh nhận 1,2×, thêm 0,02× mỗi mốc chỉ số nhánh, làm tròn từng lần nhận bằng `Mathf.RoundToInt`. Vì vậy bảng tích lũy trên là **EXP thực nhận**, không phải tổng EXP gốc từ quái.
+
+**Mốc chọn hiện có, không đổi:** cấp 4 (45 EXP) chọn hệ/nhánh; cấp 6/12/24/32/45 chọn nâng cấp nhánh; cấp 8/11/14/19/23/30/34/37 chọn bị động; cấp **15 (595 EXP) chọn lõi Q**, **28 (2.025) chọn lõi E**, **40 (4.095) chọn chiêu R**. Mốc Q/E/R mở bảng chọn kỹ năng, **không cộng một lượng sát thương cố định chung**; hiệu quả phụ thuộc hệ, nhánh và lá chọn. `GivesStats` cộng ở 38 cấp, kể cả cấp 1: tại cấp 15/28/40/50 đã nhận lần lượt 10/19/28/38 mốc; mỗi mốc hiện là +10% HP gốc, +2,5% tốc độ gốc, +10% damage gốc, không tự cộng attack speed chung. Nâng nhánh Melee có +8% lực đòn, +6% nhịp, +4% tầm mỗi bậc; Gun được crit sau chọn nhánh, Melee được hút máu, Mage có bonus EXP. Đây là sức mạnh **theo mã hiện tại**, không phải số đề xuất TASK-02.
+
+### Phân bổ bốn map để thử sau khi có tích hợp
+
+| Map | Mục tiêu cuối map | EXP thực nhận cần tích lũy | Tăng thêm trong map | Mốc người chơi nhận |
+| --- | ---: | ---: | ---: | --- |
+| Forest | cấp 15 | 595 | 595 | Chọn nhánh cấp 4, nâng nhánh/bị động; Q ở cuối map |
+| Moon | cấp 28 | 2.025 | 1.430 | Nâng nhánh/bị động; E ở cuối map |
+| Inferno | cấp 40 | 4.095 | 2.070 | Nâng nhánh/bị động; R ở cuối map |
+| Tundra | cấp 50 | 6.370 | 2.275 | Nâng nhánh cấp 45; đạt trần trước hoặc gần cuối map |
+
+Đây là mốc **sau tích hợp EXP vào lượt bốn map**; không phải mục tiêu khả thi của `GameScene` hiện tại. Q/E/R nếu chỉ đạt đúng lúc map kết thúc sẽ có ít thời gian dùng trong map đó; khi thử cần xem xét cho đạt trước đoạn cao trào cuối map (ví dụ khoảng 75–85% thời lượng), nhưng **không đổi cấp mở khóa**. Nếu EXP không chuyển tiếp giữa map, bảng này không áp dụng.
+
+### Tham khảo PvZ và đề xuất nhịp spawn
+
+[Readme chính thức của EA cho Plants vs. Zombies](https://akamai.cdn.ea.com/eadownloads/u/f/manuals/GAME-PVZ/en_US_readme.html) mô tả quái tiến tới theo các đợt ngày càng mạnh, gợi ý dùng đầu màn để xây nguồn lực, và Survival có các mốc “flag” tăng áp lực rồi cho chọn lại cây. **Suy luận thiết kế cho game này:** mở mỗi map thưa, tăng vừa ở giữa, dồn ở cuối; Tundra có cao trào không boss. PvZ không công bố khoảng giây spawn cố định trong nguồn này, nên các số sau là mốc thử riêng, không sao chép PvZ.
+
+Để tiến trình 50 cấp **có khả năng** diễn ra với đường EXP hiện tại, đề xuất một lượt tích hợp **4 × 120 giây = 8 phút** (chưa tính nghỉ/chọn nâng cấp). Mỗi map chia ba pha 40 giây; cap sống dự kiến 8/10/14/18. Tiếp tục dùng `EnemySpawner`/`WaveManager`; đổi interval theo pha cần điều khiển cấu hình hiện có theo thời gian, chưa có trong `GameScene`. Khoảng spawn/đếm bên dưới là **ý tưởng thử sau tích hợp**, không thay thế phương án 150 giây của TASK-02 cho GameScene súng cũ.
+
+| Map | Interval đầu / giữa / cuối (giây) | Lượt spawn tối đa xấp xỉ trong 120 giây* | EXP/kill **đề xuất** | Kill tối thiểu để đạt mốc map** | Tỷ lệ kill tối thiểu xấp xỉ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Forest | 2,6 / 1,8 / 1,5 | 66 | 13 | 46 | 70% |
+| Moon | 1,9 / 1,4 / 1,2 | 85 | 23 | 63 | 74% |
+| Inferno | 1,6 / 1,25 / 1,0 | 97 | 29 | 71 | 73% |
+| Tundra | 1,45 / 1,2 / 0,9 | 107 | 29 | 79 | 74% |
+
+\* Tính `ceil(40/interval)` từng pha, cộng lại; là **trần lượt thử spawn**, không bảo đảm quái xuất hiện. Cap sống, vị trí spawn thất bại, chuyển pha và quái chưa chết đều có thể giảm số thực. Tổng trần khoảng **355 quái**, yêu cầu tối thiểu **259 kill** theo phép tính tuần tự ở bảng (46×13 = 598; +63×23 = 2.047; +71×29 = 4.106; +79×29 = 6.397 EXP). Khoảng **96 quái không bị tiêu diệt** đã được tính trong trần này; đây là dư địa thiết kế, không phải kết quả đo. Mỗi map cần đo số spawn/kill và sửa pha nếu cap cản tiến trình.
+
+\** Giả định Gun/Melee 1× EXP, EXP và cấp giữ qua map, nhận đúng thưởng cố định theo map. Giá trị 13/23/29/29 **chưa tồn tại trong prefab hoặc GameScene** và cao hơn EXP mặc định theo HP của bảng TASK-02 (4/5/7/8); dùng `EnemyHealth.experienceReward` là điểm cấu hình sẵn có để cân nhắc sau này, cần kiểm tra phạm vi prefab dùng chung. Mage có bonus EXP và có thể đạt mốc sớm hơn; ba hệ cần đo riêng để tránh Mage vượt tiến trình. Tốc độ kill và khả năng sống ở cap cuối phải kiểm chứng trước khi chốt. Không tạo Boss hay cơ chế spawn mới trong TASK-01C.
+
+**Khoảng cách với bản 150 giây TASK-02:** trần spawn của bản đó khoảng 119; nếu toàn bộ đều chết và EXP theo HP đề xuất 15/20/25/30 thì tổng gốc tối đa khoảng `18×4 + 24×5 + 32×7 + 45×8 = 776`, chỉ vừa đạt cấp 17 (ngưỡng 760), chưa kể cap làm giảm spawn. Với 75% kill thì khoảng 543 EXP, quanh cấp 14. Đây là phép chiếu giả định **nếu** nối EXP vào GameScene; hiện GameScene **không thưởng EXP**. Do đó không thể đồng thời giữ 150 giây, EXP mặc định và yêu cầu 50 cấp. Nếu muốn giữ 150 giây, phải thử một đường cong EXP/thưởng khác, nhưng TASK-01C chưa đề xuất thay đổi để tránh chốt vội.
+
+**Needs verification:** kiểm tra trong Play Mode `Gameplay.unity` EXP thực nhận khi tăng trưởng HP, làm tròn bonus Mage, thời gian chọn lõi và số kill từng hệ; trong bản sao GameScene sau tích hợp, kiểm tra cap, spawn thành công, level tại 75–85% từng map, tỷ lệ đạt cấp 50 và khả năng sống cuối Tundra. **Unknown:** việc chuyển EXP/HP qua map sau tích hợp, hệ nào là Player chính và thời lượng lượt 8 phút có được nhóm chấp thuận hay không. Hiện `Gameplay.unity` không có Wave/Spawn liên tục; `GameScene.unity` không có `CharacterProgressionTest`/EXP/nâng cấp, nên chưa thể kiểm nghiệm tiến trình 50 cấp trong lượt thật. TASK-01C dừng ở tài liệu; không chỉnh gameplay hay thực hiện bước triển khai TASK-02.
+
+## TASK-02 — Phương án thiết kế cuối theo yêu cầu 4 map/Boss (2026-12-02; chưa triển khai)
+
+**Phạm vi hiệu lực:** phần này thay thế **đề xuất** 150 giây của TASK-02 trước và lịch 8 phút của TASK-01C; các bảng cũ vẫn là lịch sử khảo sát, không phải hai cấu hình cần triển khai đồng thời. Chỉ có 4 map. Forest có quái thường/tinh anh, **không Boss**; Moon, Inferno, Tundra dành đoạn cuối cho Boss. Không giả định Boss cho EXP. Công thức `5L+5`, trần cấp 50 và các mốc chọn ở TASK-01C giữ nguyên. Đây là **số để thử sau tích hợp**, chưa phải chỉ số Inspector hay kết quả Play Mode.
+
+### Quyết định về thời lượng, wave và mốc cấp
+
+- Chọn **1 wave liên tục/map**, trong đó Forest có **3 pha spawn × 40 giây**; ba map sau có **3 pha spawn × 40 giây + 1 pha Boss mục tiêu 45 giây**. Tổng kế hoạch **615 giây = 10 phút 15 giây** chưa kể nghỉ/chọn nâng cấp và thời gian vượt mốc Boss. `Spawn Batch = 1` ở mọi pha; cao trào tạo bởi interval ngắn dần và tăng tỷ lệ elite, không cần dồn nhiều quái vào cùng frame. Một Boss duy nhất được gọi riêng ở đầu pha cuối của mỗi map 2–4.
+- **8 phút là quá gấp để lấy 6.370 EXP từ quái thường/elite và chừa ba trận Boss:** nếu vẫn chia 120 giây/map với Boss chiếm 30 giây, mỗi map sau chỉ còn 90 giây dọn quái; Inferno/Tundra sẽ đòi khoảng 0,8–0,9 kill/giây ở mục tiêu TASK-01C, sát trần dọn quái đơn mục tiêu của pistol trước khi tính đạn trượt, elite và né Boss. Thêm 45 giây/map Boss giữ 120 giây farm mỗi map mà không đẩy spawn quá dày.
+- Phần **45 giây Boss là ngân sách TTK/màn hình**, không được tự động công nhận thắng nếu Boss còn sống. Mục tiêu hạ Boss sau khoảng 20–35 giây; nếu chưa hạ đúng mốc phải xác định cách xử lý overtime/game over trong bước tích hợp. Chưa có điều kiện Boss death trong `WaveManager` hiện tại.
+
+| Mốc | EXP tích lũy tối thiểu | Thời điểm mục tiêu | Ý nghĩa |
+| --- | ---: | --- | --- |
+| Cấp 4 | 45 | Forest pha đầu | Chọn hệ/nhánh |
+| Cấp 15 | 595 | Cuối Forest, trước khi vào Moon | Chọn lõi Q; dùng suốt Moon |
+| Cấp 28 | 2.025 | Trước Boss Moon | Chọn lõi E, thử trong Boss Moon |
+| Cấp 40 | 4.095 | Trước Boss Inferno | Chọn R, thử trong Boss Inferno |
+| Cấp 50 | 6.370 | Trước Boss cuối Tundra | Đầy đủ build ở Boss cuối |
+
+Các mốc bị động/nâng nhánh khác giữ như TASK-01C. Kế hoạch cần EXP/cấp **tiếp tục qua map**; hiện `GameScene` chưa làm việc đó. Nếu cấp thực đến chậm, ưu tiên điều chỉnh EXP reward hoặc số spawn thành công trong pha thường; không dời mốc lõi và không trông cậy EXP Boss.
+
+### Chỉ số combat và ngân sách quái
+
+| Đối tượng | Hiện tại đã khảo sát | Đề xuất gốc để thử (trước bonus cấp) | Lý do / giới hạn |
+| --- | --- | --- | --- |
+| Gun | 100 HP, speed 5, pistol 10/0,5 giây; crit 30% ×1,5 sau chọn nhánh | **Giữ**; skill/cooldown hiện có giữ | Tầm xa, DPS pistol lý tưởng 20 trước cấp/crit, nhưng cần tính tỷ lệ đạn trúng. |
+| Melee | 100 HP mô phỏng, speed 3,6, 7/contact, timeline 0,9 giây | 110 HP, speed 4,2, 9/contact; cooldown/nhánh giữ | Hai contact trúng/chu kỳ ≈20 DPS lý tưởng; chỉ là giả định phải đo animation/hit thực. HP và hút máu bù rủi ro áp sát. |
+| Mage | 100 HP, speed 5; Hỏa 20/0,8 giây, các hệ Băng/Quang/Ám có hiệu ứng khác | 90 HP, speed 5; Hỏa 16/0,8 giây; các hệ/cooldown khác tạm giữ | Hỏa ≈20 DPS đơn mục tiêu trước cấp; AoE/CC và bonus EXP là lợi thế riêng, cần đo vượt cấp. |
+| Bonus mốc `GivesStats` | 38 mốc, mỗi mốc +10% HP gốc, +2,5% speed gốc, +10% damage gốc | **Thử** +5% HP, +1% speed, +5% damage gốc/mốc; không đổi EXP curve/mốc lõi | Ở cấp 15/28/40/50 có 10/19/28/38 mốc, hệ số damage 1,50/1,95/2,40/2,90; đây là hệ số đề xuất, chưa chạy. |
+| Quái thường Forest/Moon/Inferno/Tundra | GameScene hiện cùng cấu hình wave, 10 HP/2 speed/10 damage qua prefab; chưa có EXP trong lượt | HP **15/25/35/45**, damage **10**, speed **2,0/2,1/2,2/2,3**, EXP **13/23/29/29** mỗi kill | EXP là **ghi đè đề xuất**, không suy ra từ HP×0,25. Ở mốc cấp đầu mỗi map, pistol Gun cần khoảng 2/2/2/2 hit thường nếu không crit/tăng trưởng; tính lại từ số damage thực khi thử. |
+| Elite bốn map | Thư mục `Assets/Prefabs/Enemy/Elite/{Green,Red,Snow}` chỉ có `.meta`, không có prefab elite; Forest cũng chưa xác minh elite | **Ngân sách dự kiến:** HP 30/50/70/90, damage 15/hit, speed 1,8/1,9/2,0/2,1, EXP 26/46/58/58; số elite 4/5/6/7 | Gấp đôi HP và EXP quái thường, chậm hơn nhưng hit đau hơn; **chưa có đối tượng để chỉnh hay kiểm chứng**. Nếu elite khác thiết kế này, tính lại toàn bộ XP/TTK. |
+| Boss Moon/Inferno/Tundra | Có prefab `SkeletonBoss`, `LavaGolemBoss`, `YetiBoss` dạng asset với `MageBossMarker`, **không thấy `EnemyHealth`, damage hay EXP serialized**; GameScene chưa nối Boss | **Chỉ ngân sách:** 1 Boss/map, TTK mục tiêu 20–35 giây cho cả ba hệ, 45 giây là thời gian thử, không tính EXP Boss | Không chốt HP/damage/speed hay ánh xạ prefab→map cho tới khi có hành vi và chỉ số thật. Không dùng Boss giả 1500/2500 HP ở Gameplay làm số thực. |
+
+**Kiểm tra năng lực dọn quái bằng số lý tưởng, chưa phải phép thử:** trước skill/crit, Gun pistol, Melee giả định hai contact, Mage Hỏa lần lượt khoảng **20/20/20 DPS** ở gốc; ở cấp 15/28/40 theo hệ số damage đề xuất là khoảng **30/39/48 DPS** (Gun có crit sau cấp 4 nên kỳ vọng cao hơn). TTK lý tưởng quái thường 25/35/45 HP ở ba map sau khoảng **0,8/0,9/0,94 giây theo DPS**; với Gun, 2 viên trúng cách nhau 0,5 giây và giới hạn thông lượng khoảng 1 kill/giây nếu không có skill, chưa gồm đạn trượt, hoạt ảnh, tầm, enemy growth, AoE và né. Elite 2× HP tiêu thụ tương ứng khoảng 2× thời gian/sát thương. Mục tiêu đo: ít nhất ~70% quái thường và ~50% elite được hạ ở pha farm; mỗi hệ đạt Q/E/R/50 đúng mốc mà không cần Boss EXP, không bị quái sống áp sát quá cap. Mage có bonus EXP sau nhánh nên cần theo dõi riêng cấp đến sớm; không mặc định ba hệ nhận EXP bằng nhau. HP sống sót, kill rate và TTK Boss chỉ chốt bằng Play Mode.
+
+### Bảng cấu hình map/wave và nhịp spawn **đề xuất**
+
+Mỗi hàng là **pha trong cùng một wave của map**, không phải wave mới. `HP/Dmg/Speed/EXP` ghi `thường; elite`; Boss không nằm trong bốn chỉ số đó. `Tổng` là trần xấp xỉ `ceil(Duration / Interval) × Batch`, gồm số elite dự kiến trong ngoặc; không phải số sinh/giết bảo đảm. Boss phase chỉ tính quái hỗ trợ, cộng **1 Boss riêng** ở ba map cuối. Cap Boss phase chỉ tính quái hỗ trợ, Boss có ngân sách sống riêng. Mốc cấp ở cột cuối là **mục tiêu quan sát**, không bảo đảm từ timer.
+
+| Map / wave / pha | Duration | HP T;E | Dmg T;E | Speed T;E | EXP T;E | Spawn interval | Batch | Max alive T+E | Tổng thường+elite dự kiến | Cấp/mốc mục tiêu |
+| --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Forest / 1 / đầu | 40s | 15;30 | 10;15 | 2,0;1,8 | 13;26 | 2,6s | 1 | 5 | ~16 (0 E) | ≥4, chọn nhánh |
+| Forest / 1 / giữa | 40s | 15;30 | 10;15 | 2,0;1,8 | 13;26 | 1,8s | 1 | 7 | ~23 (1 E) | ~11 |
+| Forest / 1 / cuối | 40s | 15;30 | 10;15 | 2,0;1,8 | 13;26 | 1,5s | 1 | 8 | ~27 (3 E) | ≥15, Q |
+| Moon / 1 / đầu | 40s | 25;50 | 10;15 | 2,1;1,9 | 23;46 | 1,8s | 1 | 7 | ~23 (0 E) | ~19 |
+| Moon / 1 / giữa | 40s | 25;50 | 10;15 | 2,1;1,9 | 23;46 | 1,3s | 1 | 10 | ~31 (1 E) | ~23 |
+| Moon / 1 / cuối | 40s | 25;50 | 10;15 | 2,1;1,9 | 23;46 | 1,1s | 1 | 12 | ~37 (4 E) | ≥28, E |
+| Moon / 1 / Boss | ~45s* | 25;50 | 10;15 | 2,1;1,9 | 23;46 | 6s | 1 | **3 hỗ trợ** | ~8 hỗ trợ + **1 Boss** | dùng Q+E |
+| Inferno / 1 / đầu | 40s | 35;70 | 10;15 | 2,2;2,0 | 29;58 | 1,55s | 1 | 9 | ~26 (0 E) | ~31 |
+| Inferno / 1 / giữa | 40s | 35;70 | 10;15 | 2,2;2,0 | 29;58 | 1,2s | 1 | 13 | ~34 (2 E) | ~35 |
+| Inferno / 1 / cuối | 40s | 35;70 | 10;15 | 2,2;2,0 | 29;58 | 0,95s | 1 | 16 | ~43 (4 E) | ≥40, R |
+| Inferno / 1 / Boss | ~45s* | 35;70 | 10;15 | 2,2;2,0 | 29;58 | 7,5s | 1 | **4 hỗ trợ** | ~6 hỗ trợ + **1 Boss** | dùng Q+E+R |
+| Tundra / 1 / đầu | 40s | 45;90 | 10;15 | 2,3;2,1 | 29;58 | 1,4s | 1 | 11 | ~29 (0 E) | ~43 |
+| Tundra / 1 / giữa | 40s | 45;90 | 10;15 | 2,3;2,1 | 29;58 | 1,1s | 1 | 16 | ~37 (2 E) | ~46 |
+| Tundra / 1 / cuối | 40s | 45;90 | 10;15 | 2,3;2,1 | 29;58 | 0,8s | 1 | 20 | ~50 (5 E) | ≥50 |
+| Tundra / 1 / Boss cuối | ~45s* | 45;90 | 10;15 | 2,3;2,1 | 29;58 | 7,5s | 1 | **5 hỗ trợ** | ~6 hỗ trợ + **1 Boss** | build cấp 50 |
+
+\* Boss phase: thời lượng để cân thử, **kết thúc khi Boss bị hạ**, không mặc định kết thúc vì timer; không chốt hành vi timeout. Spawn hỗ trợ chỉ quái thường, **không thêm elite trong Boss phase**. Nếu Boss giết chậm, cần giới hạn tổng hỗ trợ hoặc dừng hỗ trợ sau 45 giây để tránh tích lũy vô hạn. Đầu/giữa/cuối tăng dần như nguyên tắc PvZ ở TASK-01C; cap sống và batch 1 giữ cao trào có kiểm soát.
+
+### Kiểm tra ngân sách EXP và số quái
+
+Tổng pha farm dự kiến **66/91/103/116 = 376** quái (gồm **4/5/6/7 = 22 elite**). Giả định **70% quái thường, 50% elite** bị hạ; làm tròn xuống số kill từng map. Quái hỗ trợ Boss và Boss **không cần** để đạt mốc. `EnemyGrowth`/bonus Mage cũng chưa cộng, để phép tính bảo thủ.
+
+| Map | Farm spawn thường+elite | Kill giả định thường+elite | EXP map (thường + elite) | EXP tích lũy | Mốc cần đạt |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Forest | 62+4 | 43+2 | 43×13 + 2×26 = **611** | **611** | ≥595 → cấp 15 |
+| Moon | 86+5 | 60+2 | 60×23 + 2×46 = **1.472** | **2.083** | ≥2.025 → cấp 28 |
+| Inferno | 97+6 | 67+3 | 67×29 + 3×58 = **2.117** | **4.200** | ≥4.095 → cấp 40 |
+| Tundra | 109+7 | 76+3 | 76×29 + 3×58 = **2.378** | **6.578** | ≥6.370 → cấp 50 |
+
+Như vậy cần khoảng **256 kill/376 lượt spawn farm**; khoảng **120 quái không bị tiêu diệt** đã nằm trong dự toán. Pha Boss thêm tối đa khoảng **20 quái hỗ trợ** và **3 Boss**, thành ~399 quái/lượt nếu mọi lần thử spawn thành công. Các mốc chỉ dư 16/58/105/208 EXP khi tới thời điểm Boss, nên chỉ cần hụt vài lần spawn/kill là có thể lỡ lõi. Khi test nên đo phân bố level ở **đầu Boss**, không chỉ cuối map. `Max alive` có thể chặn spawn khiến tổng thực < bảng; EXP của elite chưa có prefab nên toàn bộ phép tính là **giả thuyết thiết kế**.
+
+### Môi trường kiểm thử và điều chưa xác minh
+
+1. **`CombatBalanceTest.unity`** (bản sao Gameplay, chưa tạo): đo từng hệ Gun/Melee/Mage ở các cấp 1/15/28/40/50, DPS/TTK, HP nhận, số hit/contact, AoE, cooldown Q/E/R, crit/hút máu và bonus EXP Mage. Bia cố định không đại diện spawn trong lượt chính.
+2. **`ProgressionBalanceTest.unity`** (bản sao Gameplay hoặc bản thử tích hợp khi có, chưa tạo): cấp EXP có kiểm soát để xác nhận bảng 6.370, EXP dư, thứ tự chọn nhánh/bị động/Q/E/R, sức mạnh sau mỗi mốc và thời gian dừng chọn thẻ. Gameplay hiện không có wave nên chưa đo tốc độ lên cấp theo thời gian tại đây.
+3. **`WaveBalanceTest.unity`** (bản sao GameScene, chưa tạo): đo spawn thành công/kill/cap/HP sống và Boss phase theo từng map. **Trước tích hợp**, scene này chỉ kiểm thử Player/súng cũ và spawn; **sau tích hợp EXP, ba hệ, elite và Boss**, mới kiểm chứng được đường 50 cấp trong lượt thật. Việc tích hợp không thuộc TASK-02.
+
+**Điểm sửa về sau, chưa được thực hiện:** `GameplayProgressionRules` cho bonus stat và `CharacterProgressionTest`/`MageExperience` cho tiến trình ba hệ; `EnemyHealth.experienceReward` cho thưởng prefab nếu phù hợp; `WaveManager.WaveSettings`/`EnemySpawner`/`MapManager.MapSettings` cho cấu hình theo map và pha. `WaveSettings` hiện **chưa có** damage, EXP, batch hay pha theo thời gian; `EnemySpawner` hiện spawn một con/lần và cùng HP/speed wave, nên elite riêng cần phân nhánh cấu hình tối thiểu khi đã có prefab. `WaveManager` hiện lặp cùng mảng wave trên cả bốn map và hoàn tất theo timer, chưa có Boss death gate. Không thể nhập bảng trên chỉ bằng thay Inspector; phải có bước tích hợp riêng sau khi nhóm làm elite/Boss. Tất cả Scene, Prefab, script và chỉ số hiện tại giữ nguyên trong TASK-02.
+
+**Needs verification:** prefab elite thật; HP/damage/speed/hành vi/EXP Boss thật; tần suất spawn thành công; ảnh hưởng `EnemyGrowth`/bắn trượt/AoE/nhánh; tỷ lệ kill 70%/50%, sống sót từng hệ, TTK Boss và thời lượng thực khi chọn nâng cấp. **Unknown:** Boss asset nào thuộc Moon/Inferno/Tundra, EXP và điều kiện timeout Boss sau tích hợp. Chưa compile/Play Mode trong TASK-02 vì chỉ sửa Markdown. Dừng ở thiết kế.
+
+## TASK-03 — Combat Balance Test (đang thực hiện, 2026-12-02)
+
+- Đã tạo bản sao cô lập `Assets/Scenes/CombatBalanceTest.unity` và `.meta`, commit `eb0c0e54`. `Gameplay.unity`, `GameScene.unity`, `Magical.unity` không sửa.
+- Unity Editor 6000.3.25f1 chạy được, compile không có lỗi. Unity MCP không khả dụng trong phiên; kiểm tra qua Editor và Play Mode trực tiếp.
+- Bộ đo Editor đặt cấu hình baseline/đề xuất chỉ khi scene thử hoạt động. Đo bia 50/100 HP, đứng yên/di chuyển, hai lượt mỗi tổ hợp; sát thương/crit lấy từ sự kiện `EnemyHealth.DamageApplied`. Khóa damage lên Player trong phép đo tấn công để không dừng đồng hồ bởi Game Over. Khả năng sống sót phải đo riêng.
+- `docs/balancing/evidence/CombatBalance_baseline_melee.csv`: **PASS** 120 lượt đòn thường, 3 nhánh × 5 cấp (4/15/28/40/50) × 2 HP × 2 chuyển động × 2 lặp, Play Mode tại `timeScale=1`; QiSwordsman có `timeout` khi bia di chuyển. Lượt đề xuất cùng điều kiện đang chạy. Tập Gun/Mage trước đó từng chạy thành công nhưng nằm trong `Temp/` và đã bị Unity dọn khi Editor khởi động lại; sẽ đo lại vào đường dẫn bằng chứng bền vững.
+- **Needs verification:** Q/E/R, cooldown thực, AoE, hút máu, khống chế, HP sống sót, animation/hitbox và toàn bộ đối chiếu trước/sau. Chưa kết luận cân bằng hoặc chuyển TASK-04.
