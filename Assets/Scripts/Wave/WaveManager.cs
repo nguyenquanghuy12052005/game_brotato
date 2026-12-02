@@ -107,6 +107,11 @@ public class WaveManager : MonoBehaviour
         IntermissionRemaining = Mathf.Max(0.1f, intermissionDuration);
     }
 
+    internal void StopMapMusic()
+    {
+        if (mapManager != null) mapManager.StopMusic();
+    }
+
     private void AdvanceWave()
     {
         if (gameManager.State != GameManager.GameState.WaveComplete) return;

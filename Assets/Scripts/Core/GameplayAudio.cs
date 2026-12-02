@@ -50,6 +50,8 @@ internal sealed class GameplayAudio : MonoBehaviour
         active = this;
         foreach (AudioClip clip in Resources.LoadAll<AudioClip>("GameplayAudio"))
             clips.Add(clip.name, clip);
+        foreach (AudioClip clip in Resources.LoadAll<AudioClip>("GameplayAudioRevision"))
+            clips[clip.name] = clip;
         effects = gameObject.AddComponent<AudioSource>();
         effects.playOnAwake = false;
         effects.spatialBlend = 0f;

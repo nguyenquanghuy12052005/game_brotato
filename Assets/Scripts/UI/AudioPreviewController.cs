@@ -28,7 +28,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     private static readonly string[] CategoryLabels = {"Nhân vật","Hệ Súng","Hệ Cận chiến","Hệ Pháp sư","Quái vật / Boss",
         "HEXCORE & tiến trình","Gameplay & sự kiện","UI","Môi trường","Nhạc nền"};
     private AudioPreviewVariant Variant => current.variants[version];
-    private bool Track => current.category=="Nhạc nền";
+    private bool Track => current.category=="Nhạc nền" || current.id is >= 134 and <= 137;
     private bool Miss => mode==1;
     private bool ReferenceAudio => mode is 2 or -1;
     private bool LoopLayer => mode>=3 && Variant.layers[mode-3].loop;
@@ -39,14 +39,14 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     private static string KeyFor(AudioPreviewEntry entry,int index) =>
         $"Brotato.AudioStudio.{entry.id}.{index}"+(string.IsNullOrEmpty(entry.revision)?"":"."+entry.revision);
     private static string BranchName(AudioPreviewEntry entry) => entry.branch.Split('[')[0].TrimEnd();
-    private string Status => sound.Problem ?? (pendingSource ? "Đang mở take nguồn" : sound.Loading ? "Đang đọc WAV" : sound.Playing ? (Loop ? "Đang lặp" : "Đang phát") : reachedEnd ? "Đã phát hết" : "Sẵn sàng");
+    private string Status => sound.Problem ?? (pendingSource ? "Đang mở take nguồn" : sound.Loading ? "Đang đọc âm thanh" : sound.Playing ? (Loop ? "Đang lặp" : "Đang phát") : reachedEnd ? "Đã phát hết" : "Sẵn sàng");
 
     private IEnumerator Start()
     {
         entries=AudioPreviewCatalog.Load()?.entries;
         if (entries == null || entries.Length==0) yield break;
         foreach (var item in entries)
-            if (item.variants?.Length>0 && File.Exists(AudioPreviewCatalog.Resolve(item.variants[0].mix)))
+            if (item.variants != null && Array.Exists(item.variants, HasMixFile))
                 available.Add(item.id);
         yield return new WaitUntil(() => stage.Ready);
         Select(Array.Find(entries, row=>row.id==74) ?? entries[0], false);
@@ -83,13 +83,17 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         int nextCategory=Mathf.Max(0,Array.IndexOf(Categories,item.category));
         if(nextCategory!=category) branchFilter="";
         category=nextCategory;
-        version=mode=0;
+        mode=0;
+        version=Mathf.Max(0, Array.FindIndex(item.variants, HasMixFile));
         reachedEnd=false;
         infoScroll=Vector2.zero;
         reviewNote=PlayerPrefs.GetString(CommentKey);
         PrepareStage();
         if(audition) PlayCue();
     }
+
+    private static bool HasMixFile(AudioPreviewVariant variant) =>
+        File.Exists(AudioPreviewCatalog.Resolve(variant.mix));
 
     private void SwitchCategory(int index)
     {

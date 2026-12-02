@@ -22,6 +22,14 @@ Updated 2026-09-18. Unity 6000.3.22f1, URP 2D, existing Input System. Main enabl
 
 ## Scene and components
 
+### Nhạc nền GameScene
+
+`MapManager` lấy nhạc từ `Resources/BiomeMusic` theo `biomeName` của map hiện tại. Một `AudioSource` phát lặp, giảm bài cũ về 0 trước khi chuyển sang bài mới và tăng âm lượng theo cài đặt nhạc menu. Fade dùng thời gian thực để dừng được cả khi trận kết thúc và gameplay đóng băng. Audio Preview Studio đọc cùng bốn MP3 ở nhóm âm nhạc.
+
+### Âm thanh trong scene thử nghiệm
+
+`GameplayAudio` nạp clip gốc từ `Resources/GameplayAudio` rồi áp clip đã duyệt trong `Resources/GameplayAudioRevision` theo cùng khóa ID và pha. Các kỹ năng 071 và 105 hiện dùng tuyến thử nghiệm Gameplay. Audio Preview Studio ưu tiên bản đã duyệt ở catalog Unity và giữ bản đối chiếu. [Tiến độ triển khai](BROTATO_AUDIO_REVISION_PLAN.md#tiến-độ-triển-khai)
+
 ### HEXCORE Cận chiến
 
 Rev2 giữ nguồn pose cũ và đổi slot trong catalog demo. Cùng hai file runtime tiếp tục quản lý pool sprite, bbox chém, tiến trình bay của projectile và các cờ hit theo nhịp/lượt. Tick kéo bia và hit kết thúc của Bá Vương là hai pha độc lập. [Đối chiếu Rev2](Melee/HEXCORE_VISUAL_POLISH_REPORT.md)
