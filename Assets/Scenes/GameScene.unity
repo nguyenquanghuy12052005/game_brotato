@@ -5563,13 +5563,21 @@ MonoBehaviour:
   enemyPrefab: {fileID: 7668070656183893105, guid: c2d12958e9d2ec94880a6cea5e68e76b, type: 3}
   enemies:
   - prefab: {fileID: 7668070656183893105, guid: c2d12958e9d2ec94880a6cea5e68e76b, type: 3}
-    weight: 4
+    count: 12
+    maxAlive: 0
+    spawnDelay: 0
   - prefab: {fileID: 7668070656183893105, guid: f743d1101e0dcc34391cfd7cf37f2cc4, type: 3}
-    weight: 2
+    count: 12
+    maxAlive: 0
+    spawnDelay: 0
   - prefab: {fileID: 7668070656183893105, guid: c3311b080c5bec94aa7e146127126f9e, type: 3}
-    weight: 2
+    count: 12
+    maxAlive: 0
+    spawnDelay: 0
   - prefab: {fileID: 7668070656183893105, guid: 4211c7d9e3584b14fb4105dbbb17bac6, type: 3}
-    weight: 2
+    count: 12
+    maxAlive: 0
+    spawnDelay: 0
   player: {fileID: 527581181}
   enemiesParent: {fileID: 437127059}
   gameplayCamera: {fileID: 833495622}
@@ -8805,6 +8813,38 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1 &344558601
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 344558602}
+  m_Layer: 0
+  m_Name: RockBlocker_Tilemap_Inferno_Ground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &344558602
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 344558601}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 867754692}
+  m_Father: {fileID: 1932507279}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &346617739
 GameObject:
   m_ObjectHideFlags: 0
@@ -33155,6 +33195,84 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1 &867754691
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 867754692}
+  - component: {fileID: 867754693}
+  m_Layer: 0
+  m_Name: RockBlob_0_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &867754692
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 867754691}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 70, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 344558602}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!61 &867754693
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 867754691}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 30, y: 18}
+  m_EdgeRadius: 0
 --- !u!1 &889872697
 GameObject:
   m_ObjectHideFlags: 0
@@ -40184,17 +40302,14 @@ MonoBehaviour:
       count: 15
       maxAlive: 10
       spawnDelay: 0
-      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 175f6a1ecbea408fb8261472ff7cfd3c, type: 3}
       count: 10
       maxAlive: 3
       spawnDelay: 0
-      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 836d9b3160c4475aaef733a6a54ddebf, type: 3}
       count: 4
       maxAlive: 4
       spawnDelay: 15
-      healthMultiplier: 30.0
   - biomeName: Moon
     centerX: 35
     enemies:
@@ -40202,17 +40317,14 @@ MonoBehaviour:
       count: 16
       maxAlive: 10
       spawnDelay: 0
-      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 47f8d03362f7405ca63609ee2d1b984f, type: 3}
       count: 11
       maxAlive: 3
       spawnDelay: 0
-      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 836d9b3160c4475aaef733a6a54ddebf, type: 3}
       count: 5
       maxAlive: 5
       spawnDelay: 15
-      healthMultiplier: 30.0
   - biomeName: Inferno
     centerX: 70
     enemies:
@@ -40220,17 +40332,14 @@ MonoBehaviour:
       count: 17
       maxAlive: 10
       spawnDelay: 0
-      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 9df70a5f78624770a0d0cd7184db8861, type: 3}
       count: 12
       maxAlive: 3
       spawnDelay: 0
-      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: fc940b3f4f284e64bafa608507984296, type: 3}
       count: 6
       maxAlive: 6
       spawnDelay: 15
-      healthMultiplier: 30.0
   - biomeName: Tundra
     centerX: 105
     enemies:
@@ -40238,17 +40347,14 @@ MonoBehaviour:
       count: 18
       maxAlive: 10
       spawnDelay: 0
-      healthMultiplier: 1.0
     - prefab: {fileID: 7668070656183893105, guid: 29f0d1fcd2be24d498ea857338954118, type: 3}
       count: 13
       maxAlive: 3
       spawnDelay: 0
-      healthMultiplier: 0.8
     - prefab: {fileID: 7668070656183893105, guid: 4fb7a7af424e4f0ca94835da91403930, type: 3}
       count: 7
       maxAlive: 7
       spawnDelay: 15
-      healthMultiplier: 30.0
   mapHalfWidth: 14
   mapHalfHeight: 8
 --- !u!4 &1197364666
@@ -40633,6 +40739,38 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1 &1213507081
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1213507082}
+  m_Layer: 0
+  m_Name: RockBlocker_Tilemap_Tundra_Ground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1213507082
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1213507081}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1783654659}
+  m_Father: {fileID: 1932507279}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1215372974
 GameObject:
   m_ObjectHideFlags: 0
@@ -54794,6 +54932,84 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1 &1783654658
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1783654659}
+  - component: {fileID: 1783654660}
+  m_Layer: 0
+  m_Name: RockBlob_0_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1783654659
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1783654658}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 105, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1213507082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!61 &1783654660
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1783654658}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 30, y: 18}
+  m_EdgeRadius: 0
 --- !u!1 &1786159997
 GameObject:
   m_ObjectHideFlags: 0
@@ -58958,6 +59174,8 @@ Transform:
   - {fileID: 2010879559}
   - {fileID: 257754082}
   - {fileID: 785402547}
+  - {fileID: 344558602}
+  - {fileID: 1213507082}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1937240321

@@ -258,3 +258,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySeparation
   radius: 1.0
   pushStrength: 1.5
+  wallRadius: 0.7

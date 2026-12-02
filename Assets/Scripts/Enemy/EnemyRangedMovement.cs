@@ -97,7 +97,7 @@ public class EnemyRangedMovement : MonoBehaviour
         float step = Mathf.Min(moveSpeed * Time.fixedDeltaTime, travel);
 
         // Đi vòng qua núi đá thay vì xuyên qua.
-        EnemySteering.MoveAvoiding(enemyRigidbody, direction * step, avoidRadius);
+        EnemySteering.MoveAvoiding(enemyRigidbody, direction * step, avoidRadius, GetInstanceID());
     }
 
     // Cung thủ nhìn về phía Player. Đây là chỗ DUY NHẤT ghi flipX —

@@ -71,6 +71,6 @@ public class EnemyController : MonoBehaviour
         }
 
         // Đi vòng qua núi đá thay vì xuyên qua.
-        EnemySteering.MoveAvoiding(enemyRigidbody, step, avoidRadius);
+        EnemySteering.MoveAvoiding(enemyRigidbody, step, avoidRadius, GetInstanceID());
     }
 }

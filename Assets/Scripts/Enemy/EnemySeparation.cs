@@ -15,6 +15,9 @@ public class EnemySeparation : MonoBehaviour
     [Tooltip("Lực đẩy mỗi frame. Càng lớn càng tách nhanh nhưng dễ rung.")]
     [SerializeField, Min(0f)] private float pushStrength = 1.5f;
 
+    [Tooltip("Bán kính thân dùng để không đẩy xuyên núi đá.")]
+    [SerializeField, Min(0.1f)] private float wallRadius = 0.5f;
+
     private Rigidbody2D body;
 
     // Danh sách dùng chung, tránh cấp phát mỗi frame.
@@ -59,7 +62,9 @@ public class EnemySeparation : MonoBehaviour
 
         if (push.sqrMagnitude > 0.0001f)
         {
-            body.MovePosition(position + push * pushStrength * Time.fixedDeltaTime);
+            // Đẩy nhau nhưng vẫn né núi đá, không đẩy xuyên tường.
+            EnemySteering.MoveAvoiding(body, push * pushStrength * Time.fixedDeltaTime,
+                wallRadius, GetInstanceID());
         }
     }
 }
