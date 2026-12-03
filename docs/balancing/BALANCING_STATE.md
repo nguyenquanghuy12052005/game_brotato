@@ -588,3 +588,11 @@ The post-change GameScene regression is **Needs verification**. Unity was on Gam
 - Result: **120/120 checks PASS**, `ALL CHECKS PASSED`; 0 failed checks and 0 runtime errors. Coverage includes saved-scene wiring, physics damage, enemy cap/spawn/replenishment, all four map timers/intermissions, Game Over and restart. Full output: `evidence/Task04-05_GameScene_Regression_PostMapHandoff.txt`.
 - Unity automatically returned to Edit Mode. No scene or prefab was saved. This regression covers GameScene's legacy Player/combat flow, not the BalancingTest class-selection/progression path.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; this test's map-4 Victory is the existing GameScene MVP behavior and says nothing about the separate four-map Boss design.
+
+### TASK-04 — selected Melee relocation and progression retention (2026-12-03)
+
+- Added a test-only Editor menu hook in `Assets/Editor/BalancingTestCharacterIntegrationSetup.cs`; it selects the existing Melee/Sát thủ choice in BalancingTest, advances the existing WaveManager through three farm phases, and observes the existing MapManager relocation event.
+- BalancingTest Play Mode: **PASS**. Selected Melee actor moved X=0→35 on Forest→Moon; level/EXP remained 4/0 and EXP multiplier remained 1.0. Evidence: `evidence/Task04-05_MeleeMapPersistenceSmoke.txt`; Editor.log line 63561.
+- XP used to open Level 4 was synthetic and phase changes were invoked directly; this verifies the selected Melee relocation binding and state retention, not natural 40-second progression. Normal movement/attacks through an entire map remain Needs verification.
+- Compile passed after correcting an Editor hook accessibility issue by reflecting the existing internal actor property (`Tundra build success`, Editor.log line 63022). The transient compile errors from the initial test-hook draft were resolved before the Play Mode run. BalancingTest was stopped without saving.
+- This supersedes the earlier “Melee relocation remains Needs verification” item in the map-handoff entry above. No runtime combat code, scene, prefab, or teammate-owned change was modified in this micro-task.

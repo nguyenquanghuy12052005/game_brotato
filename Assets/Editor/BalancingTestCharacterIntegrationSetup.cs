@@ -588,6 +588,102 @@ public static class BalancingTestCharacterIntegrationSetup
                   "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
     }
 
+    [MenuItem("Tools/Brotato/Run Balancing Test Selected Melee Map Persistence Smoke (Play Mode)")]
+    private static void RunSelectedMeleeMapPersistenceSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        MapManager mapManager = Object.FindFirstObjectByType<MapManager>();
+        WaveManager waveManager = Object.FindFirstObjectByType<WaveManager>();
+        if (progression == null || experience == null || mapManager == null || waveManager == null)
+        {
+            Debug.LogError("Selected Melee map persistence smoke thiếu progression/map/wave.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo meleeField = typeof(CharacterProgressionTest).GetField("melee", flags);
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        MethodInfo advancePhaseMethod = typeof(WaveManager).GetMethod("AdvanceMapPhase", flags);
+        if (meleeField == null || choosingField == null || cardsField == null || chooseMethod == null || advancePhaseMethod == null)
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: progression choices unavailable.");
+            return;
+        }
+
+        int awards = 0;
+        while (experience.Level < 4 && awards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+        IList cards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) || cards == null)
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: Level 4 class choice did not open.");
+            return;
+        }
+        object meleeCard = null;
+        foreach (object card in cards)
+            if ((int)card.GetType().GetField("Choice", flags).GetValue(card) == 1) { meleeCard = card; break; }
+        if (meleeCard == null)
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: Melee class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { meleeCard });
+        cards = cardsField.GetValue(progression) as IList;
+        if (cards == null || cards.Count == 0 || !(bool)choosingField.GetValue(progression))
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: Melee branch choice did not open.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { cards[0] });
+
+        MeleeController melee = meleeField.GetValue(progression) as MeleeController;
+        if (melee == null || !melee.gameObject.activeInHierarchy)
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: selected Melee actor did not activate.");
+            return;
+        }
+        PropertyInfo actorProperty = typeof(MeleeController).GetProperty("IntegratedPlayerTransform", flags);
+        Transform actor = actorProperty?.GetValue(melee) as Transform;
+        if (actor == null)
+        {
+            Debug.LogError("[Melee Map Persistence Smoke] FAIL: integrated Melee actor property unavailable.");
+            return;
+        }
+
+        int levelBefore = experience.Level;
+        int currentXpBefore = experience.CurrentExperience;
+        float multiplierBefore = experience.ExperienceMultiplier;
+        Vector3 oldPosition = actor.position;
+        for (int i = 0; i < 3; i++) advancePhaseMethod.Invoke(waveManager, null);
+
+        MapSettings nextMap = mapManager.CurrentSettings;
+        bool mapAdvanced = mapManager.CurrentMap == 1 && nextMap != null;
+        bool actorMoved = mapAdvanced && Mathf.Abs(actor.position.x - nextMap.centerX) < .01f;
+        bool progressionPreserved = experience.Level == levelBefore &&
+                                    experience.CurrentExperience == currentXpBefore &&
+                                    Mathf.Approximately(experience.ExperienceMultiplier, multiplierBefore);
+        bool onMoonFarm = mapAdvanced && nextMap.biomeName == "Moon" && !waveManager.IsBossPhase;
+        bool passed = actorMoved && progressionPreserved && onMoonFarm;
+        Debug.Log($"[Melee Map Persistence Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                  $"map={mapManager.CurrentMap}:{nextMap?.biomeName}; phase={waveManager.CurrentPhase + 1}; " +
+                  $"actorX={oldPosition.x:0.##}->{actor.position.x:0.##}; mapCenterX={nextMap?.centerX:0.##}; " +
+                  $"actorMoved={actorMoved}; levelXp={levelBefore}/{currentXpBefore}->{experience.Level}/{experience.CurrentExperience}; " +
+                  $"xpMultiplier={multiplierBefore:0.##}; progressionPreserved={progressionPreserved}; " +
+                  "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
+    }
+
     private static void AdvanceProgression(int targetLevel)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")

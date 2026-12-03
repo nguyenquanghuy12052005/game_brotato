@@ -269,3 +269,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - This supersedes the earlier failed menu-invocation attempt. It validates the unchanged GameScene legacy combat/map loop, not selected Gun/Melee/Mage integration.
 - Unity returned to Edit Mode; no saved scene/prefab changed. Reused the 480-second phase run because timer/spawn code is unchanged.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Next focused gap: verify the selected Melee actor follows the map relocation event and retains progression, then update status.
+
+## TASK-04 checkpoint — selected Melee relocation (2026-12-03)
+
+- Added an Editor-only BalancingTest smoke using the existing Melee class/branch choice and WaveManager phase advance; no gameplay script or serialized scene value changed.
+- Play Mode **PASS**: Melee/Sát thủ actor moved Forest→Moon X=0→35; Level/EXP stayed 4/0 and multiplier 1.0. Evidence: `evidence/Task04-05_MeleeMapPersistenceSmoke.txt`.
+- Setup EXP was synthetic; phases advanced directly, so natural timing and full-map combat are not covered. This closes the Melee relocation-only verification gap; actual Melee sustained combat/UI input remain outstanding.
+- Latest compile succeeded (`Tundra build success`, Editor.log 63022) and the scene was stopped without saving. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.
