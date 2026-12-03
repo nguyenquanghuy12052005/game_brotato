@@ -1,4 +1,6 @@
 #if UNITY_EDITOR
+using System.Collections;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,6 +21,77 @@ public static class BalancingTestCharacterIntegrationSetup
     private static void AdvanceProgressionToLevel40()
     {
         AdvanceProgression(40);
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Progression Choice Smoke (Play Mode)")]
+    private static void RunProgressionChoiceSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        if (progression == null || experience == null)
+        {
+            Debug.LogError("Không tìm thấy CharacterProgressionTest/MageExperience dùng chung trong BalancingTest.");
+            return;
+        }
+
+        while (experience.Level < 40) experience.AddExperience(1);
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo levelField = typeof(CharacterProgressionTest).GetField("activeChoiceLevel", flags);
+        FieldInfo stageField = typeof(CharacterProgressionTest).GetField("stage", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        if (choosingField == null || levelField == null || stageField == null || cardsField == null || chooseMethod == null)
+        {
+            Debug.LogError("Progression smoke không tìm thấy API lựa chọn hiện có.");
+            return;
+        }
+
+        bool sawQ = false, sawE = false, sawR = false;
+        bool pausedAtEveryChoice = true;
+        int processedChoices = 0;
+        while ((bool)choosingField.GetValue(progression) && processedChoices < 128)
+        {
+            pausedAtEveryChoice &= Time.timeScale == 0f;
+            int level = (int)levelField.GetValue(progression);
+            object stage = stageField.GetValue(progression);
+            IList cards = cardsField.GetValue(progression) as IList;
+            if (cards == null || cards.Count == 0)
+            {
+                Debug.LogError($"[Progression Choice Smoke] Level {level}, stage {stage} has no cards.");
+                return;
+            }
+
+            if (level == 15 && stage.ToString() == "FirstCore") sawQ = true;
+            if (level == 28 && stage.ToString() == "SecondCore") sawE = true;
+            if (level == 40 && stage.ToString() == "Ultimate") sawR = true;
+            if (level is 15 or 28 or 40)
+            {
+                string[] names = new string[cards.Count];
+                for (int i = 0; i < cards.Count; i++)
+                    names[i] = (string)cards[i].GetType().GetField("Name", flags).GetValue(cards[i]);
+                Debug.Log($"[Progression Choice Smoke] Level {level} / {stage}; options: {string.Join(", ", names)}");
+            }
+
+            chooseMethod.Invoke(progression, new[] { cards[0] });
+            processedChoices++;
+        }
+
+        int[] skills = (int[])typeof(CharacterProgressionTest).GetField("skills", flags).GetValue(progression);
+        bool queueCleared = !(bool)choosingField.GetValue(progression) && Time.timeScale > 0f;
+        bool passed = sawQ && sawE && sawR && skills[0] >= 0 && skills[1] >= 0 && skills[2] >= 0 &&
+                      pausedAtEveryChoice && queueCleared;
+        Debug.Log($"[Progression Choice Smoke] {(passed ? "PASS" : "FAIL")}; level={experience.Level}; " +
+                  $"Q/E/R={skills[0]}/{skills[1]}/{skills[2]}; choices={processedChoices}; " +
+                  $"pausedAtEveryChoice={pausedAtEveryChoice}; queueCleared={queueCleared}; " +
+                  "XP was synthetic, not kill-earned.");
     }
 
     private static void AdvanceProgression(int targetLevel)
