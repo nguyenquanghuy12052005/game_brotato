@@ -22,6 +22,22 @@ public class EnemySpawner : MonoBehaviour
 
     private WaveSettings settings;
     private float nextSpawnTime;
+    private GameObject phasePrefab;
+    private int spawnAttempts, spawnSuccesses, capBlocked, defeatedCount;
+
+    public int SpawnAttempts => spawnAttempts;
+    public int SpawnSuccesses => spawnSuccesses;
+    public int CapBlocked => capBlocked;
+    public int DefeatedCount => defeatedCount;
+    public bool OwnsEnemy(EnemyHealth enemy) => enemy != null && enemiesParent != null &&
+        enemy.gameObject.scene == gameObject.scene && enemy.transform.IsChildOf(enemiesParent);
+    public EnemyHealth FirstLivingEnemy()
+    {
+        if (enemiesParent == null) return null;
+        foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
+            if (enemy != null && enemy.CurrentHealth > 0) return enemy;
+        return null;
+    }
 
     public int AliveCount
     {
@@ -38,12 +54,41 @@ public class EnemySpawner : MonoBehaviour
     public void ConfigureForWave(WaveSettings wave)
     {
         settings = wave;
+        phasePrefab = null;
         nextSpawnTime = Time.time;
 
         // Đồng bộ cả quái đặt sẵn trong scene ở Wave 1.
         if (enemiesParent != null)
             foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
                 ConfigureEnemy(enemy.gameObject);
+    }
+
+    public void ConfigureForPhase(WaveSettings phase, GameObject prefab)
+    {
+        settings = phase;
+        phasePrefab = prefab;
+        nextSpawnTime = Time.time;
+        // Quái còn sống giữ nguyên HP/sát thương/tốc độ pha đã spawn; không hồi đầy HP.
+    }
+
+    public void StopSpawning() => settings = null;
+
+    public void ResetMapTelemetry()
+    {
+        spawnAttempts = 0;
+        spawnSuccesses = 0;
+        capBlocked = 0;
+        defeatedCount = 0;
+    }
+
+    private void OnEnable() => EnemyHealth.Defeated += OnEnemyDefeated;
+    private void OnDisable() => EnemyHealth.Defeated -= OnEnemyDefeated;
+
+    private void OnEnemyDefeated(EnemyHealth enemy)
+    {
+        if (enemy != null && enemy.gameObject.scene == gameObject.scene &&
+            enemiesParent != null && enemy.transform.IsChildOf(enemiesParent))
+            defeatedCount++;
     }
 
     // MapManager gọi khi đổi map: thay bảng màu quái.
@@ -65,12 +110,27 @@ public class EnemySpawner : MonoBehaviour
             return;
 
         nextSpawnTime = Time.time + Mathf.Max(0.05f, settings.spawnInterval);
-        if (AliveCount < Mathf.Max(1, settings.maxEnemiesAlive)) SpawnEnemy();
+        int batch = Mathf.Max(1, settings.spawnBatch);
+        int room = Mathf.Max(0, settings.maxEnemiesAlive - AliveCount);
+        if (room <= 0)
+        {
+            capBlocked += batch;
+            return;
+        }
+
+        int count = Mathf.Min(batch, room);
+        for (int i = 0; i < count; i++)
+        {
+            spawnAttempts++;
+            if (SpawnEnemy()) spawnSuccesses++;
+        }
+        if (batch > count) capBlocked += batch - count;
     }
 
     // Chọn loại quái theo trọng số. Danh sách rỗng thì dùng enemyPrefab cũ.
     private GameObject PickPrefab()
     {
+        if (phasePrefab != null) return phasePrefab;
         if (enemies == null || enemies.Length == 0)
         {
             return enemyPrefab;
@@ -96,12 +156,12 @@ public class EnemySpawner : MonoBehaviour
         return enemyPrefab;
     }
 
-    private void SpawnEnemy()
+    private bool SpawnEnemy()
     {
         GameObject prefab = PickPrefab();
         if (prefab == null)
         {
-            return;
+            return false;
         }
 
         // Không sinh ngay trên Player, kể cả khi camera chưa kịp cập nhật frame đầu.
@@ -112,8 +172,9 @@ public class EnemySpawner : MonoBehaviour
             GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
             ConfigureEnemy(enemy);
             Debug.Log($"[Spawner] Sinh quái: {prefab.name}");
-            return;
+            return true;
         }
+        return false;
     }
 
     private void ConfigureEnemy(GameObject enemy)
@@ -136,10 +197,17 @@ public class EnemySpawner : MonoBehaviour
         EnemyHealth health = enemy.GetComponent<EnemyHealth>();
         if (health != null)
         {
-            health.InitializeHealth(ranged != null
+            int healthValue = ranged != null
                 ? Mathf.Max(1, Mathf.RoundToInt(settings.enemyHealth * 0.8f))
-                : settings.enemyHealth);
+                : settings.enemyHealth;
+            health.InitializeHealth(healthValue, settings.experienceReward);
         }
+
+        EnemyMeleeAttack attack = enemy.GetComponent<EnemyMeleeAttack>();
+        if (attack != null && settings.enemyDamage > 0) attack.Damage = settings.enemyDamage;
+
+        EnemyRangedAttack rangedAttack = enemy.GetComponent<EnemyRangedAttack>();
+        if (rangedAttack != null && settings.enemyDamage > 0) rangedAttack.Damage = settings.enemyDamage;
     }
 
     public void ClearEnemies()

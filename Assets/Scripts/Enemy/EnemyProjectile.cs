@@ -37,6 +37,7 @@ public class EnemyProjectile : MonoBehaviour
     }
 
     public void ScaleDamage(float multiplier) => damage = Mathf.CeilToInt(damage * multiplier);
+    public void SetDamage(int value) => damage = Mathf.Max(1, value);
 
     private void FixedUpdate()
     {

@@ -153,8 +153,17 @@ public class GameManager : MonoBehaviour
         string scenePath = gameObject.scene.path;
         if (!Application.CanStreamedLevelBeLoaded(scenePath))
         {
+#if UNITY_EDITOR
+            // BalancingTest is deliberately not in the build profile. Keep the
+            // restart button usable in its isolated Editor Play Mode trial.
+            Time.timeScale = 1f;
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
+                scenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            return;
+#else
             Debug.LogError("Hãy thêm GameScene vào Scene List của Build Profiles để dùng nút chơi lại.", this);
             return;
+#endif
         }
 
         Time.timeScale = 1f;
@@ -171,7 +180,7 @@ public class GameManager : MonoBehaviour
         // UI tối giản cho prototype; sẽ thay bằng Canvas khi hoàn thiện UI.
         GUI.Box(new Rect(15f, 15f, 210f, 100f),
             $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps}\n" +
-            $"Wave {waveManager.CurrentWave}/{waveManager.TotalWaves}\n" +
+            $"{waveManager.StageLabel}\n" +
             $"HP: {playerHealth.CurrentHealth}/{playerHealth.MaxHealth}\n" +
             $"Time: {Mathf.CeilToInt(waveManager.RemainingTime)}s");
 

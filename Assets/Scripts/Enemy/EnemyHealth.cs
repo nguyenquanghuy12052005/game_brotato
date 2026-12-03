@@ -57,6 +57,12 @@ public class EnemyHealth : MonoBehaviour
         currentHealth = maxHealth;
     }
 
+    public void InitializeHealth(int health, int reward)
+    {
+        InitializeHealth(health);
+        if (reward >= 0) experienceReward = reward;
+    }
+
     // Dùng cho EnemyGrowth: nâng máu tối đa và cộng phần chênh vào máu hiện tại,
     // để quái đang bị thương không tự hồi đầy khi mạnh lên.
     public void GrowHealth(int newMaxHealth)

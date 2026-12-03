@@ -1,0 +1,237 @@
+#if UNITY_EDITOR
+using UnityEditor;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class BalancingTestSmokeRunner
+{
+    // Mirrors the explicit TASK-04 curve; runtime remains the source that applies it.
+    private const int FirstLevelXp = 10;
+    private const int XpIncreasePerLevel = 5;
+    private const int LevelCap = 50;
+    private const float DefaultXpPerEnemyHp = .25f;
+    private static bool verifyRestart;
+
+    [MenuItem("Tools/Brotato/Run Balancing Test XP Smoke (Play Mode)")]
+    private static void RunXpSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Run XP Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        BalancingRunExperience run = Object.FindFirstObjectByType<BalancingRunExperience>();
+        EnemySpawner spawner = Object.FindFirstObjectByType<EnemySpawner>();
+        if (run == null || spawner == null)
+        {
+            Debug.LogError("BalancingTest thiếu BalancingRunExperience hoặc EnemySpawner.");
+            return;
+        }
+
+        int before = run.TotalExperienceEarned;
+        EnemyHealth target = spawner.FirstLivingEnemy();
+        if (target == null)
+        {
+            Debug.LogError("XP Smoke: chờ EnemySpawner sinh ít nhất một quái trước khi chạy.");
+            return;
+        }
+
+        int expectedReward = target.ExperienceReward >= 0
+            ? target.ExperienceReward
+            : Mathf.CeilToInt(target.MaxHealth * DefaultXpPerEnemyHp);
+        target.TakeDamage(int.MaxValue);
+        int afterFirstHit = run.TotalExperienceEarned;
+        target.TakeDamage(int.MaxValue);
+        bool singleAward = afterFirstHit == before + expectedReward && run.TotalExperienceEarned == afterFirstHit;
+
+        GameObject progressionObject = new GameObject("Transient XP Curve Check");
+        MageExperience curve = progressionObject.AddComponent<MageExperience>();
+        curve.ConfigureCurve(FirstLevelXp, XpIncreasePerLevel, LevelCap);
+        curve.AddExperience(72);
+        int overflowLevel = curve.Level;
+        int overflowExperience = curve.CurrentExperience;
+        int overflowThreshold = curve.ExperienceToNextLevel;
+        bool overflow = overflowLevel == 5 && overflowExperience == 2 && overflowThreshold == 30;
+
+        (int level, int totalXp)[] checkpoints = { (4, 45), (15, 595), (28, 2025), (40, 4095), (50, 6370) };
+        bool milestones = true;
+        foreach ((int level, int totalXp) checkpoint in checkpoints)
+        {
+            GameObject milestoneObject = new GameObject($"Transient Level {checkpoint.level} Check");
+            MageExperience milestone = milestoneObject.AddComponent<MageExperience>();
+            milestone.ConfigureCurve(FirstLevelXp, XpIncreasePerLevel, LevelCap);
+            milestone.AddExperience(checkpoint.totalXp);
+            milestones &= milestone.Level == checkpoint.level && milestone.CurrentExperience == 0;
+            Object.Destroy(milestoneObject);
+        }
+
+        GameObject capObject = new GameObject("Transient XP Cap Check");
+        MageExperience cap = capObject.AddComponent<MageExperience>();
+        cap.ConfigureCurve(FirstLevelXp, XpIncreasePerLevel, LevelCap);
+        cap.AddExperience(6370);
+        bool capReached = cap.Level == 50 && cap.CurrentExperience == 0;
+
+        Object.Destroy(progressionObject);
+        Object.Destroy(capObject);
+        if (singleAward && overflow && milestones && capReached)
+            Debug.Log($"[XP Smoke] PASS: kill reward exactly once (+{expectedReward}); multi-level overflow L{overflowLevel} " +
+                      $"{overflowExperience}/{overflowThreshold}; L4/15/28/40/50 thresholds PASS; 6,370 EXP => L{cap.Level}.");
+        else
+            Debug.LogError($"[XP Smoke] FAIL: singleAward={singleAward}, overflow={overflow}, milestones={milestones}, cap={capReached}.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Map Flow Smoke (Play Mode)")]
+    private static void RunMapFlowSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Run Map Flow Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        BalancingRunExperience progression = Object.FindFirstObjectByType<BalancingRunExperience>();
+        MethodInfo advance = typeof(WaveManager).GetMethod("AdvanceMapPhase", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (wave == null || maps == null || game == null || progression == null || advance == null)
+        {
+            Debug.LogError("Map Flow Smoke: scene thiếu một trong các thành phần vòng chơi.");
+            return;
+        }
+        if (!game.IsPlaying || maps.CurrentMap != 0 || wave.CurrentPhase != 0)
+        {
+            Debug.LogError("Map Flow Smoke cần lượt mới ở Forest, pha 1 và trạng thái Playing.");
+            return;
+        }
+
+        int levelBefore = progression.Experience.Level;
+        int xpBefore = progression.Experience.CurrentExperience;
+        for (int i = 0; i < 3; i++) advance.Invoke(wave, null);
+        bool movedPastForest = maps.CurrentMap == 1 && wave.CurrentPhase == 0 && !wave.IsBossPhase;
+        bool progressionPersisted = progression.Experience.Level == levelBefore &&
+                                    progression.Experience.CurrentExperience == xpBefore;
+
+        for (int i = 0; i < 3; i++) advance.Invoke(wave, null);
+        bool bossWaitsForKill = maps.CurrentMap == 1 && wave.IsBossPhase &&
+                                Mathf.Approximately(wave.RemainingTime, 45f) &&
+                                game.State == GameManager.GameState.Playing;
+
+        if (movedPastForest && progressionPersisted && bossWaitsForKill)
+            Debug.Log("[Map Flow Smoke] PASS: Forest không có Boss; sang Moon giữ Level/EXP; Moon Boss chờ combat prefab, không tự thắng.");
+        else
+            Debug.LogError($"[Map Flow Smoke] FAIL: forest={movedPastForest}, progression={progressionPersisted}, bossWait={bossWaitsForKill}.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Restart Smoke (Play Mode)")]
+    private static void RunRestartSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Run Restart Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        BalancingRunExperience progression = Object.FindFirstObjectByType<BalancingRunExperience>();
+        if (game == null || progression == null || progression.Experience == null)
+        {
+            Debug.LogError("Restart Smoke: thiếu GameManager hoặc progression.");
+            return;
+        }
+
+        progression.Experience.AddExperience(30);
+        if (progression.Experience.Level <= 1)
+        {
+            Debug.LogError("Restart Smoke: không thể tạo trạng thái progression trước restart.");
+            return;
+        }
+
+        verifyRestart = true;
+        SceneManager.sceneLoaded += VerifyRestartedScene;
+        typeof(GameManager).GetMethod("RestartRound", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(game, null);
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Map Data Smoke (Play Mode)")]
+    private static void RunMapDataSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Run Map Data Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        if (maps == null || maps.TotalMaps != 4)
+        {
+            Debug.LogError("Map Data Smoke: cần đủ bốn map.");
+            return;
+        }
+
+        float[][] expectedIntervals =
+        {
+            new[] { 2.6f, 1.8f, 1.5f }, new[] { 1.8f, 1.3f, 1.1f },
+            new[] { 1.55f, 1.2f, .95f }, new[] { 1.4f, 1.1f, .8f }
+        };
+        int[][] expectedCaps = { new[] { 5, 7, 8 }, new[] { 7, 10, 12 }, new[] { 9, 13, 16 }, new[] { 11, 16, 20 } };
+        int[] expectedHp = { 15, 25, 35, 45 };
+        int[] expectedXp = { 13, 23, 29, 29 };
+        bool valid = true;
+        bool bossCombatAvailable = true;
+        for (int m = 0; m < 4; m++)
+        {
+            MapSettings map = maps.SettingsAt(m);
+            valid &= map != null && map.phases != null && map.phases.Length == 3 && map.eliteBudget == 4 + m;
+            if (map == null || map.phases == null || map.phases.Length != 3) continue;
+            for (int p = 0; p < 3; p++)
+            {
+                MapSpawnPhase phase = map.phases[p];
+                valid &= Mathf.Approximately(phase.duration, 40f) &&
+                         Mathf.Approximately(phase.spawnInterval, expectedIntervals[m][p]) &&
+                         phase.maxEnemiesAlive == expectedCaps[m][p] && phase.spawnBatch == 1 &&
+                         phase.enemyHealth == expectedHp[m] && phase.enemyDamage == 10 &&
+                         phase.experienceReward == expectedXp[m] && phase.enemyPrefab != null;
+            }
+
+            if (m == 0) valid &= map.bossPhase == null || map.bossPhase.bossPrefab == null;
+            else
+            {
+                valid &= map.bossPhase != null && map.bossPhase.bossPrefab != null &&
+                         Mathf.Approximately(map.bossPhase.targetDuration, 45f) &&
+                         map.bossPhase.supportPrefab != null && map.bossPhase.supportMaxAlive == 2 + m &&
+                         Mathf.Approximately(map.bossPhase.supportSpawnInterval, m == 1 ? 6f : 7.5f);
+                bossCombatAvailable &= map.bossPhase != null && map.bossPhase.bossPrefab != null &&
+                                       map.bossPhase.bossPrefab.GetComponent<EnemyHealth>() != null;
+            }
+        }
+
+        if (valid)
+            Debug.Log($"[Map Data Smoke] PASS: 4 maps × 3×40s phases, serialized stats/caps/intervals/XP/budgets and Boss support settings valid. Boss combat prefabs present={bossCombatAvailable}.");
+        else
+            Debug.LogError("[Map Data Smoke] FAIL: serialized map phase configuration differs from the requested design.");
+    }
+
+    private static void VerifyRestartedScene(Scene scene, LoadSceneMode mode)
+    {
+        if (!verifyRestart || scene.name != "BalancingTest") return;
+        verifyRestart = false;
+        SceneManager.sceneLoaded -= VerifyRestartedScene;
+        EditorApplication.delayCall += () =>
+        {
+            WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+            MapManager maps = Object.FindFirstObjectByType<MapManager>();
+            BalancingRunExperience run = Object.FindFirstObjectByType<BalancingRunExperience>();
+            PlayerHealth health = Object.FindFirstObjectByType<PlayerHealth>();
+            bool reset = wave != null && maps != null && run != null && run.Experience != null &&
+                         health != null && maps.CurrentMap == 0 && wave.CurrentPhase == 0 &&
+                         run.Experience.Level == 1 && run.Experience.CurrentExperience == 0 &&
+                         run.TotalExperienceEarned == 0 && health.CurrentHealth == health.MaxHealth;
+            if (reset) Debug.Log("[Restart Smoke] PASS: map, phase, level, EXP and HP reset after BalancingTest reload.");
+            else Debug.LogError("[Restart Smoke] FAIL: restart did not reset the trial state.");
+        };
+    }
+}
+#endif

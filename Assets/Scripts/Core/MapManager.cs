@@ -12,6 +12,39 @@ public class MapSettings
     public float centerX = 0f;
     [Tooltip("Quái được phép ra ở map này. Màu quái nên khớp màu biome.")]
     public EnemySpawnEntry[] enemies;
+    [Tooltip("Các pha farm nối tiếp trong một lượt map thử nghiệm.")]
+    public MapSpawnPhase[] phases;
+    [Min(0)] public int eliteBudget;
+    public MapBossPhase bossPhase;
+}
+
+[Serializable]
+public class MapSpawnPhase
+{
+    public string phaseName = "Farm";
+    [Min(1f)] public float duration = 40f;
+    public GameObject enemyPrefab;
+    [Min(1)] public int enemyHealth = 15;
+    [Min(1)] public int enemyDamage = 10;
+    [Min(0.1f)] public float enemySpeed = 2f;
+    [Min(0.05f)] public float spawnInterval = 2f;
+    [Min(1)] public int spawnBatch = 1;
+    [Min(1)] public int maxEnemiesAlive = 5;
+    [Min(-1)] public int experienceReward = -1;
+}
+
+[Serializable]
+public class MapBossPhase
+{
+    public GameObject bossPrefab;
+    [Min(1f)] public float targetDuration = 45f;
+    public GameObject supportPrefab;
+    [Min(1)] public int supportHealth = 15;
+    [Min(1)] public int supportDamage = 10;
+    [Min(0.1f)] public float supportSpeed = 2f;
+    [Min(0.05f)] public float supportSpawnInterval = 6f;
+    [Min(0)] public int supportMaxAlive = 3;
+    [Min(-1)] public int supportExperienceReward = -1;
 }
 
 /// <summary>
@@ -36,6 +69,9 @@ public class MapManager : MonoBehaviour
     public bool IsLastMap => CurrentMap >= TotalMaps - 1;
     public MapSettings CurrentSettings =>
         maps != null && maps.Length > 0 ? maps[Mathf.Clamp(CurrentMap, 0, maps.Length - 1)] : null;
+
+    public MapSettings SettingsAt(int index) =>
+        maps != null && index >= 0 && index < maps.Length ? maps[index] : null;
 
     // Đưa bảng màu quái + biên map của map hiện tại vào.
     public void ApplyCurrentMap()

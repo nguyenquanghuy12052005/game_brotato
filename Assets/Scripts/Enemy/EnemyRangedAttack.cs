@@ -16,6 +16,7 @@ public class EnemyRangedAttack : MonoBehaviour
     [SerializeField, Min(0f)] private float windupTime = 0.3f;
     [Tooltip("Khoảng cách giữa hai phát bắn.")]
     [SerializeField, Min(0.1f)] private float cooldown = 1f;
+    [SerializeField, Min(1)] private int damage = 8;
 
     [Header("Đạn")]
     [SerializeField] private EnemyProjectile projectilePrefab;
@@ -28,6 +29,8 @@ public class EnemyRangedAttack : MonoBehaviour
     private float nextFireTime;
     private bool firing;
     private int currentState;
+
+    public int Damage { get => damage; set => damage = Mathf.Max(1, value); }
 
     private static readonly int IdleState = Animator.StringToHash("Idle");
     private static readonly int WalkState = Animator.StringToHash("Walk");
@@ -120,6 +123,7 @@ public class EnemyRangedAttack : MonoBehaviour
             + (Vector3)(direction * Mathf.Max(0f, spawnOffset));
         EnemyProjectile projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
         projectile.SetDirection(direction);
+        projectile.SetDamage(damage);
         GameplayAudio.Play(this, 112);
         if (TryGetComponent<MageEnemyStatus>(out var status))
             projectile.ScaleDamage(status.OutgoingDamageMultiplier);
