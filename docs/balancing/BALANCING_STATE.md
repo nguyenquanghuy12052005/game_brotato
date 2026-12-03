@@ -384,3 +384,19 @@ Phần này cập nhật trạng thái các mục survival, lặp nhiều mục 
 - Kết luận: QiSwordsman anomaly PASS là lỗi gán target của runner cũ, không có lý do tăng damage. Mage Light vẫn Needs verification cho aim/tracking trước bia di động. Config C đã có phép đo mẫu, chưa chốt cân bằng. Survival đã đo nhưng n=1, Player đứng yên; tách raw damage/heal, né có điều khiển và tỷ lệ thắng vẫn Needs verification. Group 12 BLOCKED. TASK-03B **chưa có đủ bằng chứng để tuyên bố combat balance hoàn tất**.
 - Tóm tắt phương pháp, số liệu, giới hạn và danh sách CSV: `evidence/Task03B_Continuation_Results.txt`.
 - Runner Editor và các CSV/log mới được commit riêng ở `90b92511` (`test(balance): add survival and repeated multi-target trials`). Tài liệu tiếp nối này là micro-task docs riêng; không stage các thay đổi ngoài phạm vi.
+
+## TASK-04/05 — triển khai tích hợp EXP, Level, map và spawn (checkpoint 0)
+
+Ngày 2026-12-03 · nhánh `codex/task-04-05-exp-map-integration` · TASK-03B được **DEFERRED** theo yêu cầu ưu tiên mới, không đánh dấu PASS. Không chạy lại các ma trận combat.
+
+### 04.01 — scene cô lập
+
+- Đã dùng Unity Editor mở `GameScene.unity` và Save As thành `Assets/Scenes/BalancingTest.unity`; scene gốc không bị sửa. Unity tạo `.meta` riêng.
+- BalancingTest hiện mới là bản clone nền, chưa tích hợp progression hay cấu hình map/wave. Kiểm chứng Edit Mode/Play Mode còn chờ.
+- Thay đổi ngoài phạm vi đang có từ thành viên khác được giữ nguyên, không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+
+### Việc tiếp theo
+
+- 04.02–04.06: tích hợp XP 10,15,… theo `5 × level + 5`, cap 50, reward exactly-once, UI lựa chọn/pause và kiểm chứng progression/map/restart.
+- 05.01–05.05: cấu hình bốn map theo 3 pha/120 giây và chuyển pha Boss theo yêu cầu; telemetry Play Mode và ghi rõ Elite/Boss prefab chưa có nếu đúng.
+- Chưa thay đổi script, prefab, GameScene, Gameplay, chỉ số chiến đấu hoặc EXP curve ở checkpoint này.

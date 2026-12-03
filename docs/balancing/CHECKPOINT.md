@@ -65,3 +65,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Summary mới: `evidence/Task03B_Continuation_Results.txt`; BALANCING_STATE.md đã cập nhật.
 - **TASK-03B vẫn chưa hoàn tất về kết luận cân bằng:** group 12 không đo được; survival chỉ một lần, Player không điều khiển né/chạy; HP delta không tách raw incoming damage và heal; animation timing gameplay thật Needs verification. QiSwordsman anomaly đã qua corrected Play Mode 20/20 baseline + 20/20 proposed. Mage Light tiếp tục Needs verification. Chưa chuyển TASK-04.
 - Unity Editor test runner và CSV/evidence đã commit riêng: `90b92511` (`test(balance): add survival and repeated multi-target trials`). Cập nhật BALANCING_STATE.md và CHECKPOINT.md được ghi nhận là micro-task docs riêng. Giữ nguyên thay đổi teammate không stage: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+
+## TASK-04/05 checkpoint 0 — scene clone
+
+- Ngày 2026-12-03, branch `codex/task-04-05-exp-map-integration` từ `a6e3cf69`.
+- TASK-03B deferred; preserved all existing commits/evidence and teammate's dirty files.
+- PASS: Unity Editor Save As created `Assets/Scenes/BalancingTest.unity` from open `GameScene.unity`, with a distinct `.meta`. Original scene files were not edited.
+- Remaining: progression integration; scene Play Mode compile/smoke; 4-map phases/spawn/data/telemetry. Unity MCP unavailable.
+- Next: inspect Scene references and implement the smallest progression/runtime bridge; do not use `CharacterProgressionTest` as-is until its test-only target gate/UI are removed from gameplay mode.
