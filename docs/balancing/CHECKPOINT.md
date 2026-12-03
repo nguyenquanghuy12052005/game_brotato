@@ -20,3 +20,6 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 
 - Thay đổi chưa commit của thành viên khác: `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md` và hunk null guard trong `MageCombat.cs`. `docs/STATE.md` có conflict markers sẵn; không ghi đè.
 - Unity MCP không khả dụng; dùng Editor/Play Mode trực tiếp. Chưa kiểm chứng khả năng sống sót trước áp lực wave, tỉ lệ thắng, Boss/Elite hoặc tích hợp GameScene.
+
+- Combat Regression GameScene: PASS 120 phép kiểm, ALL CHECKS PASSED; sửa test harness theo 4 map × 1 wave, prefab nâu cụ thể, bỏ quái đã chết đang chờ Destroy và HP hồi khi sang map. Log: docs/balancing/evidence/CombatRegression_Task03.txt. Không sửa scene/prefab.
+

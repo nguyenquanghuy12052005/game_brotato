@@ -130,8 +130,10 @@ public static class CombatRegression
         var bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(bulletPath);
         Check(bulletPrefab.GetComponent<CircleCollider2D>().enabled &&
             !bulletPrefab.GetComponent<BoxCollider2D>().enabled, "Only circle collider enabled on saved Bullet prefab");
-        string enemyPath = AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("Enemy t:Prefab", new[] { "Assets/Prefabs" })[0]);
-        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(enemyPath);
+        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown.prefab");
+        Check(enemyPrefab != null && enemyPrefab.GetComponent<EnemyController>() != null,
+            "Brown combat prefab has EnemyController");
         var target = Object.Instantiate(enemyPrefab, new Vector3(1000, 1000, 0), Quaternion.identity);
         target.GetComponent<EnemyController>().enabled = false;
         var health = target.GetComponent<EnemyHealth>();
@@ -157,16 +159,18 @@ public static class CombatRegression
         player.SetDamageEnabled(false);
         int retainedHP = player.CurrentHealth;
 
-        for (int index = 0; index < 3; index++)
+        for (int index = 0; index < 4; index++)
         {
             player.SetDamageEnabled(false);
-            int[] caps = { 10, 15, 30 };
-            int[] hp = { 10, 20, 30 };
-            float[] speed = { 2, 2.5f, 3 };
-            float[] intervals = { 1.5f, 1, 0.6f };
-            float[] durations = { 30, 30, 45 };
-            Check(waves.CurrentWave == index + 1 && waves.CurrentSettings.duration == durations[index] &&
-                waves.CurrentSettings.spawnInterval == intervals[index], "Wave " + (index + 1) + " duration/interval");
+            retainedHP = player.CurrentHealth;
+            int[] caps = { 10, 10, 10, 10 };
+            int[] hp = { 10, 10, 10, 10 };
+            float[] speed = { 2, 2, 2, 2 };
+            float[] intervals = { 1.5f, 1.5f, 1.5f, 1.5f };
+            float[] durations = { 30, 30, 30, 30 };
+            Check(waves.CurrentMapNumber == index + 1 && waves.CurrentWave == 1 &&
+                waves.CurrentSettings.duration == durations[index] &&
+                waves.CurrentSettings.spawnInterval == intervals[index], "Map " + (index + 1) + " wave duration/interval");
             // Exercise the actual Update cap guard, forcing the scheduling clock only.
             for (int attempt = 0; attempt < caps[index] + 3; attempt++)
             {
@@ -176,12 +180,22 @@ public static class CombatRegression
             Check(spawner.AliveCount == caps[index], "Wave " + (index + 1) + " exact alive cap");
             foreach (var enemy in Object.FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None))
             {
-                Check(enemy.CurrentHealth == hp[index] && enemy.GetComponent<EnemyController>().MoveSpeed == speed[index],
-                    "Wave " + (index + 1) + " spawned HP/speed");
+                // Destroy() from the preceding hit test completes at frame end.
+                if (enemy.CurrentHealth <= 0) continue;
+                var ranged = enemy.GetComponent<EnemyRangedMovement>();
+                int expectedHealth = ranged != null ? Mathf.Max(1, Mathf.RoundToInt(hp[index] * 0.8f)) : hp[index];
+                float actualSpeed = ranged != null
+                    ? (float)typeof(EnemyRangedMovement).GetField("moveSpeed", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ranged)
+                    : enemy.GetComponent<EnemyController>().MoveSpeed;
+                Check(enemy.CurrentHealth == expectedHealth && actualSpeed == speed[index],
+                    "Wave " + (index + 1) + " spawned HP/speed by type: " + enemy.name +
+                    " actual=" + enemy.CurrentHealth + "/" + actualSpeed +
+                    " expected=" + expectedHealth + "/" + speed[index]);
                 Vector3 viewport = Camera.main.WorldToViewportPoint(enemy.transform.position);
                 Check(viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1,
                     "Spawn outside camera");
-                enemy.GetComponent<EnemyController>().enabled = false;
+                if (ranged != null) ranged.enabled = false;
+                else enemy.GetComponent<EnemyController>().enabled = false;
             }
             var victim = Object.FindFirstObjectByType<EnemyHealth>();
             victim.TakeDamage(999);
@@ -197,9 +211,9 @@ public static class CombatRegression
                 Object.FindObjectsByType<Bullet>(FindObjectsSortMode.None).Length == 0, "Timer ends wave, freezes and clears combat");
             player.TakeDamage(10);
             Check(player.CurrentHealth == retainedHP, "Player HP preserved and protected between waves");
-            if (index < 2)
+            if (index < 3)
             {
-                Check(game.State == GameManager.GameState.WaveComplete && waves.CurrentWave == index + 1 &&
+                Check(game.State == GameManager.GameState.WaveComplete && waves.CurrentMapNumber == index + 1 &&
                     waves.IntermissionRemaining > 1f, "Visible two-second intermission");
                 wait = Wait(2.1f);
                 while (wait.MoveNext()) yield return null;
@@ -208,7 +222,7 @@ public static class CombatRegression
                 yield return null;
             }
         }
-        Check(game.State == GameManager.GameState.Victory, "Wave 3 ends in Victory, no Wave 4");
+        Check(game.State == GameManager.GameState.Victory, "Map 4 ends in Victory");
         Call(game, "RestartRound");
         wait = Wait(0.5f);
         while (wait.MoveNext()) yield return null;
