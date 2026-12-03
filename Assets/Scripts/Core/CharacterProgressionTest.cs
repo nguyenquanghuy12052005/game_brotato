@@ -86,8 +86,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private string branchName = "Súng cơ bản";
     private GUIStyle title, label, button, small;
 
-    internal float MoveSpeedMultiplier => 1f + GameplayProgressionRules.MovementPerStatLevel * statLevels;
-    internal float DamageMultiplier => 1f + GameplayProgressionRules.DamagePerStatLevel * statLevels;
+    internal float MoveSpeedMultiplier => 1f + CombatBalanceTrialSettings.MovementPerStatLevel * statLevels;
+    internal float DamageMultiplier => 1f + CombatBalanceTrialSettings.DamagePerStatLevel * statLevels;
     internal float AttackSpeedMultiplier => 1f;
     internal float CriticalChance => chosenPath == Path.Gun && selectedBranch >= 0
         ? Mathf.Clamp(GameplayProgressionRules.GunCriticalAtSelection +
@@ -260,7 +260,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         else if (chosenPath == Path.Mage) mage.SetIntegratedCoreStats(this);
 
         int baseHealth = PracticeMaximumHealth - appliedHealthBonus;
-        int targetBonus = Mathf.RoundToInt(baseHealth * GameplayProgressionRules.HealthPerStatLevel * statLevels);
+        int targetBonus = Mathf.RoundToInt(baseHealth * CombatBalanceTrialSettings.HealthPerStatLevel * statLevels);
         int gained = targetBonus - appliedHealthBonus;
         if (gained > 0 && PracticeHealth > 0)
         {
