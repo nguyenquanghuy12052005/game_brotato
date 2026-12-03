@@ -528,3 +528,12 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - GameScene regression rerun with GameScene active: **120/120 PASS**, `ALL CHECKS PASSED`, 0 fail lines, 0 runtime-error lines. Evidence: `evidence/Task04-05_GameScene_Regression_LiveRosterFix.txt`. It covers saved-scene references, exact cap, normal enemy stats/spawn position, respawn, map timers/intermission, victory, Game Over and restart. Scene was not saved.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; no Boss behavior was implemented or asserted. The 480-second farm test was not repeated.
 - Next: measure Melee lifesteal with controlled HP loss; verify live E/R unlock/use at L28/L40 and exact Mage XP bonus; test selection restart/map persistence and timer freeze; continue TASK-05 focused cleanup/restart checks only where needed. Keep the four-map timer evidence and teammate dirty files intact.
+
+### TASK-04 micro-task — Level 40 queue hook (2026-12-03)
+
+- Added an Editor-only synthetic XP command for Level 40 to the isolated BalancingTest test utility. Unity refreshed and compiled successfully (`Tundra build success`, 0.68s).
+- Play Mode log confirmed Level 40 from 4,069 synthetic +1 XP calls. A level-choice queue was visible and progressed through Level 6; this validates hook and queue opening only, not kill-earned pacing.
+- Rapid UI automation stalled, so E/R card availability/casts, processing all queued choices, pause/resume, and Mage XP multiplier remain **Needs verification**. No gameplay defect is inferred from the automation timeout.
+- Evidence: `evidence/Task04-05_Level40_QueueHook.txt`. BalancingTest remains in Play Mode at a queued choice and was not saved.
+- TASK-04 remains incomplete. The previously verified TASK-05 four-map farm/spawn and 120/120 GameScene regression remain reusable because related logic did not change.
+- Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; no Boss combat or victory claim.

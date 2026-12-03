@@ -196,3 +196,13 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - GameScene regression **120/120 PASS**, no runtime errors, after the roster fix; evidence in `evidence/Task04-05_GameScene_Regression_LiveRosterFix.txt`. No GameScene changes saved.
 - The 480s farm evidence is reused. Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY and does not block remaining TASK-04/05.
 - Next: commit code + regression output; then update this checkpoint with the commit. Continue with controlled lifesteal / unlock checks without broad reruns.
+
+## TASK-04 micro-task — Level 40 queue hook (2026-12-03)
+
+- Extended only the Editor-only `BalancingTestCharacterIntegrationSetup` synthetic progression hook with a Level 40 menu command; the existing Level 15 hook shares the helper. This does not touch serialized gameplay values or runtime builds.
+- Unity Assets > Refresh recompiled scripts: `Tundra build success` in 0.68s; no C# compile errors in the refreshed build.
+- BalancingTest Play Mode log confirmed: requested Level 40, current Level 40, 4,069 synthetic +1 EXP awards. The level-choice queue appeared (Level 6 observed); synthetic XP is not kill-earned evidence.
+- UI automation stalled while attempting rapid multi-card input. E/R level-28/40 cards and casts, queue completion, timer pause/resume remain **Needs verification**. No gameplay failure is inferred from the tool timeout.
+- Evidence: `evidence/Task04-05_Level40_QueueHook.txt`. BalancingTest was left in Play Mode at a queued choice; no scene was saved.
+- Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Do not implement Boss or infer Boss defeat/victory.
+- Next: return Unity to Edit Mode without saving runtime state; continue remaining focused TASK-04 checks. Reuse the verified 120/120 GameScene regression and 480-second farm evidence because their relevant logic has not changed.
