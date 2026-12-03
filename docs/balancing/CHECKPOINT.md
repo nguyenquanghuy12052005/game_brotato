@@ -236,3 +236,12 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Compile PASS: `Tundra build success`, Editor.log line 58681. No runtime exception in successful sample; recurring Unity Account API network/focus warning is environmental.
 - Test hook/evidence committed as `459342ca` (`test(balance): verify mage kill experience`). No scene/prefab/runtime gameplay changes were made or saved.
 - Next: measure Melee lifesteal with a controlled live hit, then check progression persistence/restart and pause/timer interaction. Reuse map timer and GameScene regression evidence while their logic remains unchanged.
+
+### TASK-04 micro-task — Melee lifesteal focused live-damage smoke (2026-12-03)
+
+- Added an Editor-only BalancingTest Play Mode runner selecting Melee/Sát thủ, then invoking the existing `MeleeController.ApplyTrainingDamage` with a runtime PreviewTarget bound to a living spawned enemy.
+- PASS: active roster true; Melee damage 26; Sát thủ lifesteal 10%; Player HP 90→92; enemy HP 37→11; expected floor(26×0.1)=2 and actual heal=2. Evidence: `evidence/Task04-05_MeleeLifestealSmoke.txt`; Editor.log line 59404.
+- Compile PASS (`Tundra build success`, line 59076). Console had no error; one environmental Unity warning. Play Mode stopped without saving the scene.
+- This confirms the existing live damage/lifesteal method path only. The hit was invoked by the isolated harness; ordinary key input, animation/hitbox synchronization, and sustained survivability remain **Needs verification**.
+- Test harness/evidence committed as `c52d5d28` (`test(balance): verify live melee lifesteal`).
+- Next: verify the current progression instance retains Level/EXP/class/branch/skills across map transition, resets on restart, and pauses farm timer while the choice UI is open. Do not repeat the existing 480s farm unless timer logic changes.

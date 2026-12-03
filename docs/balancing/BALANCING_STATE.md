@@ -562,3 +562,9 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - The earlier Mage bonus selection smoke and this kill sample supersede prior notes that Mage EXP behavior was entirely unverified. XP bonus selection and a single live reward are now PASS; progression pacing and multi-level overflow from combat remain Needs verification.
 - An initial smoke invocation stopped at a harness reflection lookup error (`GetOwnedEnemies()` public API queried as nonpublic). Corrected harness compiled and a fresh run passed; no gameplay defect resulted.
 - Code/evidence commit: `459342ca` (`test(balance): verify mage kill experience`). The unrelated dirty teammate files remain unchanged and unstaged.
+
+### TASK-04/05 continuation — Melee lifesteal runtime path (2026-12-03)
+
+- BalancingTest Play Mode focused smoke selected Melee/Sát thủ, wounded the live Player at runtime, then ran the existing `MeleeController.ApplyTrainingDamage` against an owned spawned enemy. Observed 26 damage, 10% lifesteal, and Player HP 90→92 (expected/actual heal 2); roster membership was true. Evidence: `evidence/Task04-05_MeleeLifestealSmoke.txt`.
+- This verifies the existing Melee damage-to-lifesteal-heal path in Play Mode through an Editor-controlled invocation. It does not prove normal input or animation/hitbox timing, later-level stacking, or survival across an actual wave.
+- Compile passed; no runtime exception from the successful smoke. One Unity/environment warning appeared in Console. No gameplay scene or prefab was changed/saved. Harness/evidence commit: `c52d5d28`.
