@@ -32,10 +32,13 @@ public class EnemySpawner : MonoBehaviour
     public int DefeatedCount => defeatedCount;
     public bool OwnsEnemy(EnemyHealth enemy) => enemy != null && enemiesParent != null &&
         enemy.gameObject.scene == gameObject.scene && enemy.transform.IsChildOf(enemiesParent);
+    public EnemyHealth[] GetOwnedEnemies() => enemiesParent != null
+        ? enemiesParent.GetComponentsInChildren<EnemyHealth>()
+        : System.Array.Empty<EnemyHealth>();
+
     public EnemyHealth FirstLivingEnemy()
     {
-        if (enemiesParent == null) return null;
-        foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
+        foreach (EnemyHealth enemy in GetOwnedEnemies())
             if (enemy != null && enemy.CurrentHealth > 0) return enemy;
         return null;
     }
@@ -44,10 +47,9 @@ public class EnemySpawner : MonoBehaviour
     {
         get
         {
-            if (enemiesParent == null) return 0;
             int count = 0;
-            foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
-                if (enemy.CurrentHealth > 0) count++;
+            foreach (EnemyHealth enemy in GetOwnedEnemies())
+                if (enemy != null && enemy.CurrentHealth > 0) count++;
             return count;
         }
     }

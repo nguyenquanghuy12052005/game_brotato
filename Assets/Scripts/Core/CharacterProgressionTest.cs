@@ -506,7 +506,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         lastObservedSpawnSuccess = liveEnemySpawner.SpawnSuccesses;
         lastObservedDefeated = liveEnemySpawner.DefeatedCount;
         System.Array.Clear(liveTargets, 0, liveTargets.Length);
-        EnemyHealth[] spawnedEnemies = liveEnemySpawner.GetComponentsInChildren<EnemyHealth>();
+        EnemyHealth[] spawnedEnemies = liveEnemySpawner.GetOwnedEnemies();
         int index = 0;
         foreach (EnemyHealth enemy in spawnedEnemies)
         {
