@@ -212,7 +212,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
   target: {fileID: 0}
-  moveSpeed: 4
+  moveSpeed: 3.75
   stopDistance: 0
   avoidRadius: 0.45
 --- !u!114 &1989826380742571858

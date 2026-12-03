@@ -56050,7 +56050,7 @@ MonoBehaviour:
       maxAlive: 4
       spawnDelay: 15
     bossPrefab: {fileID: 0}
-    bossLives: 4
+    bossLives: 2
     bossHealth: 300
   - biomeName: Moon
     centerX: 42
@@ -56068,7 +56068,7 @@ MonoBehaviour:
       maxAlive: 5
       spawnDelay: 15
     bossPrefab: {fileID: 7668070656183893105, guid: 29357b2dbbb6ee146aa15f325b6317fe, type: 3}
-    bossLives: 4
+    bossLives: 2
     bossHealth: 300
   - biomeName: Inferno
     centerX: 84
@@ -56086,7 +56086,7 @@ MonoBehaviour:
       maxAlive: 6
       spawnDelay: 15
     bossPrefab: {fileID: 0}
-    bossLives: 4
+    bossLives: 2
     bossHealth: 300
   - biomeName: Tundra
     centerX: 126
@@ -56104,7 +56104,7 @@ MonoBehaviour:
       maxAlive: 7
       spawnDelay: 15
     bossPrefab: {fileID: 0}
-    bossLives: 4
+    bossLives: 2
     bossHealth: 300
   mapHalfWidth: 17
   mapHalfHeight: 10

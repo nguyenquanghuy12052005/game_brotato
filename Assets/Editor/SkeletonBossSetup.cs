@@ -25,14 +25,14 @@ public static class SkeletonBossSetup
 
     private const float FrameTime = 0.1f;
     private const int BossHealthPerLife = 300;
-    private const int BossLives = 4;
+    private const int BossLives = 2;
 
     // Sprite trùm cao 1,27 unit, Player cao 1,87. Phóng 2,0 lần -> trùm ~2,55 unit
     // (cao hơn Player khoảng 36%), đủ to để thấy rõ là trùm.
     private const float BossScale = 2f;
 
-    // Player chạy 5 unit/giây; trùm 4,0 = 80% tốc độ Player.
-    private const float BossMoveSpeed = 4f;
+    // Player chạy 5 unit/giây; trùm 3,75 = 75% tốc độ Player.
+    private const float BossMoveSpeed = 3.75f;
 
     // Tên state -> hàng trong lưới sprite (4 cột x 8 hàng).
     private static readonly (string name, int row, bool loop)[] Clips =

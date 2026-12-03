@@ -57,15 +57,17 @@ public class EnemySpawner : MonoBehaviour
     // Đã sinh đủ tổng số của mọi loại chưa.
     public bool AllSpawned => RemainingSpawns == 0;
 
+    // Số quái CÒN TRÊN SÂN, kể cả con đang chạy animation chết.
+    //
+    // Không lọc theo CurrentHealth > 0: khi hết máu, xác vẫn nằm thêm deathDelay
+    // (1,2s) mới bị xoá. Nếu đếm theo máu thì map chuyển ngay lúc thanh máu về 0,
+    // trong khi Player vẫn thấy con quái (hoặc trùm) đang đổ xuống.
     public int AliveCount
     {
         get
         {
             if (enemiesParent == null) return 0;
-            int count = 0;
-            foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
-                if (enemy.CurrentHealth > 0) count++;
-            return count;
+            return enemiesParent.GetComponentsInChildren<EnemyHealth>().Length;
         }
     }
 
@@ -90,9 +92,14 @@ public class EnemySpawner : MonoBehaviour
         Debug.Log($"[Spawner] Đợt bắt đầu: {n} loại, tổng {total} con.");
 
         // Đồng bộ cả quái đặt sẵn trong scene ở Wave 1.
+        // Không đụng tới trùm: nó có máu/tốc độ riêng, ghi đè sẽ làm trùm yếu đi
+        // và chạy chậm lại giữa trận.
         if (enemiesParent != null)
             foreach (EnemyHealth enemy in enemiesParent.GetComponentsInChildren<EnemyHealth>())
+            {
+                if (enemy.MaxLives > 1) continue;
                 ConfigureEnemy(enemy.gameObject);
+            }
     }
 
     private static int CountValid(EnemySpawnEntry[] list)
@@ -156,7 +163,8 @@ public class EnemySpawner : MonoBehaviour
             controller.SetTarget(player);
         }
 
-        Debug.Log($"[Spawner] Trùm ra trận: {bossPrefab.name}, {lives} mạng × {healthPerLife} máu.");
+        Debug.Log($"[Spawner] Trùm ra trận: {bossPrefab.name}, {lives} mạng × {healthPerLife} máu, " +
+                  $"tốc độ {(controller != null ? controller.MoveSpeed : 0f)}.");
     }
 
     private void Update()
