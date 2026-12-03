@@ -12,6 +12,13 @@ public class MapSettings
     public float centerX = 0f;
     [Tooltip("Quái được phép ra ở map này. Màu quái nên khớp màu biome.")]
     public EnemySpawnEntry[] enemies;
+
+    [Tooltip("Trùm của map. Để trống nếu map không có trùm.")]
+    public GameObject bossPrefab;
+    [Tooltip("Số mạng của trùm. Mất 1 mạng thì hồi đầy máu.")]
+    [Min(1)] public int bossLives = 4;
+    [Tooltip("Máu mỗi mạng.")]
+    [Min(1)] public int bossHealth = 300;
 }
 
 /// <summary>

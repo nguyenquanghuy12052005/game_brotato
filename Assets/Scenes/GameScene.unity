@@ -56032,6 +56032,7 @@ MonoBehaviour:
   playerHealth: {fileID: 527581185}
   playerController: {fileID: 1149038361}
   enemySpawner: {fileID: 209889359}
+  cameraFollow: {fileID: 0}
   maps:
   - biomeName: Forest
     centerX: 0
@@ -56048,6 +56049,9 @@ MonoBehaviour:
       count: 4
       maxAlive: 4
       spawnDelay: 15
+    bossPrefab: {fileID: 0}
+    bossLives: 4
+    bossHealth: 300
   - biomeName: Moon
     centerX: 42
     enemies:
@@ -56063,6 +56067,9 @@ MonoBehaviour:
       count: 5
       maxAlive: 5
       spawnDelay: 15
+    bossPrefab: {fileID: 7668070656183893105, guid: 29357b2dbbb6ee146aa15f325b6317fe, type: 3}
+    bossLives: 4
+    bossHealth: 300
   - biomeName: Inferno
     centerX: 84
     enemies:
@@ -56078,6 +56085,9 @@ MonoBehaviour:
       count: 6
       maxAlive: 6
       spawnDelay: 15
+    bossPrefab: {fileID: 0}
+    bossLives: 4
+    bossHealth: 300
   - biomeName: Tundra
     centerX: 126
     enemies:
@@ -56093,6 +56103,9 @@ MonoBehaviour:
       count: 7
       maxAlive: 7
       spawnDelay: 15
+    bossPrefab: {fileID: 0}
+    bossLives: 4
+    bossHealth: 300
   mapHalfWidth: 17
   mapHalfHeight: 10
 --- !u!4 &1197364666

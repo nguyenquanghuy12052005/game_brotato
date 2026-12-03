@@ -175,6 +175,15 @@ public class GameManager : MonoBehaviour
             $"HP: {playerHealth.CurrentHealth}/{playerHealth.MaxHealth}\n" +
             $"Còn lại: {waveManager.RemainingToKill} quái");
 
+        // Trùm: hiện mạng còn lại và máu mạng hiện tại.
+        EnemyHealth boss = waveManager.ActiveBoss;
+        if (boss != null)
+        {
+            GUI.Box(new Rect(15f, 125f, 210f, 56f),
+                $"XƯƠNG KHÔ — MẠNG {boss.CurrentLives}/{boss.MaxLives}\n" +
+                $"HP: {boss.CurrentHealth}/{boss.MaxHealth}");
+        }
+
         if (IsPlaying)
         {
             return;

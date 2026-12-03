@@ -34,6 +34,9 @@ public class WaveManager : MonoBehaviour
     [SerializeField] private MapManager mapManager;
     [SerializeField, Min(0.1f)] private float intermissionDuration = 2f;
 
+    // Trùm của map hiện tại đã được gọi chưa.
+    private bool bossSpawned;
+
     // Mỗi wave = một loại quái MỚI xuất hiện thêm. Wave sau giữ loại của wave trước.
     // Hiện mới có lính thường nên mỗi map chỉ 1 wave. Có cung thủ thì thêm wave thứ 2,
     // có tinh nhuệ thì thêm wave thứ 3, có trùm thì thêm wave cuối.
@@ -108,6 +111,10 @@ public class WaveManager : MonoBehaviour
                 {
                     mapManager.AdvanceToNextMap();
                     CurrentWave = 1;
+                    // Phải chép bảng quái của map mới, nếu không map 2 sẽ ra quái map 1.
+                    ApplyMapEnemies();
+                    // Trùm của map mới chưa được gọi.
+                    bossSpawned = false;
                     enemySpawner.ConfigureForWave(CurrentSettings);
                     Debug.Log($"[Map] Nhảy sang map {CurrentMapNumber}/{TotalMaps}.");
                 }
@@ -127,6 +134,18 @@ public class WaveManager : MonoBehaviour
         // ĐỢT KẾT THÚC KHI GIẾT HẾT QUÁI: đã sinh đủ tổng số và trên sân không còn con nào.
         if (enemySpawner.AllSpawned && enemySpawner.AliveCount == 0)
         {
+            // Map này có trùm và chưa gọi thì gọi trùm thay vì kết thúc map.
+            if (!bossSpawned && mapManager != null && mapManager.CurrentSettings != null
+                && mapManager.CurrentSettings.bossPrefab != null)
+            {
+                bossSpawned = true;
+                enemySpawner.SpawnBoss(
+                    mapManager.CurrentSettings.bossPrefab,
+                    mapManager.CurrentSettings.bossLives,
+                    mapManager.CurrentSettings.bossHealth);
+                return;
+            }
+
             gameManager.CompleteWave();
             return;
         }
@@ -144,6 +163,9 @@ public class WaveManager : MonoBehaviour
         ? 0
         : enemySpawner.RemainingSpawns + enemySpawner.AliveCount;
 
+    // Thông tin trùm để HUD hiện số mạng còn lại. Null nếu trùm chưa ra.
+    public EnemyHealth ActiveBoss => enemySpawner != null ? enemySpawner.ActiveBoss : null;
+
     public void BeginIntermission()
     {
         IntermissionRemaining = Mathf.Max(0.1f, intermissionDuration);
@@ -152,6 +174,9 @@ public class WaveManager : MonoBehaviour
     private void AdvanceWave()
     {
         if (gameManager.State != GameManager.GameState.WaveComplete) return;
+
+        // Sang đợt/map mới thì trùm của đợt sau chưa được gọi.
+        bossSpawned = false;
 
         if (IsLastWave)
         {

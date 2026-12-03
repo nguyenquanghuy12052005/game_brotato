@@ -116,6 +116,49 @@ public class EnemySpawner : MonoBehaviour
         Debug.Log($"[Spawner] Bảng quái mới: {count} loại.");
     }
 
+    // Trùm đang sống (loại có nhiều mạng). Null nếu chưa ra.
+    // Phải tìm trong enemiesParent, không phải trong chính spawner: quái được
+    // Instantiate làm con của enemiesParent nên không nằm dưới spawner.
+    public EnemyHealth ActiveBoss
+    {
+        get
+        {
+            if (enemiesParent == null) return null;
+            foreach (EnemyHealth h in enemiesParent.GetComponentsInChildren<EnemyHealth>(true))
+            {
+                if (h.MaxLives > 1 && h.CurrentHealth > 0) return h;
+            }
+            return null;
+        }
+    }
+
+    // Sinh trùm ở giữa map. Gọi khi đã giết sạch quái thường.
+    public void SpawnBoss(GameObject bossPrefab, int lives, int healthPerLife)
+    {
+        if (bossPrefab == null || enemiesParent == null || player == null) return;
+
+        Vector2 position = new Vector2(
+            player.position.x + Mathf.Sign(player.position.x - mapCenterX + 0.01f) * -3f,
+            player.position.y);
+
+        GameObject boss = Instantiate(bossPrefab, position, Quaternion.identity, enemiesParent);
+
+        EnemyHealth bossHealth = boss.GetComponent<EnemyHealth>();
+        if (bossHealth != null)
+        {
+            bossHealth.InitializeLives(lives);
+            bossHealth.InitializeHealth(healthPerLife);
+        }
+
+        EnemyController controller = boss.GetComponent<EnemyController>();
+        if (controller != null && player != null)
+        {
+            controller.SetTarget(player);
+        }
+
+        Debug.Log($"[Spawner] Trùm ra trận: {bossPrefab.name}, {lives} mạng × {healthPerLife} máu.");
+    }
+
     private void Update()
     {
         if (settings == null || player == null ||

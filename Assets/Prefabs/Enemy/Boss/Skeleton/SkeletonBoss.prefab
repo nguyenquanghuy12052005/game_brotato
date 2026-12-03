@@ -12,6 +12,11 @@ GameObject:
   - component: {fileID: 8683182785625930665}
   - component: {fileID: 3508824311912682907}
   - component: {fileID: 8958799036963665938}
+  - component: {fileID: 4727890613207736689}
+  - component: {fileID: 1192639263677735671}
+  - component: {fileID: 5706535649854665294}
+  - component: {fileID: 1989826380742571858}
+  - component: {fileID: 4526338723311533632}
   m_Layer: 0
   m_Name: SkeletonBoss
   m_TagString: Untagged
@@ -29,7 +34,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2, y: 2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -154,6 +159,105 @@ CapsuleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0.06, y: 0.7}
-  m_Size: {x: 0.55, y: 1.25}
+  m_Offset: {x: 0, y: 0.6}
+  m_Size: {x: 0.65, y: 1.2}
   m_Direction: 0
+--- !u!95 &4727890613207736689
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 192783705a3fd2c4bb8d71d9809a8e4d, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1192639263677735671
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
+  maxHealth: 30
+  maxLives: 1
+  deathDelay: 1.2
+--- !u!114 &5706535649854665294
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18e7bd69ebdaec44daa2658a812f5bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyController
+  target: {fileID: 0}
+  moveSpeed: 4
+  stopDistance: 0
+  avoidRadius: 0.45
+--- !u!114 &1989826380742571858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae984b1d00f96d04484013e6674cb4fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAttack
+  attackRange: 1.2
+  windupTime: 0.35
+  cooldown: 1.5
+  damage: 10
+--- !u!114 &4526338723311533632
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1aee4ef449d444f6b5e6f820d877cf34, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkeletonBossAI
+  approachRange: 4
+  spinRadius: 2.2
+  roarRadius: 3
+  dashDamage: 20
+  spinDamage: 30
+  roarDamage: 35
+  dashCooldown: 8
+  spinCooldown: 10
+  roarCooldown: 14
+  dashSpeed: 10
+  dashDuration: 0.25
+  spinVfx: {fileID: 21300000, guid: 9b6593e7c20f5bf40b36cda10255fefe, type: 3}
+  roarVfx: {fileID: 21300000, guid: c2fa8fd7828d9944e911ba552434e24e, type: 3}
+  dashVfx: {fileID: 21300000, guid: f68e07a1694b76747ad028f3f82a6e5e, type: 3}
+  vfxDuration: 0.5
+  meleeRange: 1.4
+  meleeDamage: 25
+  meleeCooldown: 1.6
