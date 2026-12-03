@@ -276,3 +276,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Play Mode **PASS**: Melee/Sát thủ actor moved Forest→Moon X=0→35; Level/EXP stayed 4/0 and multiplier 1.0. Evidence: `evidence/Task04-05_MeleeMapPersistenceSmoke.txt`.
 - Setup EXP was synthetic; phases advanced directly, so natural timing and full-map combat are not covered. This closes the Melee relocation-only verification gap; actual Melee sustained combat/UI input remain outstanding.
 - Latest compile succeeded (`Tundra build success`, Editor.log 63022) and the scene was stopped without saving. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.
+
+## TASK-04 checkpoint — selected-class restart and XP listener (2026-12-03)
+
+- Added an Editor-only smoke to the existing BalancingTest test utility. It selects Melee/Sát thủ, restarts through GameManager, checks the fresh progression/map state and kills one owned normal spawn.
+- Play Mode **PASS**: one progression owner and one MageExperience instance after restart; class reset, Level 1/0 XP, Forest phase 0; one spawned-enemy kill yielded exactly 8 EXP once. Evidence: `evidence/Task04-05_SelectedClassRestartSmoke.txt`.
+- Setup EXP was synthetic, but the scene reload, enemy defeat and XP event were live. Compile passed (`Tundra build success`, Editor.log 63759); no scene/prefab saved. Normal mouse choice UI and sustained play still need verification.
+- Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. No timer/spawn logic changed, so the committed 480-second run remains reusable.

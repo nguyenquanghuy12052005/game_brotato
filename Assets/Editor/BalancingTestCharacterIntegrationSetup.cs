@@ -16,6 +16,8 @@ public static class BalancingTestCharacterIntegrationSetup
     private static float timerPauseRemainingBefore;
     private static WaveManager timerPauseWave;
     private static CharacterProgressionTest timerPauseProgression;
+    private static bool selectedRestartSmokePending;
+    private static double selectedRestartDeadline;
 
     [MenuItem("Tools/Brotato/Run Balancing Test Upgrade Timer Pause Smoke (Play Mode)")]
     private static void RunUpgradeTimerPauseSmoke()
@@ -682,6 +684,153 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"actorMoved={actorMoved}; levelXp={levelBefore}/{currentXpBefore}->{experience.Level}/{experience.CurrentExperience}; " +
                   $"xpMultiplier={multiplierBefore:0.##}; progressionPreserved={progressionPreserved}; " +
                   "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Selected Class Restart Smoke (Play Mode)")]
+    private static void RunSelectedClassRestartSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        if (progression == null || experience == null || game == null)
+        {
+            Debug.LogError("Selected class restart smoke thiếu progression/GameManager.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        FieldInfo chosenPathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        if (choosingField == null || cardsField == null || chosenPathField == null || chooseMethod == null)
+        {
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: progression choice API unavailable.");
+            return;
+        }
+
+        int awards = 0;
+        while (experience.Level < 4 && awards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+        IList cards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) || cards == null)
+        {
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: Level 4 class choice did not open.");
+            return;
+        }
+
+        object meleeCard = null;
+        foreach (object card in cards)
+            if ((int)card.GetType().GetField("Choice", flags).GetValue(card) == 1) { meleeCard = card; break; }
+        if (meleeCard == null)
+        {
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: Melee class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { meleeCard });
+        cards = cardsField.GetValue(progression) as IList;
+        if (cards == null || cards.Count == 0 || !(bool)choosingField.GetValue(progression))
+        {
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: Melee branch choice did not open.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { cards[0] });
+        bool classWasSelected = chosenPathField.GetValue(progression)?.ToString() == "Melee";
+        if (!classWasSelected)
+        {
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: Melee selection was not retained before restart.");
+            return;
+        }
+
+        selectedRestartSmokePending = true;
+        selectedRestartDeadline = 0;
+        SceneManager.sceneLoaded -= OnSelectedClassRestartSceneLoaded;
+        SceneManager.sceneLoaded += OnSelectedClassRestartSceneLoaded;
+        EditorApplication.update -= TickSelectedClassRestartSmoke;
+        EditorApplication.update += TickSelectedClassRestartSmoke;
+        MethodInfo restart = typeof(GameManager).GetMethod("RestartRound", flags);
+        if (restart == null)
+        {
+            selectedRestartSmokePending = false;
+            EditorApplication.update -= TickSelectedClassRestartSmoke;
+            SceneManager.sceneLoaded -= OnSelectedClassRestartSceneLoaded;
+            Debug.LogError("[Selected Class Restart Smoke] FAIL: restart method unavailable.");
+            return;
+        }
+        restart.Invoke(game, null);
+    }
+
+    private static void OnSelectedClassRestartSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (!selectedRestartSmokePending || scene.name != "BalancingTest") return;
+        selectedRestartDeadline = EditorApplication.timeSinceStartup + 10;
+    }
+
+    private static void TickSelectedClassRestartSmoke()
+    {
+        if (!selectedRestartSmokePending || selectedRestartDeadline <= 0) return;
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        MapManager map = Object.FindFirstObjectByType<MapManager>();
+        EnemySpawner spawner = Object.FindFirstObjectByType<EnemySpawner>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo chosenPathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+
+        bool singleProgression = Object.FindObjectsByType<CharacterProgressionTest>(FindObjectsSortMode.None).Length == 1 &&
+                                 Object.FindObjectsByType<MageExperience>(FindObjectsSortMode.None).Length == 1;
+        bool classReset = progression != null && chosenPathField?.GetValue(progression) == null;
+        bool progressionReset = experience != null && experience.Level == 1 &&
+                                experience.CurrentExperience == 0 && ReadTotalExperience(experience) == 0 &&
+                                Mathf.Approximately(experience.ExperienceMultiplier, 1f);
+        bool runReset = game != null && game.IsPlaying && wave != null && wave.CurrentPhase == 0 &&
+                        map != null && map.CurrentMap == 0 && Time.timeScale == 1f;
+
+        long totalBefore = ReadTotalExperience(experience);
+        EnemyHealth target = null;
+        if (spawner != null)
+            foreach (EnemyHealth enemy in spawner.GetOwnedEnemies())
+                if (enemy != null && enemy.CurrentHealth > 0 && enemy.gameObject.activeInHierarchy)
+                { target = enemy; break; }
+
+        if (target == null && EditorApplication.timeSinceStartup < selectedRestartDeadline) return;
+
+        int expectedReward = target == null ? 0 : target.ExperienceReward >= 0
+            ? target.ExperienceReward : Mathf.CeilToInt(target.MaxHealth * ReadXpPerEnemyHp());
+        if (target != null) target.TakeDamage(target.CurrentHealth);
+        long actualReward = ReadTotalExperience(experience) - totalBefore;
+        bool oneReward = target != null && target.CurrentHealth <= 0 && expectedReward > 0 &&
+                         actualReward == expectedReward;
+        bool passed = singleProgression && classReset && progressionReset && runReset && oneReward;
+        selectedRestartSmokePending = false;
+        EditorApplication.update -= TickSelectedClassRestartSmoke;
+        SceneManager.sceneLoaded -= OnSelectedClassRestartSceneLoaded;
+        Debug.Log($"[Selected Class Restart Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                  $"progressionInstances={Object.FindObjectsByType<CharacterProgressionTest>(FindObjectsSortMode.None).Length}; " +
+                  $"experienceInstances={Object.FindObjectsByType<MageExperience>(FindObjectsSortMode.None).Length}; " +
+                  $"classReset={classReset}; levelXp={experience?.Level}/{experience?.CurrentExperience}; " +
+                  $"runReset={runReset}; enemyReward={expectedReward}; actualReward={actualReward}; " +
+                  $"singleReward={oneReward}; setup XP to select Melee was synthetic; restart/kill used existing runtime paths.");
+    }
+
+    private static long ReadTotalExperience(MageExperience experience)
+    {
+        if (experience == null) return -1;
+        long total = experience.CurrentExperience;
+        for (int level = 1; level < experience.Level; level++)
+            total += experience.RequiredExperienceForLevel(level);
+        return total;
     }
 
     private static void AdvanceProgression(int targetLevel)

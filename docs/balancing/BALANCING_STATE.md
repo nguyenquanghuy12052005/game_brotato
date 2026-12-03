@@ -596,3 +596,10 @@ The post-change GameScene regression is **Needs verification**. Unity was on Gam
 - XP used to open Level 4 was synthetic and phase changes were invoked directly; this verifies the selected Melee relocation binding and state retention, not natural 40-second progression. Normal movement/attacks through an entire map remain Needs verification.
 - Compile passed after correcting an Editor hook accessibility issue by reflecting the existing internal actor property (`Tundra build success`, Editor.log line 63022). The transient compile errors from the initial test-hook draft were resolved before the Play Mode run. BalancingTest was stopped without saving.
 - This supersedes the earlier “Melee relocation remains Needs verification” item in the map-handoff entry above. No runtime combat code, scene, prefab, or teammate-owned change was modified in this micro-task.
+
+### TASK-04 — selected-class restart and single-owner XP (2026-12-03)
+
+- Added an Editor-only BalancingTest smoke: select Melee/Sát thủ at Level 4 through existing choice methods, invoke the existing `GameManager.RestartRound`, then inspect the freshly loaded scene and defeat one owned normal spawn.
+- Play Mode **PASS**: exactly one `CharacterProgressionTest` and one `MageExperience` remained; selected class reset; fresh run returned to Level 1 / zero total XP, Forest phase 0 and timeScale 1; the first owned enemy gave exactly 8 EXP once (`expected=8`, `actual=8`). Log: Editor.log line 64074. Setup XP was synthetic; restart and kill/reward used the real runtime paths.
+- Compile PASS (`Tundra build success`, Editor.log 63759); no console errors in successful run. Evidence: `evidence/Task04-05_SelectedClassRestartSmoke.txt`. Scene stopped in Edit Mode without saving.
+- This covers selected class reset and checks that the shared progression listener is not duplicated after reload. It does not replace manual UI click tests or prove long-run class combat/survival.
