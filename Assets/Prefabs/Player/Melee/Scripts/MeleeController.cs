@@ -91,11 +91,13 @@ public sealed partial class MeleeController : MonoBehaviour
         for (int i = 0; i < trainingTargets.Length; i++)
         {
             EnemyHealth enemy = i < enemies.Length ? enemies[i] : null;
+            GunSkillTargetEffects targetEffects = enemy != null
+                ? enemy.GetComponent<GunSkillTargetEffects>() : null;
             trainingTargets[i] = enemy != null ? new PreviewTarget
             {
                 LiveEnemy = enemy,
                 Renderer = enemy.GetComponentInChildren<SpriteRenderer>(),
-                ResistsPull = enemy.GetComponent<GunSkillTargetEffects>().IgnorePush
+                ResistsPull = targetEffects != null && targetEffects.IgnorePush
             } : null;
         }
         ResetTrainingCast();

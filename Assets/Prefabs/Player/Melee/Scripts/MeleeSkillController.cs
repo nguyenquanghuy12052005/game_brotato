@@ -1887,7 +1887,11 @@ public sealed partial class MeleeController
         public void Shift(Vector3 amount)
         {
             if (LiveEnemy != null)
-                LiveEnemy.GetComponent<Rigidbody2D>().position += (Vector2)amount;
+            {
+                Rigidbody2D body = LiveEnemy.GetComponent<Rigidbody2D>();
+                if (body != null) body.position += (Vector2)amount;
+                else LiveEnemy.transform.position += amount;
+            }
             else if (Renderer != null)
                 Renderer.transform.position += amount;
         }

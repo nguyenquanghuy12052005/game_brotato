@@ -154,3 +154,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - EXP owner and live normal-enemy reward are already `BalancingRunExperience` + `MageExperience`; no parallel XP logic added. Class/branch/core/passive/skill choice UI and Gun/Melee/Mage live control are still INCOMPLETE. This is not Boss-blocked. Next work requires a focused integration seam that accepts the live Player and `EnemySpawner` enemies while preserving standalone practice scenes.
 - TASK-05 timer/spawn data remains PASS within existing evidence; 480s farm was not rerun because no timer logic changed. Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY; Elite prefab remains absent/unverified.
 - Updated evidence links: `evidence/Task04-05_StatGrowthSmoke.txt`, `evidence/Task04-05_RestartProgressionReset.txt`. Latest Unity refresh/Play Mode restart smoke PASS; no gameplay scene/prefab changed.
+
+## TASK-04 continuation checkpoint — Melee live-enemy adapter smoke
+
+- Unity Edit Mode smoke PASS on BalancingTest: real serialized Brown enemy accepted; synthetic `EnemyHealth` + `SpriteRenderer` target without Rigidbody2D accepted; fallback `PreviewTarget.Shift` moved its Transform by the expected offset. Evidence: `evidence/Task04-05_MeleeLiveEnemyCompatibility.txt`.
+- Unity script refresh succeeded before the test (`Tundra build success`, Editor.log line 47705). Smoke output at Editor.log line 47817. Earlier MageRegression exception is unrelated and occurs because Magical.unity was not open.
+- Code changes are confined to Melee integrated target binding/fallback and an Editor-only smoke runner. No Scene/Prefab or teammate-owned file changed. This does not verify Melee damage/skills/animation against live spawns.
+- Next: design the smallest live character-selection/progression adapter that preserves existing practice scenes and the shared `MageExperience`; inspect exact APIs/UI connection points, then implement a focused integration step and verify it in BalancingTest. Keep live Melee combat and all class/branch/upgrade UX marked incomplete until tested.

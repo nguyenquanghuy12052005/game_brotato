@@ -225,6 +225,79 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError(message);
     }
 
+    [MenuItem("Tools/Brotato/Run Melee Live Enemy Compatibility Smoke")]
+    private static void RunMeleeLiveEnemyCompatibilitySmoke()
+    {
+        if (EditorApplication.isPlaying)
+        {
+            Debug.LogError("Melee live-enemy compatibility smoke must run in Edit Mode.");
+            return;
+        }
+
+        GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown.prefab");
+        MethodInfo bindTargets = typeof(MeleeController).GetMethod("SetIntegratedTargets",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (enemyPrefab == null || bindTargets == null)
+        {
+            Debug.LogError("Melee live-enemy compatibility smoke: missing Brown prefab or integrated target API.");
+            return;
+        }
+
+        GameObject controllerObject = new GameObject("Transient Melee Live Target Smoke");
+        controllerObject.SetActive(false);
+        MeleeController controller = controllerObject.AddComponent<MeleeController>();
+        GameObject prefabTarget = Object.Instantiate(enemyPrefab);
+        prefabTarget.SetActive(false);
+        EnemyHealth prefabHealth = prefabTarget.GetComponent<EnemyHealth>();
+
+        GameObject noBodyTarget = new GameObject("Transient Enemy Without Rigidbody");
+        noBodyTarget.SetActive(false);
+        noBodyTarget.AddComponent<SpriteRenderer>();
+        EnemyHealth noBodyHealth = noBodyTarget.AddComponent<EnemyHealth>();
+
+        bool passed = false;
+        string details;
+        try
+        {
+            bindTargets.Invoke(controller, new object[] { new[] { prefabHealth } });
+            object[] meleeTargets = (object[])typeof(MeleeController)
+                .GetField("trainingTargets", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(controller);
+            object first = meleeTargets != null && meleeTargets.Length > 0 ? meleeTargets[0] : null;
+            EnemyHealth acceptedPrefabTarget = first != null
+                ? (EnemyHealth)first.GetType().GetField("LiveEnemy").GetValue(first) : null;
+            bool ordinaryTargetAccepted = acceptedPrefabTarget == prefabHealth;
+
+            bindTargets.Invoke(controller, new object[] { new[] { noBodyHealth } });
+            meleeTargets = (object[])typeof(MeleeController)
+                .GetField("trainingTargets", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(controller);
+            first = meleeTargets != null && meleeTargets.Length > 0 ? meleeTargets[0] : null;
+            EnemyHealth acceptedNoBodyTarget = first != null
+                ? (EnemyHealth)first.GetType().GetField("LiveEnemy").GetValue(first) : null;
+            Vector3 noBodyStart = noBodyTarget.transform.position;
+            MethodInfo shift = first?.GetType().GetMethod("Shift", BindingFlags.Instance | BindingFlags.Public);
+            shift?.Invoke(first, new object[] { Vector3.right });
+            bool noBodyTargetShifted = Vector3.Distance(noBodyTarget.transform.position, noBodyStart + Vector3.right) < .001f;
+            passed = ordinaryTargetAccepted && acceptedNoBodyTarget == noBodyHealth && noBodyTargetShifted;
+            details = $"ordinaryPrefabAccepted={ordinaryTargetAccepted}, noRigidbodyAccepted={acceptedNoBodyTarget == noBodyHealth}, noRigidbodyShifted={noBodyTargetShifted}.";
+        }
+        catch (TargetInvocationException exception)
+        {
+            details = $"target binding threw {exception.InnerException?.GetType().Name}: {exception.InnerException?.Message}";
+        }
+        finally
+        {
+            Object.DestroyImmediate(controllerObject);
+            Object.DestroyImmediate(prefabTarget);
+            Object.DestroyImmediate(noBodyTarget);
+        }
+
+        if (passed) Debug.Log($"[Melee Live Enemy Compatibility] PASS: {details}");
+        else Debug.LogError($"[Melee Live Enemy Compatibility] FAIL: {details}");
+    }
+
     [MenuItem("Tools/Brotato/Run Balancing Test Map Flow Smoke (Play Mode)")]
     private static void RunMapFlowSmoke()
     {
