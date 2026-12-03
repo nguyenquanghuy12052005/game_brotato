@@ -133,6 +133,22 @@ public sealed partial class MeleeController : MonoBehaviour
         nextIntegratedDamage = 0f;
     }
 
+    internal void SetIntegratedMapPosition(Vector3 position)
+    {
+        if (!Integrated) return;
+        freePosition = position;
+        castOrigin = position;
+        freeVelocity = Vector3.zero;
+        cameraFollow = Vector3.zero;
+        cameraFollowVelocity = Vector3.zero;
+        freeCasting = false;
+        basicCasting = false;
+        queuedCast = false;
+        queuedBasic = false;
+        clock = 0f;
+        if (swordsman != null) swordsman.transform.position = position;
+    }
+
     private static int IntegratedSkillGroup(int slot) => slot switch { 0 => 1, 1 => 3, 2 => 2, _ => 0 };
 
     internal string IntegratedSkillDisplayName(int slot, int choice) =>

@@ -65,6 +65,7 @@ public class MapManager : MonoBehaviour
     [SerializeField, Min(1f)] private float mapHalfHeight = 8f;
 
     public int CurrentMap { get; private set; } = 0;
+    public event Action<Vector3> PlayerRelocated;
     public int TotalMaps => maps != null ? maps.Length : 0;
     public bool IsLastMap => CurrentMap >= TotalMaps - 1;
     public MapSettings CurrentSettings =>
@@ -72,6 +73,15 @@ public class MapManager : MonoBehaviour
 
     public MapSettings SettingsAt(int index) =>
         maps != null && index >= 0 && index < maps.Length ? maps[index] : null;
+
+    public void BindPlayerActor(Transform actor, PlayerHealth health)
+    {
+        if (actor == null) return;
+        player = actor;
+        playerHealth = health;
+        playerController = actor.GetComponent<PlayerController>();
+        ApplyCurrentMap();
+    }
 
     // Đưa bảng màu quái + biên map của map hiện tại vào.
     public void ApplyCurrentMap()
@@ -111,6 +121,7 @@ public class MapManager : MonoBehaviour
         if (player != null)
         {
             player.position = new Vector3(CurrentSettings.centerX, 0f, player.position.z);
+            PlayerRelocated?.Invoke(player.position);
         }
 
         if (playerHealth != null)

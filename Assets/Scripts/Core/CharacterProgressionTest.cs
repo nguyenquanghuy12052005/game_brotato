@@ -43,6 +43,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     [SerializeField] private bool liveRunMode;
     [SerializeField] private EnemySpawner liveEnemySpawner;
     [SerializeField] private GameManager liveGameManager;
+    private MapManager liveMapManager;
 
     [Header("Mô tả lõi")]
     [SerializeField] private CardDescription[] coreDescriptions;
@@ -173,6 +174,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void OnDisable()
     {
+        if (liveMapManager != null) liveMapManager.PlayerRelocated -= OnLivePlayerRelocated;
         EnemyHealth.Defeated -= OnPracticeEnemyDied;
         EnemyHealth.DamageApplied -= OnPracticeEnemyDamaged;
         damageNumbers.Clear();
@@ -492,9 +494,22 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
 
         actor.gameObject.tag = "Player";
+        liveMapManager ??= Object.FindFirstObjectByType<MapManager>();
+        if (liveMapManager != null)
+        {
+            liveMapManager.PlayerRelocated -= OnLivePlayerRelocated;
+            liveMapManager.PlayerRelocated += OnLivePlayerRelocated;
+            liveMapManager.BindPlayerActor(actor, health);
+        }
         liveGameManager.BindPlayerHealth(health);
         liveEnemySpawner.BindPlayerActor(actor, camera);
         BindLiveEnemies(true);
+    }
+
+    private void OnLivePlayerRelocated(Vector3 position)
+    {
+        if (chosenPath == Path.Melee && melee != null)
+            melee.SetIntegratedMapPosition(position);
     }
 
     private void BindLiveEnemies(bool force)

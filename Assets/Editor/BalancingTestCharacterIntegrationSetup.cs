@@ -10,6 +10,82 @@ public static class BalancingTestCharacterIntegrationSetup
 {
     private const string TestPath = "Assets/Scenes/BalancingTest.unity";
     private const string ReferencePath = "Assets/Scenes/CharacterProgressionTest.unity";
+    private static bool timerPauseSmokePending;
+    private static bool timerPauseWasPaused;
+    private static double timerPauseStartedAt;
+    private static float timerPauseRemainingBefore;
+    private static WaveManager timerPauseWave;
+    private static CharacterProgressionTest timerPauseProgression;
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Upgrade Timer Pause Smoke (Play Mode)")]
+    private static void RunUpgradeTimerPauseSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        timerPauseProgression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = timerPauseProgression != null
+            ? timerPauseProgression.GetComponent<MageExperience>() : null;
+        timerPauseWave = Object.FindFirstObjectByType<WaveManager>();
+        if (timerPauseProgression == null || experience == null || timerPauseWave == null)
+        {
+            Debug.LogError("Upgrade timer pause smoke thiếu progression hoặc WaveManager.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        if (choosingField == null)
+        {
+            Debug.LogError("[Upgrade Timer Pause Smoke] FAIL: progression choice state unavailable.");
+            return;
+        }
+
+        PlayerHealth selectedHealth = Object.FindFirstObjectByType<PlayerHealth>();
+        if (selectedHealth != null) selectedHealth.SetDamageEnabled(false);
+        int awards = 0;
+        while (!(bool)choosingField.GetValue(timerPauseProgression) && awards < 1000 && experience.Level < experience.LevelLimit)
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+        bool choosing = (bool)choosingField.GetValue(timerPauseProgression);
+        timerPauseWasPaused = choosing && Time.timeScale == 0f;
+        timerPauseRemainingBefore = timerPauseWave.RemainingTime;
+        timerPauseStartedAt = EditorApplication.timeSinceStartup;
+        timerPauseSmokePending = true;
+        EditorApplication.update -= TickUpgradeTimerPauseSmoke;
+        EditorApplication.update += TickUpgradeTimerPauseSmoke;
+    }
+
+    private static void TickUpgradeTimerPauseSmoke()
+    {
+        if (!timerPauseSmokePending) return;
+        if (!EditorApplication.isPlaying || timerPauseWave == null || timerPauseProgression == null)
+        {
+            timerPauseSmokePending = false;
+            EditorApplication.update -= TickUpgradeTimerPauseSmoke;
+            Debug.LogError("[Upgrade Timer Pause Smoke] BLOCKED: Play Mode ended before measurement.");
+            return;
+        }
+        if (EditorApplication.timeSinceStartup - timerPauseStartedAt < 1.25) return;
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        float remainingAfter = timerPauseWave.RemainingTime;
+        bool choiceStillOpen = choosingField != null && (bool)choosingField.GetValue(timerPauseProgression);
+        bool passed = timerPauseWasPaused && Time.timeScale == 0f && choiceStillOpen &&
+                      Mathf.Abs(timerPauseRemainingBefore - remainingAfter) < .01f;
+        timerPauseSmokePending = false;
+        EditorApplication.update -= TickUpgradeTimerPauseSmoke;
+        Debug.Log($"[Upgrade Timer Pause Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                  $"pausedAtChoice={timerPauseWasPaused}; choiceStillOpen={choiceStillOpen}; " +
+                  $"timeScale={Time.timeScale:0.##}; remaining={timerPauseRemainingBefore:0.###}->{remainingAfter:0.###}; " +
+                  "wait=1.25s editor real time; XP used to open choice was synthetic.");
+    }
 
     [MenuItem("Tools/Brotato/Advance Balancing Test Progression to Level 15 (Play Mode)")]
     private static void AdvanceProgressionToLevel15()
@@ -420,6 +496,96 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"actualHeal={healed}; enemyHp={enemyHpBefore}->{target.CurrentHealth}; " +
                   $"playerHp={playerHpBefore}->{playerHealth.CurrentHealth}; activeRoster={activeRoster}; " +
                   "damage method invoked by Editor harness; no input/animation timing asserted.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Selected Mage Map Persistence Smoke (Play Mode)")]
+    private static void RunSelectedMageMapPersistenceSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        MapManager mapManager = Object.FindFirstObjectByType<MapManager>();
+        WaveManager waveManager = Object.FindFirstObjectByType<WaveManager>();
+        if (progression == null || experience == null || mapManager == null || waveManager == null)
+        {
+            Debug.LogError("Selected Mage map persistence smoke thiếu progression/map/wave.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo mageField = typeof(CharacterProgressionTest).GetField("mage", flags);
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        MethodInfo advancePhaseMethod = typeof(WaveManager).GetMethod("AdvanceMapPhase", flags);
+        if (mageField == null || choosingField == null || cardsField == null || chooseMethod == null || advancePhaseMethod == null)
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: progression choices unavailable.");
+            return;
+        }
+
+        int awards = 0;
+        while (experience.Level < 4 && awards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+        IList cards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) || cards == null)
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: Level 4 choice did not open.");
+            return;
+        }
+        object mageCard = null;
+        foreach (object card in cards)
+            if ((int)card.GetType().GetField("Choice", flags).GetValue(card) == 2) { mageCard = card; break; }
+        if (mageCard == null)
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: Mage class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { mageCard });
+        cards = cardsField.GetValue(progression) as IList;
+        if (cards == null || cards.Count == 0 || !(bool)choosingField.GetValue(progression))
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: Mage branch choice did not open.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { cards[0] });
+
+        MageCombat mage = mageField.GetValue(progression) as MageCombat;
+        if (mage == null || !mage.gameObject.activeInHierarchy)
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: selected Mage actor did not activate.");
+            return;
+        }
+
+        int levelBefore = experience.Level;
+        int currentXpBefore = experience.CurrentExperience;
+        float multiplierBefore = experience.ExperienceMultiplier;
+        Vector3 oldPosition = mage.transform.position;
+        for (int i = 0; i < 3; i++) advancePhaseMethod.Invoke(waveManager, null);
+
+        MapSettings nextMap = mapManager.CurrentSettings;
+        bool mapAdvanced = mapManager.CurrentMap == 1 && nextMap != null;
+        bool actorMoved = mapAdvanced && Mathf.Abs(mage.transform.position.x - nextMap.centerX) < .01f;
+        bool progressionPreserved = experience.Level == levelBefore &&
+                                    experience.CurrentExperience == currentXpBefore &&
+                                    Mathf.Approximately(experience.ExperienceMultiplier, multiplierBefore);
+        bool onMoonFarm = mapAdvanced && nextMap.biomeName == "Moon" && !waveManager.IsBossPhase;
+        bool passed = actorMoved && progressionPreserved && onMoonFarm;
+        Debug.Log($"[Map Progression Persistence Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                  $"map={mapManager.CurrentMap}:{nextMap?.biomeName}; phase={waveManager.CurrentPhase + 1}; " +
+                  $"actorX={oldPosition.x:0.##}->{mage.transform.position.x:0.##}; " +
+                  $"mapCenterX={nextMap?.centerX:0.##}; actorMoved={actorMoved}; " +
+                  $"levelXp={levelBefore}/{currentXpBefore}->{experience.Level}/{experience.CurrentExperience}; " +
+                  $"mageMultiplier={multiplierBefore:0.##}; progressionPreserved={progressionPreserved}; " +
+                  "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
     }
 
     private static void AdvanceProgression(int targetLevel)
