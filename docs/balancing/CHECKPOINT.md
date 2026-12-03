@@ -92,3 +92,18 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Files changed in our scope: BalancingTest scene; GameManager/MapManager/WaveManager/EnemySpawner/EnemyHealth/EnemyProjectile/EnemyRangedAttack; new BalancingRunExperience; Editor scene setup/smoke runners; BALANCING_STATE and this checkpoint. Preserve dirty teammate files listed in BALANCING_STATE.
 - Implementation micro-task committed: `73a003db` (`feat(balance): integrate xp and map phases in test scene`). Scene plus runtime/editor scripts and `.meta` files are committed together so the isolated scene never points at missing scripts in a commit.
 - Documentation/evidence committed: `210421ff` (`docs(balance): record task04-05 smoke checkpoint`).
+
+## TASK-05 checkpoint 2 — support spawn lifecycle (2026-12-03)
+
+- Changed only `WaveManager`, `EnemySpawner`, and Editor-only `BalancingTestSmokeRunner`; GameScene/Gameplay/Magical, prefabs, and serialized combat values untouched.
+- `WaveManager` binds `GameManager` into `EnemySpawner`. Spawner pauses unless round state is Playing. Boss phase configures the existing support prefab with separate HP/damage/speed/XP/interval/cap and stops support spawning when the target window ends.
+- Latest Play Mode smoke PASS after forced Unity refresh: support spawn 3/cap 3; configured HP 25 (runtime observed 26 with `EnemyGrowth`), damage 10, speed 2.1, XP 23; support counters stopped after a 3-second runtime-only target; Moon remained Boss/Playing with no victory. Evidence: `evidence/Task04-05_BossSupport_Smoke.txt`.
+- Not verified: full Moon 45-second window, timed farm on maps 2–4, Boss combat/clear, Elite, XP/level pacing during a real run, and the full upgrade loop. Boss smoke used the phase-advance hook; it is not an end-to-end map playthrough.
+- Next: rerun GameScene regression after common spawner gating; then commit runtime/test micro-task and evidence/docs separately. Continue TASK-04 progression integration; do not mark TASK-04/05 complete.
+
+## TASK-05 checkpoint 3 — regression and evidence (2026-12-03)
+
+- GameScene regression rerun after shared spawn gating: **120/120 PASS**, `ALL CHECKS PASSED`, no runtime errors. Covers manager wiring, physics damage, bounded spawn, per-map legacy stats/timers, intermission/resume, Victory, Game Over, and restart. `GameScene.unity` was opened for the run and not saved. Evidence: `evidence/Task04-05_GameScene_Regression_PostSpawnerGate.txt`.
+- Boss support smoke report persisted at `evidence/Task04-05_BossSupport_Smoke.txt`.
+- Runtime + Editor runner micro-task committed as `bcdfe3d8` (`fix(balance): manage boss support spawn lifecycle`). Only `EnemySpawner.cs`, `WaveManager.cs`, and `BalancingTestSmokeRunner.cs` were staged.
+- Follow-up documentation/evidence commit pending. Keep task open: no upgrade selection loop; no timed full maps 2–4; Boss combat and Elite still blocked.
