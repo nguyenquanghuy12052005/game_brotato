@@ -22,3 +22,25 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Unity MCP không khả dụng; dùng Editor/Play Mode trực tiếp. Chưa kiểm chứng khả năng sống sót trước áp lực wave, tỉ lệ thắng, Boss/Elite hoặc tích hợp GameScene.
 
 - Combat Regression GameScene: PASS 120 phép kiểm, ALL CHECKS PASSED; sửa test harness theo 4 map × 1 wave, prefab nâu cụ thể, bỏ quái đã chết đang chờ Destroy và HP hồi khi sang map. Log: `docs/balancing/evidence/CombatRegression_Task03.txt`. Không sửa scene/prefab.
+
+## TASK-03B checkpoint (2026-12-03)
+
+### Micro-task 03B.02/03 — anomalies đã đo lại
+
+- Unity MCP không có trong tool list; Unity Editor 6000.3.25f1 được dùng trực tiếp. `CombatBalanceTest.unity` ở Play Mode cho từng focused run; Console 0 error/0 warning khi hoàn tất.
+- Đã xác định runner cũ không gán `EnemyController.target` cho actor test. Scene target mặc định là Player Transform fileID 230617485, khác actor Melee. Runner Editor-only hiện gán target actor đúng cho Gun/Melee/Mage, chỉ lọc moving/level/HP cần thiết và ghi khoảng cách đầu/cuối.
+- QiSwordsman: baseline và proposed đều 20/20 kill trên moving targets; CSV focused + log ở `CombatAnomalyInvestigation_Task03B_Qi_Light.txt`. Anomaly cũ là lỗi harness; không sửa gameplay.
+- Mage Light: baseline L4 0/2, L15 1/2; proposed L4 0/2, L15 0/2 với 100HP, aim cố định ở 7 units. Bia rời vùng cố định rồi tiến về Mage; đây là hạn chế điều kiện aim chưa tracking, chưa đủ căn cứ chỉnh damage.
+- Các CSV `CombatBalance_baseline_focused_QiSwordsman_melee_INTERRUPTED.csv` và `CombatBalance_baseline_skills.csv` chứa run bị ngắt/không đủ dữ liệu; giữ nguyên nhưng không dùng làm kết quả hợp lệ.
+
+### Còn lại
+
+- TASK-03B.04: thêm config C test-only và chạy mẫu đại diện L15/28/40/50, so baseline/B/C.
+- TASK-03B.05: runner nhiều mục tiêu 3/5/8/12 (DPS/kills/sống sót/AoE/khống chế/hút máu/QER) trong CombatBalanceTest cô lập.
+- TASK-03B.06: truy nguồn cảnh báo Animator inactive và xác minh có/không ảnh hưởng damage timing; chưa kết luận.
+- TASK-03B.07: compile, regression liên quan, cập nhật báo cáo/checkpoint, commit micro-task đã kiểm chứng.
+
+### Git
+
+- Nhánh `codex/task-03-combat-balance`; các commit Task03 trước đó vẫn là `8cf3d103` và `0cf88090`.
+- Chưa commit thay đổi TASK-03B tính đến checkpoint này. Không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` (thay đổi thành viên khác); không stage các CSV ngắt.

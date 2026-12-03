@@ -320,3 +320,21 @@ Ví dụ hit/contact tại cấp 50, bia 100 HP đứng yên: Shotgun 2→2,5; S
 - **FAIL mục tiêu combat:** QiSwordsman đòn thường không hạ được bia di chuyển trong 20/20 mẫu mỗi cấu hình; giảm stat không chữa được hitbox/hướng. **Needs verification:** Mage Light di chuyển hụt thêm 2 mẫu; cần nhiều hướng/vị trí trước khi quy lỗi cụ thể. Rocket cấp 4 chậm nhất trên bia đơn, cần đánh giá ưu thế AoE. Tăng trưởng stat đề xuất làm nhiều nhánh giảm tốc hạ quái ở cấp 15–50, đặc biệt SMG, Fire, Ice, Dark; không thể chấp nhận đồng loạt chỉ vì giảm chênh lệch cuối game.
 - **Giữ để thử tiếp:** base Gun, công thức EXP và mốc mở khóa, cooldown kỹ năng. **Chưa chốt áp dụng:** Melee base 110/4,2/9, Mage 90/5/16 mỗi 0,8 s và bonus +5% HP/+1% speed/+5% damage; cần thử survival và wave pressure trước khi giữ hay tăng riêng nhánh. Không áp dụng chỉ số thử nghiệm vào gameplay chính.
 - **Needs verification:** HP còn lại dưới sát thương quái, tỷ lệ thắng, DPS duy trì khi nhiều quái, hiệu quả AoE thật, tầm/hitbox QiSwordsman, đạn trượt/hướng bia, animation cảnh báo `Game object with animator is inactive` khi dọn bia, crit ổn định và hút máu dài hạn. Đo tấn công đã tắt Player damage; GameScene chưa tích hợp ba hệ/EXP nên không thể suy ra cân bằng lượt bốn map hay tiến trình cấp 50. Elite/Boss nằm ngoài TASK-03. **Unknown:** hiệu quả ba hệ khi tích hợp sau này. TASK-03 kết thúc ở bằng chứng và khuyến nghị, dừng trước TASK-04.
+
+## TASK-03B — Kết quả điều tra bất thường QiSwordsman và Mage Light
+
+Ngày 2026-12-03. Phần này bổ sung và thay thế cách diễn giải các mẫu bia di chuyển của QiSwordsman/Mage Light trong TASK-03; không thay đổi gameplay chính.
+
+### QiSwordsman
+
+- Phép đo cũ có lỗi target mapping: runner bật `EnemyController` nhưng không gọi `SetTarget` tới actor đang được đo. Serialized `EnemyController.target` của bia trong `CombatBalanceTest.unity` trỏ tới Player Transform (`fileID 230617485`), trong khi actor Melee riêng nằm dưới `MeleeController`.
+- Đã sửa **runner Editor-only** để gán target tới actor Gun/Melee/Mage tương ứng và ghi `enemy_speed`, `start_distance`, `end_distance`. Không sửa script gameplay, Scene hoặc Prefab.
+- Play Mode: baseline **20/20 kill**, proposed **20/20 kill**, hai lần lặp mỗi cấp 4/15/28/40/50 và bia 50/100 HP. TTK baseline 1,145–4,805 s; proposed 1,144–4,776 s; speed bia 2; end distance 0. CSV: `CombatBalance_{baseline,proposed}_focused_QiSwordsman_moving_melee.csv`.
+- Kết luận: 0/20 timeout cũ là lỗi test runner, chưa chứng minh lỗi gameplay. `TryAutoBasic` chọn bia sống gần nhất và tự hướng; đòn Kiếm khí dùng wave sampling/`BladeHit` để kiểm tra hình học rồi gây damage lên `EnemyHealth`; không dùng Unity collider hitbox hay animation event. Chưa có căn cứ tăng damage hay sửa cơ chế.
+
+### Mage Light
+
+- Play Mode sau khi gán bia tới `MageCombat.transform`: 100 HP, speed 2, aim cố định tại điểm ban đầu cách Mage 7 units; n=2 mỗi cấp 4/15 và mode. Baseline: L4 0/2, L15 1/2 kill. Proposed: L4 0/2, L15 0/2. Tổng damage baseline: 44/66/100(kill)/96(timeout); proposed: 40/60/84/96(timeout cả 4 mẫu).
+- Source: Light dùng điểm ngắm cố định theo chu kỳ cast, bán kính cơ sở 1,2, bốn pulse cách nhau 0,25 s, attack interval 2,5 s. Bia đi xuyên điểm ngắm rồi tới Mage; end distance tới actor là 0 nhưng bia đã rời điểm ngắm tại 7 units. Harness không mô phỏng rê chuột/lead mục tiêu.
+- Kết luận: phát hiện độ phủ hạn chế khi giữ aim cố định trước bia di chuyển; chưa chứng minh mất damage tick hay target selection failure (Light là point-target AoE). Không kết luận hit rate người chơi thực; cần aim-aware/lead test và nhiều mục tiêu. n=2 và timeout 18 s không đủ để chỉnh damage. Giữ chỉ số hiện tại cho tới khi có bằng chứng mới.
+- Log, phương pháp và CSV đầy đủ ở `docs/balancing/evidence/CombatAnomalyInvestigation_Task03B_Qi_Light.txt`. Các lượt focused hoàn tất với Console 0 errors/0 warnings. `CombatBalance_baseline_focused_QiSwordsman_melee_INTERRUPTED.csv` đã dừng trước moving-only, có dòng lỗi runner và không dùng làm bằng chứng.
