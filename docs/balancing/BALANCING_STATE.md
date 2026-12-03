@@ -537,3 +537,12 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - Evidence: `evidence/Task04-05_Level40_QueueHook.txt`. BalancingTest remains in Play Mode at a queued choice and was not saved.
 - TASK-04 remains incomplete. The previously verified TASK-05 four-map farm/spawn and 120/120 GameScene regression remain reusable because related logic did not change.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; no Boss combat or victory claim.
+
+### TASK-04 micro-task — Q/E/R choice-queue smoke (2026-12-03)
+
+- Added an Editor-only harness that drives the current `CharacterProgressionTest.Choose` method; no runtime gameplay logic, saved scene, prefab, or combat stat was changed.
+- Compile PASS: latest Unity refresh `Tundra build success` in 0.72s; no new C# compile errors.
+- BalancingTest Play Mode PASS using synthetic XP: 17 existing choices processed through L40; logged actual available Q cards at L15, E cards at L28, and R cards at L40. `pausedAtEveryChoice=True`, `queueCleared=True`, and final HUD showed Level 40, Q/E ready, R 3/3 charges.
+- This verifies progression stages/cards, queue pause/resume and unlock state only. It does not verify mouse UI input, Q/E/R casts/effects/cooldowns, Mage/Melee skill branches, kill-earned pacing, or wave timer freeze. Mark those **Needs verification**.
+- Evidence: `evidence/Task04-05_ProgressionChoiceSmoke.txt`; scene was not saved. A prior Edit Mode invocation was rejected by the test guard; the subsequent Play Mode run passed.
+- TASK-04/05 remain in progress; Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.

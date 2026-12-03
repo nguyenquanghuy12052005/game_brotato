@@ -206,3 +206,13 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Evidence: `evidence/Task04-05_Level40_QueueHook.txt`. BalancingTest was left in Play Mode at a queued choice; no scene was saved.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Do not implement Boss or infer Boss defeat/victory.
 - Next: return Unity to Edit Mode without saving runtime state; continue remaining focused TASK-04 checks. Reuse the verified 120/120 GameScene regression and 480-second farm evidence because their relevant logic has not changed.
+
+## TASK-04 micro-task — Q/E/R choice-queue smoke (2026-12-03)
+
+- Added an Editor-only harness that exercises the existing `CharacterProgressionTest.Choose` method through reflection; it does not change runtime gameplay code, serialized scene values, or combat stats.
+- Unity refresh compiled successfully: `Tundra build success` in 0.72s. No new C# errors after that build.
+- BalancingTest Play Mode PASS: reached Level 40 with synthetic XP; traversed 17 existing choice cards; saw Q stage at L15 (`FirstCore`), E at L28 (`SecondCore`), R at L40 (`Ultimate`); every choice had `Time.timeScale == 0`, and the queue ended with timeScale resumed. Logged actual available cards for each gate.
+- Final HUD showed Level 40, Q/E ready and R with 3/3 charges. The test did not cast Q/E/R; skill effects, cooldowns, Mage/Melee Q/E/R behavior remain **Needs verification**. Synthetic XP does not prove kill-earned pacing, and direct method selection does not prove mouse click behavior.
+- Evidence: `evidence/Task04-05_ProgressionChoiceSmoke.txt`. BalancingTest Play Mode was stopped without saving.
+- A first invocation in Edit Mode was correctly rejected by the hook; this was a test invocation error, not a gameplay failure. The subsequent Play Mode run passed.
+- Next: test real skill casts and selected Mage/Melee branches; verify actual wave timer freeze, map transition persistence, Mage XP multiplier, and Melee lifesteal. Keep using existing regression/timer evidence unless related logic changes.
