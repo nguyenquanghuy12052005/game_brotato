@@ -638,7 +638,7 @@ No owned implementation blocker is currently known. Remaining verification is bo
 
 ## TASK-04/05 scope audit after Q/E/R input-event smoke (2026-12-03)
 
-- Latest owned commit: `460d8750 test(balance): verify Mage QER input events`; branch remains `codex/task-04-05-exp-map-integration`.
+- Latest owned commit after follow-up persistence verification: `92088cc0 test(balance): verify progression retained across maps`; branch remains `codex/task-04-05-exp-map-integration`.
 - TASK-04 owned behavior has focused implementation/evidence for one progression owner, real spawned-enemy EXP, overflow and level cap, level-4 class/branch selection, Q/E/R level gates, queued upgrades and pause, all three selected character paths, map relocation/restart, and Mage/Hỏa Q/E/R input-event acceptance. TASK-05 has serialized 4-map/12-farm-phase configuration, a 480-second timed run, sampled ordinary spawn/cap telemetry and the post-handoff GameScene regression. Evidence distinguishes synthetic setup from live kills/timers.
 - These smokes do not establish a complete uninterrupted eight-minute player run, level-50 pacing from ordinary kills, a natural selected-class transition during the full 120-second Forest, every skill branch's real input/effects, or win rate/survivability. These remain **Needs verification**, not failures or Boss blockers.
 - Boss combat/AI/stats/prefab remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Preserve the configured final-phase connection for Moon, Inferno, and Tundra, Forest without Boss, and do not infer a Boss kill or victory. The missing Elite prefab is likewise an asset dependency; no fake prefab or Boss behavior was created.

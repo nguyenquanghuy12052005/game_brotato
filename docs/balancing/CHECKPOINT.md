@@ -318,7 +318,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 
 ## TASK-04/05 scope audit checkpoint (2026-12-03)
 
-- Latest owned commit: `460d8750 test(balance): verify Mage QER input events`.
+- At the time of this checkpoint the latest owned commit was `460d8750 test(balance): verify Mage QER input events`; follow-up progression-retention verification is committed as `92088cc0`.
 - No in-scope implementation blocker is known. Progression, three class paths, live spawn XP, upgrade gates/queue/pause, map retention/restart, four-map farm configuration, ordinary spawn telemetry, and related regression each have focused evidence. Do not rerun the 480-second timer test unless timer logic changes.
 - Known evidence limits: no uninterrupted eight-minute combat run; kill-earned level-50 pacing is unknown; selected-class natural 120-second Forest handoff was not combined into one run; physical keyboard delivery and all non-Mage/Hỏa skill branches/effects remain Needs verification. These limitations do not make Boss work a blocker.
 - Boss AI/combat/skills/stats/prefab and missing Elite prefab remain OUT OF SCOPE / EXTERNAL DEPENDENCY. Keep Forest without Boss and Moon/Inferno/Tundra final-phase connection points. No gameplay scene/prefab/stat or teammate-owned change was edited or committed.
@@ -335,3 +335,4 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Expanded the Editor-only selected-Mage smoke to resolve Level 4→40 choices, snapshot class/branch, Q/E/R, stat/branch upgrade counts and passives, then advance Forest phases via synthetic N events through `WaveManager.Update`.
 - Compile PASS (`Tundra build success`, Editor.log line 69544). Play Mode PASS (line 69927): Forest→Moon; Level/EXP 40/0, Mage multiplier 1.7, Mage/Hỏa, Q/E/R `0/1/0`, stat levels 28, branch levels 25 and passives `3/1/1/3` preserved. Evidence: `evidence/Task04-05_MageProgressionRetentionSmoke.txt`.
 - Setup XP and phase-end events were synthetic; natural timer expiry and equivalent full-state snapshots for Gun/Melee remain Needs verification. Scene was stopped without saving.
+- Current latest owned commit: `92088cc0 test(balance): verify progression retained across maps`.
