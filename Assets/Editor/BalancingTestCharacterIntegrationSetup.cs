@@ -676,10 +676,20 @@ public static class BalancingTestCharacterIntegrationSetup
         FieldInfo mageField = typeof(CharacterProgressionTest).GetField("mage", flags);
         FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
         FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        FieldInfo choiceLevelField = typeof(CharacterProgressionTest).GetField("activeChoiceLevel", flags);
+        FieldInfo stageField = typeof(CharacterProgressionTest).GetField("stage", flags);
+        FieldInfo pathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        FieldInfo branchField = typeof(CharacterProgressionTest).GetField("selectedBranch", flags);
+        FieldInfo statLevelsField = typeof(CharacterProgressionTest).GetField("statLevels", flags);
+        FieldInfo branchStatLevelsField = typeof(CharacterProgressionTest).GetField("branchStatLevels", flags);
+        FieldInfo skillsField = typeof(CharacterProgressionTest).GetField("skills", flags);
+        FieldInfo passiveRanksField = typeof(CharacterProgressionTest).GetField("passiveRanks", flags);
         MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
         MethodInfo waveUpdateMethod = typeof(WaveManager).GetMethod("Update", flags);
         if (mageField == null || choosingField == null || cardsField == null || chooseMethod == null ||
-            waveUpdateMethod == null || Keyboard.current == null)
+            choiceLevelField == null || stageField == null || pathField == null || branchField == null ||
+            statLevelsField == null || branchStatLevelsField == null || skillsField == null ||
+            passiveRanksField == null || waveUpdateMethod == null || Keyboard.current == null)
         {
             Debug.LogError("[Map Progression Persistence Smoke] FAIL: progression choices unavailable.");
             return;
@@ -721,9 +731,47 @@ public static class BalancingTestCharacterIntegrationSetup
             return;
         }
 
+        while (experience.Level < 40) experience.AddExperience(1);
+        bool sawQ = false, sawE = false, sawR = false;
+        int choicesProcessed = 0;
+        while ((bool)choosingField.GetValue(progression) && choicesProcessed < 128)
+        {
+            int choiceLevel = (int)choiceLevelField.GetValue(progression);
+            string stage = stageField.GetValue(progression).ToString();
+            if (choiceLevel == 15 && stage == "FirstCore") sawQ = true;
+            if (choiceLevel == 28 && stage == "SecondCore") sawE = true;
+            if (choiceLevel == 40 && stage == "Ultimate") sawR = true;
+
+            IList choices = cardsField.GetValue(progression) as IList;
+            if (choices == null || choices.Count == 0)
+            {
+                Debug.LogError($"[Map Progression Persistence Smoke] FAIL: Level {choiceLevel} has no choices.");
+                return;
+            }
+            chooseMethod.Invoke(progression, new[] { choices[0] });
+            choicesProcessed++;
+        }
+
+        int[] skillsBefore = skillsField.GetValue(progression) as int[];
+        int[] passivesBefore = passiveRanksField.GetValue(progression) as int[];
+        if (experience.Level != 40 || (bool)choosingField.GetValue(progression) ||
+            Time.timeScale <= 0f || !sawQ || !sawE || !sawR || skillsBefore == null ||
+            skillsBefore.Length < 3 || skillsBefore[0] < 0 || skillsBefore[1] < 0 || skillsBefore[2] < 0 ||
+            passivesBefore == null)
+        {
+            Debug.LogError("[Map Progression Persistence Smoke] FAIL: Q/E/R or Level 40 choice queue did not finish.");
+            return;
+        }
+
         int levelBefore = experience.Level;
         int currentXpBefore = experience.CurrentExperience;
         float multiplierBefore = experience.ExperienceMultiplier;
+        string pathBefore = pathField.GetValue(progression).ToString();
+        int branchBefore = (int)branchField.GetValue(progression);
+        int statLevelsBefore = (int)statLevelsField.GetValue(progression);
+        int branchStatLevelsBefore = (int)branchStatLevelsField.GetValue(progression);
+        int[] skillSnapshot = (int[])skillsBefore.Clone();
+        int[] passiveSnapshot = (int[])passivesBefore.Clone();
         Vector3 oldPosition = mage.transform.position;
         InputSettings.UpdateMode previousMode = InputSystem.settings.updateMode;
         try
@@ -748,18 +796,37 @@ public static class BalancingTestCharacterIntegrationSetup
         MapSettings nextMap = mapManager.CurrentSettings;
         bool mapAdvanced = mapManager.CurrentMap == 1 && nextMap != null;
         bool actorMoved = mapAdvanced && Mathf.Abs(mage.transform.position.x - nextMap.centerX) < .01f;
+        int[] skillsAfter = skillsField.GetValue(progression) as int[];
+        int[] passivesAfter = passiveRanksField.GetValue(progression) as int[];
+        bool choicesPreserved = pathField.GetValue(progression).ToString() == pathBefore &&
+                                (int)branchField.GetValue(progression) == branchBefore &&
+                                (int)statLevelsField.GetValue(progression) == statLevelsBefore &&
+                                (int)branchStatLevelsField.GetValue(progression) == branchStatLevelsBefore &&
+                                SameValues(skillSnapshot, skillsAfter) && SameValues(passiveSnapshot, passivesAfter);
         bool progressionPreserved = experience.Level == levelBefore &&
                                     experience.CurrentExperience == currentXpBefore &&
-                                    Mathf.Approximately(experience.ExperienceMultiplier, multiplierBefore);
+                                    Mathf.Approximately(experience.ExperienceMultiplier, multiplierBefore) &&
+                                    choicesPreserved;
         bool onMoonFarm = mapAdvanced && nextMap.biomeName == "Moon" && !waveManager.IsBossPhase;
-        bool passed = actorMoved && progressionPreserved && onMoonFarm;
+        bool passed = actorMoved && progressionPreserved && onMoonFarm && choicesProcessed > 0;
         Debug.Log($"[Map Progression Persistence Smoke] {(passed ? "PASS" : "FAIL")}; " +
                   $"map={mapManager.CurrentMap}:{nextMap?.biomeName}; phase={waveManager.CurrentPhase + 1}; " +
                   $"actorX={oldPosition.x:0.##}->{mage.transform.position.x:0.##}; " +
                   $"mapCenterX={nextMap?.centerX:0.##}; actorMoved={actorMoved}; " +
                   $"levelXp={levelBefore}/{currentXpBefore}->{experience.Level}/{experience.CurrentExperience}; " +
-                  $"mageMultiplier={multiplierBefore:0.##}; progressionPreserved={progressionPreserved}; " +
-                  "level-4 setup XP and N key events were synthetic; phase transitions ran through WaveManager.Update.");
+                  $"mageMultiplier={multiplierBefore:0.##}; path={pathBefore}; branch={branchBefore}; " +
+                  $"QER={skillSnapshot[0]}/{skillSnapshot[1]}/{skillSnapshot[2]}; choices={choicesProcessed}; " +
+                  $"statLevels={statLevelsBefore}; branchStatLevels={branchStatLevelsBefore}; " +
+                  $"passives={string.Join("/", passiveSnapshot)}; choicesPreserved={choicesPreserved}; " +
+                  $"progressionPreserved={progressionPreserved}; synthetic XP/N events; WaveManager.Update transitions.");
+    }
+
+    private static bool SameValues(int[] expected, int[] actual)
+    {
+        if (expected == null || actual == null || expected.Length != actual.Length) return false;
+        for (int i = 0; i < expected.Length; i++)
+            if (expected[i] != actual[i]) return false;
+        return true;
     }
 
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Melee Map Persistence Smoke (Play Mode)")]

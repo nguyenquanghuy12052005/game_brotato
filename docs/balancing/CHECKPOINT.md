@@ -329,3 +329,9 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Modified only the Editor-only BalancingTest persistence smoke to send three synthetic N key-down events through the existing `WaveManager.Update`, instead of directly invoking the private `AdvanceMapPhase` method.
 - Compile PASS (`Tundra build success`, Editor.log line 68645). BalancingTest Play Mode PASS (line 69110): selected Mage/Hỏa relocated Forest→Moon, actor X 0→35, Level/EXP stayed 4/0, multiplier stayed 1.2. Evidence: `evidence/Task04-05_MageMapPersistence_UpdateSmoke.txt`.
 - This covers the phase-end update path and progression relocation with accelerated synthetic events; it does not prove natural 40-second expiry, kill-earned Level 4 selection, combat survival, or any Boss outcome. Unity returned to Edit Mode without saving the scene.
+
+## TASK-04 micro-task — Mage skill and upgrade retention across map (2026-12-03)
+
+- Expanded the Editor-only selected-Mage smoke to resolve Level 4→40 choices, snapshot class/branch, Q/E/R, stat/branch upgrade counts and passives, then advance Forest phases via synthetic N events through `WaveManager.Update`.
+- Compile PASS (`Tundra build success`, Editor.log line 69544). Play Mode PASS (line 69927): Forest→Moon; Level/EXP 40/0, Mage multiplier 1.7, Mage/Hỏa, Q/E/R `0/1/0`, stat levels 28, branch levels 25 and passives `3/1/1/3` preserved. Evidence: `evidence/Task04-05_MageProgressionRetentionSmoke.txt`.
+- Setup XP and phase-end events were synthetic; natural timer expiry and equivalent full-state snapshots for Gun/Melee remain Needs verification. Scene was stopped without saving.
