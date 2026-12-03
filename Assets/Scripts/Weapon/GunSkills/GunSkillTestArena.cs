@@ -50,7 +50,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         { "Đạn băng", "Ném lựu đạn", "Thêm đạn" },
         { "Bùng nổ", "Đẩy lùi", "Thêm đạn" }
     };
-    private readonly EnemyHealth[] targets = new EnemyHealth[TargetPositions.Length];
+    private readonly EnemyHealth[] targets = new EnemyHealth[20];
     private Camera labCamera;
     private WeaponAim weaponAim;
     private Vector2 panelScroll;
@@ -94,6 +94,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
     private int practiceHealth;
     private float? playerRetryAt;
     private PlayerHealth playerHealth;
+    private bool liveEnemyTargets;
 
     internal bool PlayerStanding => playerHealth != null ? playerHealth.CurrentHealth > 0 : practiceHealth > 0;
     internal string IntegratedUltimateStatus(int choice) => ultimate.SkillStatus((HexcoreUltimate)(choice + 1));
@@ -111,6 +112,18 @@ public sealed class GunSkillTestArena : MonoBehaviour
         }
     }
     internal PlayerHealth IntegratedPlayerHealth => playerHealth;
+    internal Transform IntegratedPlayerTransform => player != null ? player.transform : null;
+    internal Camera IntegratedCamera => labCamera;
+
+    internal void BindLiveEnemyTargets(EnemyHealth[] spawnedEnemies)
+    {
+        liveEnemyTargets = true;
+        if (targetRoot != null) ClearChildren(targetRoot);
+        for (int i = 0; i < targets.Length; i++)
+            targets[i] = spawnedEnemies != null && i < spawnedEnemies.Length ? spawnedEnemies[i] : null;
+        respawnAt = null;
+        level11.ResetEffects(false);
+    }
 
     internal void SetIntegratedCoreStats(CharacterProgressionTest stats)
     {
@@ -151,7 +164,8 @@ public sealed class GunSkillTestArena : MonoBehaviour
             if (!Integrated) playerRetryAt = Time.time + PlayerRetryDelay;
         }
     }
-    internal bool Integrated { get; set; }
+    [SerializeField] private bool integrated;
+    internal bool Integrated { get => integrated; set => integrated = value; }
 
     internal void SetIntegratedBranch(int value) => branch = (GunBranch)(value + 1);
     internal const int RicochetChoice = (int)GunSkill.Ricochet - 1;
@@ -314,6 +328,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
 
     private void RespawnWhenCleared()
     {
+        if (liveEnemyTargets) return;
         foreach (EnemyHealth target in targets)
         {
             if (target != null && target.CurrentHealth > 0) return;
@@ -377,6 +392,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
 
     internal void ConfigureIntegratedTargets(PracticeTargetMode mode, bool moving, bool sturdy)
     {
+        liveEnemyTargets = false;
         bossMode = mode != PracticeTargetMode.Dummies;
         hardBoss = mode == PracticeTargetMode.AttackingBoss;
         movingTargets = moving;

@@ -32,6 +32,8 @@ public class EnemyRangedAttack : MonoBehaviour
 
     public int Damage { get => damage; set => damage = Mathf.Max(1, value); }
 
+    public void SetPlayerActor(Transform target) => player = target;
+
     private static readonly int IdleState = Animator.StringToHash("Idle");
     private static readonly int WalkState = Animator.StringToHash("Walk");
     private static readonly int AttackState = Animator.StringToHash("Attack");

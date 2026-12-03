@@ -1937,7 +1937,7 @@ public sealed partial class MeleeController
 
     private static readonly Vector3 DummyLift = new(0, .25f, 0);
     private static readonly Vector3 TrainingFloor = new(0, -.63f, 0);
-    private readonly PreviewTarget[] trainingTargets = new PreviewTarget[9];
+    private readonly PreviewTarget[] trainingTargets = new PreviewTarget[20];
     private readonly PreviewTarget[] markedTargets = new PreviewTarget[5];
     private readonly Vector3[] markBurstPoints = new Vector3[5];
     private readonly LineRenderer[] trainingLines = new LineRenderer[14];
@@ -2123,11 +2123,13 @@ public sealed partial class MeleeController
 
     internal void ReceiveIntegratedHit(Vector2? source, int damage)
     {
-        if (!previewV2 || paused || playerDummyHp <= 0f) return;
+        if (!previewV2 || paused || IntegratedHealth <= 0) return;
         if (Time.time < nextIntegratedDamage) return;
         nextIntegratedDamage = Time.time + .75f;
         bool counter = SelectedPassive == 2 && practiceTime >= parryReadyAt;
-        playerDummyHp = Mathf.Max(0, playerDummyHp - (counter ? damage * .4f : damage));
+        int appliedDamage = counter ? Mathf.CeilToInt(damage * .4f) : damage;
+        if (integratedPlayerHealth != null) integratedPlayerHealth.TakeDamage(appliedDamage);
+        else playerDummyHp = Mathf.Max(0, playerDummyHp - appliedDamage);
         if (!counter) GameplayAudio.Play(this, 4);
         if (!counter) return;
         parryReadyAt = practiceTime + 2;
@@ -3145,10 +3147,12 @@ public sealed partial class MeleeController
             GameplayAudio.Play(this, audioCue != 0 ? audioCue : CurrentGameplayMeleeCue, GameplayAudio.Phase.Hit);
             int before = target.LiveEnemy.CurrentHealth;
             target.LiveEnemy.TakeDamage(appliedDamage);
-            if (Integrated && integratedCoreStats != null && IntegratedHealth > 0 && playerDummyHp < integratedMaximumHealth)
+            if (Integrated && integratedCoreStats != null && IntegratedHealth > 0 &&
+                IntegratedHealth < IntegratedMaximumHealth)
             {
                 int heal = integratedCoreStats.CollectMeleeHeal(before - target.LiveEnemy.CurrentHealth);
-                playerDummyHp = Mathf.Min(integratedMaximumHealth, playerDummyHp + heal);
+                if (integratedPlayerHealth != null) integratedPlayerHealth.Heal(heal);
+                else playerDummyHp = Mathf.Min(integratedMaximumHealth, playerDummyHp + heal);
             }
         }
         else

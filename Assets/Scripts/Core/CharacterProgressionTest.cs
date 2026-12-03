@@ -39,6 +39,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     }
 
     [SerializeField] private GameObject gunRoot, meleeRoot, mageRoot;
+    [Header("BalancingTest live run")]
+    [SerializeField] private bool liveRunMode;
+    [SerializeField] private EnemySpawner liveEnemySpawner;
+    [SerializeField] private GameManager liveGameManager;
 
     [Header("Mô tả lõi")]
     [SerializeField] private CardDescription[] coreDescriptions;
@@ -60,7 +64,9 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private MageExperience experience;
     private PracticeTargetMode targetMode;
     private bool targetMenuOpen, targetsMove, sturdyTargets;
-    private readonly EnemyHealth[] liveTargets = new EnemyHealth[8];
+    private readonly EnemyHealth[] liveTargets = new EnemyHealth[20];
+    private readonly EnemyHealth[] lastBoundLiveTargets = new EnemyHealth[20];
+    private int lastObservedSpawnSuccess = -1, lastObservedDefeated = -1;
     private readonly Queue<int> pendingChoiceLevels = new Queue<int>();
     private Transform liveTargetRoot, meleeTarget;
     private float? resetTargetsAt;
@@ -147,10 +153,15 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         // GunSkillTestArena builds its player and targets in Awake; set the test's
         // default moving-enemy mode only after that setup has completed.
-        gun.ConfigureIntegratedTargets(targetMode, targetsMove, sturdyTargets);
         gun.SetIntegratedCoreStats(this);
         melee.SetIntegratedCoreStats(this);
         mage.SetIntegratedCoreStats(this);
+        if (liveRunMode)
+        {
+            BindSelectedActor();
+            BindLiveEnemies(true);
+        }
+        else gun.ConfigureIntegratedTargets(targetMode, targetsMove, sturdyTargets);
         ApplyLevelStats(1);
     }
 
@@ -177,6 +188,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (choosing) return;
         if (PracticeHealth <= 0)
         {
+            if (liveRunMode && liveGameManager != null) return;
             priorScale = Time.timeScale;
             gameOver = true;
             GameplayAudio.Play(this, 7, GameplayAudio.Phase.Hit);
@@ -184,7 +196,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             return;
         }
         UpdatePracticeTargets();
-        ApplyPracticeContactDamage();
+        if (!liveRunMode) ApplyPracticeContactDamage();
         if (chosenPath == null || selectedBranch < 0 || Keyboard.current == null) return;
         var keyboard = Keyboard.current;
         if (keyboard.qKey.wasPressedThisFrame) TryCast(0);
@@ -288,6 +300,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private bool IsActivePracticeEnemy(EnemyHealth enemy)
     {
+        if (liveRunMode) return liveEnemySpawner != null && liveEnemySpawner.OwnsEnemy(enemy);
         if (enemy == null || enemy.gameObject.scene != gameObject.scene ||
             !enemy.gameObject.activeInHierarchy || !enemy.transform.IsChildOf(ActiveCharacterRoot.transform))
             return false;
@@ -297,8 +310,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void OnPracticeEnemyDied(EnemyHealth enemy)
     {
-        if (gameOver || experience.Level >= experience.LevelLimit || targetMode != PracticeTargetMode.Dummies ||
-            !IsActivePracticeEnemy(enemy)) return;
+        if (gameOver || experience.Level >= experience.LevelLimit ||
+            (!liveRunMode && targetMode != PracticeTargetMode.Dummies) || !IsActivePracticeEnemy(enemy)) return;
         int reward = enemy.ExperienceReward >= 0 ? enemy.ExperienceReward
             : Mathf.CeilToInt(enemy.MaxHealth * GameplayProgressionRules.XpPerEnemyHp);
         if (reward <= 0) return;
@@ -383,6 +396,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void UpdatePracticeTargets()
     {
+        if (liveRunMode)
+        {
+            BindLiveEnemies(false);
+            return;
+        }
         if (UsesGunTargets || liveTargetRoot == null) return;
         if (chosenPath == Path.Melee) meleeTarget.position = melee.IntegratedGround;
         if (PracticeHealth > 0)
@@ -398,6 +416,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         damageNumbers.Clear();
         resetTargetsAt = null;
+        if (liveRunMode)
+        {
+            BindLiveEnemies(true);
+            return;
+        }
         if (UsesGunTargets)
         {
             gun.ConfigureIntegratedTargets(targetMode, targetsMove, sturdyTargets);
@@ -433,6 +456,73 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             targetMode, targetsMove, sturdyTargets, chosenPath == Path.Mage,
             () => PracticeHealth > 0, ReceiveIntegratedAttack);
         if (chosenPath == Path.Melee) melee.SetIntegratedTargets(liveTargets);
+    }
+
+    private void BindSelectedActor()
+    {
+        if (!liveRunMode || liveEnemySpawner == null || liveGameManager == null) return;
+
+        Transform actor = null;
+        PlayerHealth health = null;
+        Camera camera = null;
+        switch (chosenPath)
+        {
+            case Path.Melee:
+                actor = melee.IntegratedPlayerTransform;
+                health = melee.EnableLivePlayerHealth();
+                camera = melee.IntegratedCamera;
+                break;
+            case Path.Mage:
+                actor = mage.transform;
+                health = mageHealth;
+                camera = mageRoot.GetComponentInChildren<Camera>(true);
+                if (camera == null) camera = Camera.main;
+                break;
+            default:
+                actor = gun.IntegratedPlayerTransform;
+                health = gun.IntegratedPlayerHealth;
+                camera = gun.IntegratedCamera;
+                break;
+        }
+
+        if (actor == null || health == null)
+        {
+            Debug.LogError("Live character selection could not bind the selected actor's Transform and PlayerHealth.", this);
+            return;
+        }
+
+        actor.gameObject.tag = "Player";
+        liveGameManager.BindPlayerHealth(health);
+        liveEnemySpawner.BindPlayerActor(actor, camera);
+        BindLiveEnemies(true);
+    }
+
+    private void BindLiveEnemies(bool force)
+    {
+        if (!liveRunMode || liveEnemySpawner == null) return;
+        if (!force && lastObservedSpawnSuccess == liveEnemySpawner.SpawnSuccesses &&
+            lastObservedDefeated == liveEnemySpawner.DefeatedCount) return;
+
+        lastObservedSpawnSuccess = liveEnemySpawner.SpawnSuccesses;
+        lastObservedDefeated = liveEnemySpawner.DefeatedCount;
+        System.Array.Clear(liveTargets, 0, liveTargets.Length);
+        EnemyHealth[] spawnedEnemies = liveEnemySpawner.GetComponentsInChildren<EnemyHealth>();
+        int index = 0;
+        foreach (EnemyHealth enemy in spawnedEnemies)
+        {
+            if (index == liveTargets.Length) break;
+            if (enemy == null || enemy.CurrentHealth <= 0 || !enemy.gameObject.activeInHierarchy) continue;
+            liveTargets[index++] = enemy;
+        }
+
+        bool changed = force;
+        for (int i = 0; i < liveTargets.Length; i++)
+            if (lastBoundLiveTargets[i] != liveTargets[i]) changed = true;
+        if (!changed) return;
+
+        System.Array.Copy(liveTargets, lastBoundLiveTargets, liveTargets.Length);
+        if (chosenPath == Path.Melee) melee.SetIntegratedTargets(liveTargets);
+        else if (chosenPath == null || chosenPath == Path.Gun) gun.BindLiveEnemyTargets(liveTargets);
     }
 
     private void ReceiveIntegratedAttack(Vector2 source, int damage)
@@ -600,6 +690,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 ResetPracticeTargets();
                 break;
         }
+        if (liveRunMode) BindSelectedActor();
     }
 
     private void ActivatePath()
@@ -626,6 +717,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 ResetPracticeTargets();
                 break;
         }
+        if (liveRunMode) BindSelectedActor();
     }
 
     private void FillCards()
@@ -796,6 +888,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         small ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 13 };
         if (gameOver)
         {
+            if (liveRunMode) return;
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .02f, .06f, .86f));
             GUI.Box(new Rect(Screen.width / 2f - 180f, Screen.height / 2f - 66f, 360f, 132f), "GAME OVER", title);
             if (GUI.Button(new Rect(Screen.width / 2f - 90f, Screen.height / 2f + 20f, 180f, 34f), "Chơi lại", button))
@@ -819,14 +912,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             $"{xp}\n{branchName}{health}{branchStat}\nBị động: {passiveName ?? "Chưa mở"}\nQ: {SkillStatus(0)}\nE: {SkillStatus(1)}\nR: {SkillStatus(2)}", small);
         if (chosenPath == Path.Melee)
             GUI.Label(new Rect(10, 138, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
-        if (GUI.Button(new Rect(Screen.width - 158, 49, 148, 34), "Chơi lại"))
+        if (!liveRunMode && GUI.Button(new Rect(Screen.width - 158, 49, 148, 34), "Chơi lại"))
         {
             ReloadGameplay();
             return;
         }
-        DrawTargetMenu();
+        if (!liveRunMode) DrawTargetMenu();
 #if UNITY_EDITOR
-        DrawEditorExperienceControls();
+        if (!liveRunMode) DrawEditorExperienceControls();
 #endif
     }
 

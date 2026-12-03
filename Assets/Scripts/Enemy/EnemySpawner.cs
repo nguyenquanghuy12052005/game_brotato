@@ -83,10 +83,15 @@ public class EnemySpawner : MonoBehaviour
         if (cameraOverride != null) gameplayCamera = cameraOverride;
 
         if (enemiesParent == null) return;
+        PlayerHealth selectedHealth = target.GetComponentInParent<PlayerHealth>();
         foreach (EnemyController enemy in enemiesParent.GetComponentsInChildren<EnemyController>())
             if (enemy != null) enemy.SetTarget(player);
         foreach (EnemyRangedMovement enemy in enemiesParent.GetComponentsInChildren<EnemyRangedMovement>())
             if (enemy != null) enemy.SetTarget(player);
+        foreach (EnemyMeleeAttack enemy in enemiesParent.GetComponentsInChildren<EnemyMeleeAttack>())
+            if (enemy != null) enemy.SetPlayerActor(player, selectedHealth);
+        foreach (EnemyRangedAttack enemy in enemiesParent.GetComponentsInChildren<EnemyRangedAttack>())
+            if (enemy != null) enemy.SetPlayerActor(player);
     }
 
     public void StopSpawning() => settings = null;
@@ -222,10 +227,18 @@ public class EnemySpawner : MonoBehaviour
         }
 
         EnemyMeleeAttack attack = enemy.GetComponent<EnemyMeleeAttack>();
-        if (attack != null && settings.enemyDamage > 0) attack.Damage = settings.enemyDamage;
+        if (attack != null)
+        {
+            attack.SetPlayerActor(player, player != null ? player.GetComponentInParent<PlayerHealth>() : null);
+            if (settings.enemyDamage > 0) attack.Damage = settings.enemyDamage;
+        }
 
         EnemyRangedAttack rangedAttack = enemy.GetComponent<EnemyRangedAttack>();
-        if (rangedAttack != null && settings.enemyDamage > 0) rangedAttack.Damage = settings.enemyDamage;
+        if (rangedAttack != null)
+        {
+            rangedAttack.SetPlayerActor(player);
+            if (settings.enemyDamage > 0) rangedAttack.Damage = settings.enemyDamage;
+        }
     }
 
     public void ClearEnemies()

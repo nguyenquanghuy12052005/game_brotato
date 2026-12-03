@@ -35,6 +35,12 @@ public class EnemyMeleeAttack : MonoBehaviour
         set => damage = Mathf.Max(1, value);
     }
 
+    public void SetPlayerActor(Transform target, PlayerHealth health)
+    {
+        player = target;
+        playerHealth = health;
+    }
+
     private void Awake()
     {
         movement = GetComponent<EnemyController>();

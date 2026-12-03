@@ -47,9 +47,11 @@ public sealed partial class MeleeController : MonoBehaviour
     public float Elapsed => clock;
     public Sprite CurrentSprite => actor != null ? actor.sprite : null;
 
-    internal bool Integrated { get; set; }
+    [SerializeField] private bool integrated;
+    internal bool Integrated { get => integrated; set => integrated = value; }
     private CharacterProgressionTest integratedCoreStats;
     private int integratedMaximumHealth = 100;
+    private PlayerHealth integratedPlayerHealth;
 
     internal void SetIntegratedCoreStats(CharacterProgressionTest stats) => integratedCoreStats = Integrated ? stats : null;
 
@@ -57,7 +59,8 @@ public sealed partial class MeleeController : MonoBehaviour
     {
         if (!Integrated || IntegratedHealth <= 0 || amount <= 0) return;
         integratedMaximumHealth += amount;
-        playerDummyHp = Mathf.Min(integratedMaximumHealth, playerDummyHp + amount);
+        if (integratedPlayerHealth != null) integratedPlayerHealth.IncreaseMaximumHealthAndHeal(amount);
+        else playerDummyHp = Mathf.Min(integratedMaximumHealth, playerDummyHp + amount);
     }
     private int integratedPassive = -1;
     private int integratedAimDirection = -1;
@@ -80,11 +83,31 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private Vector3 FreeCharacterPosition => freeCasting ? castOrigin + SkillDisplacement(clock) : freePosition;
     internal Vector3 IntegratedGround => (actor != null ? FreeCharacterPosition : FreeSpawn) + TrainingFloor;
-    internal int IntegratedHealth => Mathf.CeilToInt(playerDummyHp);
-    internal int IntegratedMaximumHealth => integratedMaximumHealth;
+    internal Transform IntegratedPlayerTransform => swordsman != null ? swordsman.transform : transform;
+    internal Camera IntegratedCamera => previewCamera;
+    internal int IntegratedHealth => integratedPlayerHealth != null
+        ? integratedPlayerHealth.CurrentHealth : Mathf.CeilToInt(playerDummyHp);
+    internal int IntegratedMaximumHealth => integratedPlayerHealth != null
+        ? integratedPlayerHealth.MaxHealth : integratedMaximumHealth;
     internal Bounds IntegratedActorBounds => actor != null
         ? actor.bounds
         : new Bounds(IntegratedGround, new Vector3(0.8f, 1f, 0f));
+
+    internal PlayerHealth EnableLivePlayerHealth()
+    {
+        if (!Integrated) return null;
+        GameObject liveActor = IntegratedPlayerTransform.gameObject;
+        liveActor.tag = "Player";
+        integratedPlayerHealth = liveActor.GetComponent<PlayerHealth>();
+        if (integratedPlayerHealth == null) integratedPlayerHealth = liveActor.AddComponent<PlayerHealth>();
+        if (liveActor.GetComponent<Collider2D>() == null)
+        {
+            CircleCollider2D collider = liveActor.AddComponent<CircleCollider2D>();
+            collider.radius = 0.4f;
+        }
+        integratedMaximumHealth = integratedPlayerHealth.MaxHealth;
+        return integratedPlayerHealth;
+    }
 
     internal void SetIntegratedTargets(EnemyHealth[] enemies)
     {
@@ -105,7 +128,8 @@ public sealed partial class MeleeController : MonoBehaviour
 
     internal void RestoreIntegratedHealth()
     {
-        playerDummyHp = integratedMaximumHealth;
+        if (integratedPlayerHealth != null) integratedPlayerHealth.RestoreFullHealth();
+        else playerDummyHp = integratedMaximumHealth;
         nextIntegratedDamage = 0f;
     }
 
