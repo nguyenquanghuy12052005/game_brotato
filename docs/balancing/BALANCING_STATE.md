@@ -554,3 +554,11 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - Compile verification: Unity Editor `Tundra build success` at Editor.log line 57134 after correcting the Editor-only harness. Earlier failed compile lines are historical; no new C# compile error was present at the successful build. No gameplay scene/prefab was saved or changed.
 - Code/evidence commit: `29bc065a` (`test(balance): verify mage experience bonus`).
 - Owned TASK-04/05 work continues. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; ordinary farm/spawn configuration and the verified 480s farm remain valid. Focus next on Melee lifesteal and the selected-player progression lifecycle; do not repeat the 480s run unless farm timer behavior changes.
+
+### TASK-04/05 continuation — real Mage kill EXP application (2026-12-03)
+
+- Focused BalancingTest Play Mode verified the existing live progression owner rewards a spawned normal enemy exactly once and applies Mage bonus: base reward 9, multiplier 1.2, expected EXP 11, actual cumulative progression delta 11; enemy was owned and in active roster. Log: `evidence/Task04-05_MageKillXpSmoke.txt`.
+- XP used to open Level 4 class/branch selection was synthetic. The enemy defeat and observed XP delta were real. This is one controlled sample; map-long cadence/kill rate remains unverified.
+- The earlier Mage bonus selection smoke and this kill sample supersede prior notes that Mage EXP behavior was entirely unverified. XP bonus selection and a single live reward are now PASS; progression pacing and multi-level overflow from combat remain Needs verification.
+- An initial smoke invocation stopped at a harness reflection lookup error (`GetOwnedEnemies()` public API queried as nonpublic). Corrected harness compiled and a fresh run passed; no gameplay defect resulted.
+- Code/evidence commit: `459342ca` (`test(balance): verify mage kill experience`). The unrelated dirty teammate files remain unchanged and unstaged.

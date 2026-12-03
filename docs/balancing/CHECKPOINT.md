@@ -227,3 +227,12 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Update: older TASK-04 entries that list Mage bonus as wholly unverified are superseded for selection-to-multiplier application only. Real enemy XP multiplication remains **Needs verification**.
 - Current dirty teammate-owned files remain unstaged: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md`, and `evidence/CombatBalance_baseline_skills.csv`.
 - Next focused work: verify Melee lifesteal, then selected-character map persistence/restart and timer pause/resume. Reuse the committed 480s farm and 120-check GameScene regression unless relevant logic changes.
+
+### TASK-04 micro-task — Mage kill-earned EXP multiplier (2026-12-03)
+
+- Added an Editor-only BalancingTest Play Mode smoke that selects the existing Mage/Hỏa path, rebinds the existing live spawn roster, defeats one owned spawned normal enemy, and compares actual cumulative EXP delta to the existing base reward × Mage multiplier.
+- Initial invocation exposed a harness reflection binding mistake (`GetOwnedEnemies()` is public); the invocation stopped before the kill assertion. The lookup was corrected, Unity recompiled, and a fresh Play Mode run passed.
+- PASS evidence: `evidence/Task04-05_MageKillXpSmoke.txt`; log line 58951: base reward 9, Mage multiplier 1.2, expected award 11, actual delta 11, living enemy was in active roster. The level-4 setup XP was synthetic; the single enemy defeat and XP delta were real Play Mode. This proves the existing XP reward path once, not long-term level pacing across all maps.
+- Compile PASS: `Tundra build success`, Editor.log line 58681. No runtime exception in successful sample; recurring Unity Account API network/focus warning is environmental.
+- Test hook/evidence committed as `459342ca` (`test(balance): verify mage kill experience`). No scene/prefab/runtime gameplay changes were made or saved.
+- Next: measure Melee lifesteal with a controlled live hit, then check progression persistence/restart and pause/timer interaction. Reuse map timer and GameScene regression evidence while their logic remains unchanged.
