@@ -11,7 +11,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 
 ## Đang làm
 
-- Đo hai Ultimate Gun còn thiếu: Mưa thiên thạch và Lồng đạn Hexcore, hai cấu hình, cùng kỹ năng và điều kiện.
+- Đã đo xong hai Ultimate Gun còn thiếu. Mưa thiên thạch và Lồng đạn Hexcore đều 5 giây, 6/6 cast mỗi chiêu/cấu hình. Bốn lựa chọn R Gun nay có dữ liệu cooldown Play Mode riêng.
 - Chốt bảng so sánh từng nhánh, trạng thái PASS/FAIL/Needs verification, giới hạn CSV cũ và tiêu chí chưa đo.
 - Commit công cụ đo và lớp cấu hình thử nghiệm. Riêng `MageCombat.cs` có thay đổi không liên quan của thành viên khác ở điều kiện `status != null`; chỉ stage hunk TASK-03.
 
