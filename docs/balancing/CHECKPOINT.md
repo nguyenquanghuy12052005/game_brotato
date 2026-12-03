@@ -43,4 +43,4 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 ### Git
 
 - Nhánh `codex/task-03-combat-balance`; các commit Task03 trước đó vẫn là `8cf3d103` và `0cf88090`.
-- Chưa commit thay đổi TASK-03B tính đến checkpoint này. Không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` (thay đổi thành viên khác); không stage các CSV ngắt.
+- Micro-task 03B.02/03 đã commit: `6c4c3e29` (`test(balance): correct focused moving target measurements`). Không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` (thay đổi thành viên khác); `CombatBalance_baseline_skills.csv` vẫn là CSV interrupted chưa stage.
