@@ -14,6 +14,7 @@ public static class BalancingTestSmokeRunner
     private const float DefaultXpPerEnemyHp = .25f;
     private const string TimedForestPendingKey = "Brotato.BalancingTest.TimedForestPending";
     private const string BossSupportPendingKey = "Brotato.BalancingTest.BossSupportPending";
+    private const string TimedAllMapsPendingKey = "Brotato.BalancingTest.TimedAllMapsPending";
     private static bool verifyRestart;
     private static bool timedFarmActive;
     private static double timedFarmDeadline;
@@ -28,6 +29,19 @@ public static class BalancingTestSmokeRunner
     private static int bossAttemptsAtWindowEnd;
     private static int bossCapBlockedAtWindowEnd;
     private static PlayerHealth bossSmokePlayer;
+    private static bool timedAllMapsActive;
+    private static double timedAllMapsDeadline;
+    private static int timedAllLastMap;
+    private static int timedAllLastPhase;
+    private static int timedAllBossSkipMap = -1;
+    private static float timedAllPhaseStartedAt;
+    private static readonly float[] timedAllDurations = new float[12];
+    private static readonly bool[] timedAllRecorded = new bool[12];
+    private static PlayerHealth timedAllPlayer;
+    private static PlayerController timedAllMovement;
+    private static bool timedAllMovementWasEnabled;
+    private static WeaponAim[] timedAllWeapons;
+    private static bool[] timedAllWeaponsWereEnabled;
 
     static BalancingTestSmokeRunner()
     {
@@ -43,14 +57,22 @@ public static class BalancingTestSmokeRunner
                 SessionState.SetBool(BossSupportPendingKey, false);
                 EditorApplication.delayCall += StartBossSupportSmoke;
             }
+            else if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(TimedAllMapsPendingKey, false))
+            {
+                SessionState.SetBool(TimedAllMapsPendingKey, false);
+                EditorApplication.delayCall += StartTimedAllMapsSmoke;
+            }
             else if (state == PlayModeStateChange.ExitingPlayMode)
             {
                 SessionState.SetBool(TimedForestPendingKey, false);
                 SessionState.SetBool(BossSupportPendingKey, false);
+                SessionState.SetBool(TimedAllMapsPendingKey, false);
                 timedFarmActive = false;
                 EditorApplication.update -= TickTimedForestSmoke;
                 bossSupportSmokeActive = false;
                 EditorApplication.update -= TickBossSupportSmoke;
+                timedAllMapsActive = false;
+                EditorApplication.update -= TickTimedAllMapsSmoke;
             }
         };
     }
@@ -506,6 +528,172 @@ public static class BalancingTestSmokeRunner
         Time.timeScale = 1f;
         if (passed) Debug.Log("[Timed Farm Smoke] " + message);
         else Debug.LogError("[Timed Farm Smoke] " + message);
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Timed All Maps Smoke (Play Mode)")]
+    private static void RunTimedAllMapsSmoke()
+    {
+        if (!EditorApplication.isPlaying)
+        {
+            if (SceneManager.GetActiveScene().name != "BalancingTest")
+            {
+                Debug.LogError("Timed All Maps Smoke cần mở BalancingTest.");
+                return;
+            }
+            SessionState.SetBool(TimedAllMapsPendingKey, true);
+            EditorApplication.isPlaying = true;
+            return;
+        }
+        StartTimedAllMapsSmoke();
+    }
+
+    private static void StartTimedAllMapsSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Timed All Maps Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        timedAllPlayer = Object.FindFirstObjectByType<PlayerHealth>();
+        if (maps == null || wave == null || timedAllPlayer == null || maps.TotalMaps != 4 ||
+            maps.CurrentMap != 0 || wave.CurrentPhase != 0 || !wave.UsesMapPhases)
+        {
+            Debug.LogError("Timed All Maps Smoke cần một lượt mới ở Forest Farm 1 và đủ bốn map phase.");
+            timedAllPlayer = null;
+            return;
+        }
+
+        Time.timeScale = 1f;
+        timedAllPlayer.SetDamageEnabled(false);
+        // MapManager.RestoreFullHealth() re-enables damage after each map transition;
+        // a large temporary runtime-only health pool keeps this timer-only smoke isolated.
+        timedAllPlayer.IncreaseMaximumHealthAndHeal(100000);
+        timedAllMovement = timedAllPlayer.GetComponent<PlayerController>();
+        timedAllMovementWasEnabled = timedAllMovement != null && timedAllMovement.enabled;
+        if (timedAllMovement != null) timedAllMovement.enabled = false;
+        timedAllWeapons = timedAllPlayer.GetComponentsInChildren<WeaponAim>(true);
+        timedAllWeaponsWereEnabled = new bool[timedAllWeapons.Length];
+        for (int i = 0; i < timedAllWeapons.Length; i++)
+        {
+            timedAllWeaponsWereEnabled[i] = timedAllWeapons[i] != null && timedAllWeapons[i].enabled;
+            if (timedAllWeapons[i] != null) timedAllWeapons[i].enabled = false;
+        }
+
+        System.Array.Clear(timedAllDurations, 0, timedAllDurations.Length);
+        System.Array.Clear(timedAllRecorded, 0, timedAllRecorded.Length);
+        timedAllLastMap = 0;
+        timedAllLastPhase = 0;
+        timedAllBossSkipMap = -1;
+        timedAllPhaseStartedAt = Time.time;
+        timedAllMapsDeadline = EditorApplication.timeSinceStartup + 600d;
+        timedAllMapsActive = true;
+        EditorApplication.update += TickTimedAllMapsSmoke;
+        Debug.Log("[Timed All Maps Smoke] Started: quan sát 12 timer farm thật (40s mỗi pha, tổng 8 phút); Player không di chuyển/bắn/chịu damage.");
+    }
+
+    private static void TickTimedAllMapsSmoke()
+    {
+        if (!timedAllMapsActive) return;
+        if (!EditorApplication.isPlaying)
+        {
+            FinishTimedAllMapsSmoke("BLOCKED: Play Mode stopped before all farm phases completed.", false);
+            return;
+        }
+
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        if (maps == null || wave == null || game == null)
+        {
+            FinishTimedAllMapsSmoke("FAIL: scene lost a required map/wave/game component.", false);
+            return;
+        }
+
+        if (maps.CurrentMap != timedAllLastMap)
+        {
+            RecordTimedAllMapPhase(timedAllLastMap, timedAllLastPhase, Time.time - timedAllPhaseStartedAt);
+            timedAllLastMap = maps.CurrentMap;
+            timedAllLastPhase = wave.CurrentPhase;
+            timedAllPhaseStartedAt = Time.time;
+            timedAllBossSkipMap = -1;
+        }
+        else if (wave.IsBossPhase)
+        {
+            RecordTimedAllMapPhase(timedAllLastMap, timedAllLastPhase, Time.time - timedAllPhaseStartedAt);
+            if (maps.CurrentMap < maps.TotalMaps - 1 && timedAllBossSkipMap != maps.CurrentMap)
+            {
+                timedAllBossSkipMap = maps.CurrentMap;
+                MethodInfo advance = typeof(WaveManager).GetMethod("AdvanceMapPhase", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (advance == null)
+                {
+                    FinishTimedAllMapsSmoke("FAIL: cannot bypass blocked Boss phase in Editor smoke.", false);
+                    return;
+                }
+                Debug.Log($"[Timed All Maps Smoke] Skip Boss {maps.CurrentSettings.biomeName} using Editor test hook; no Boss outcome inferred.");
+                advance.Invoke(wave, null);
+                return;
+            }
+
+            if (maps.CurrentMap == maps.TotalMaps - 1)
+            {
+                bool durationsValid = true;
+                var summary = new List<string>(12);
+                for (int map = 0; map < maps.TotalMaps; map++)
+                {
+                    MapSettings settings = maps.SettingsAt(map);
+                    for (int phase = 0; phase < 3; phase++)
+                    {
+                        int index = map * 3 + phase;
+                        durationsValid &= timedAllRecorded[index] && Mathf.Abs(timedAllDurations[index] - 40f) <= 1.5f;
+                        summary.Add($"{settings.biomeName}-{phase + 1}:{timedAllDurations[index]:0.0}s");
+                    }
+                }
+                bool terminalState = wave.IsBossPhase && game.IsPlaying && maps.CurrentMap == 3;
+                FinishTimedAllMapsSmoke($"{(durationsValid && terminalState ? "PASS" : "FAIL")}: " +
+                    string.Join(" / ", summary) + $"; TundraBossEntered={terminalState}, no Boss cleared.", durationsValid && terminalState);
+                return;
+            }
+        }
+        else if (wave.CurrentPhase > timedAllLastPhase)
+        {
+            RecordTimedAllMapPhase(timedAllLastMap, timedAllLastPhase, Time.time - timedAllPhaseStartedAt);
+            timedAllLastPhase = wave.CurrentPhase;
+            timedAllPhaseStartedAt = Time.time;
+        }
+
+        if (EditorApplication.timeSinceStartup > timedAllMapsDeadline)
+            FinishTimedAllMapsSmoke("FAIL: exceeded 10-minute deadline before reaching Tundra Boss.", false);
+    }
+
+    private static void RecordTimedAllMapPhase(int map, int phase, float duration)
+    {
+        int index = map * 3 + phase;
+        if (index < 0 || index >= timedAllRecorded.Length || timedAllRecorded[index]) return;
+        timedAllDurations[index] = duration;
+        timedAllRecorded[index] = true;
+        string biome = Object.FindFirstObjectByType<MapManager>()?.SettingsAt(map)?.biomeName ?? $"Map {map + 1}";
+        Debug.Log($"[Timed All Maps Smoke] Farm timer PASS sample: {biome} phase {phase + 1} elapsed={duration:0.0}s.");
+    }
+
+    private static void FinishTimedAllMapsSmoke(string message, bool passed)
+    {
+        timedAllMapsActive = false;
+        EditorApplication.update -= TickTimedAllMapsSmoke;
+        if (timedAllPlayer != null) timedAllPlayer.SetDamageEnabled(true);
+        if (timedAllMovement != null) timedAllMovement.enabled = timedAllMovementWasEnabled;
+        if (timedAllWeapons != null)
+            for (int i = 0; i < timedAllWeapons.Length; i++)
+                if (timedAllWeapons[i] != null) timedAllWeapons[i].enabled = timedAllWeaponsWereEnabled[i];
+        timedAllPlayer = null;
+        timedAllMovement = null;
+        timedAllWeapons = null;
+        timedAllWeaponsWereEnabled = null;
+        Time.timeScale = 1f;
+        if (passed) Debug.Log("[Timed All Maps Smoke] " + message);
+        else Debug.LogError("[Timed All Maps Smoke] " + message);
     }
 }
 #endif
