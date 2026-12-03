@@ -174,6 +174,129 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"branch={branchName}; XP was synthetic, not kill-earned.");
     }
 
+    [MenuItem("Tools/Brotato/Run Balancing Test Mage Kill XP Smoke (Play Mode)")]
+    private static void RunMageKillXpSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        EnemySpawner enemySpawner = Object.FindFirstObjectByType<EnemySpawner>();
+        if (progression == null || experience == null || enemySpawner == null)
+        {
+            Debug.LogError("Mage kill XP smoke thiếu progression hoặc EnemySpawner.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo activeChoiceLevelField = typeof(CharacterProgressionTest).GetField("activeChoiceLevel", flags);
+        FieldInfo stageField = typeof(CharacterProgressionTest).GetField("stage", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        FieldInfo pathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        FieldInfo mageHealthField = typeof(CharacterProgressionTest).GetField("mageHealth", flags);
+        FieldInfo liveTargetsField = typeof(CharacterProgressionTest).GetField("liveTargets", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        MethodInfo bindEnemiesMethod = typeof(CharacterProgressionTest).GetMethod("BindLiveEnemies", flags);
+        MethodInfo ownedEnemiesMethod = typeof(EnemySpawner).GetMethod("GetOwnedEnemies", BindingFlags.Instance | BindingFlags.Public);
+        if (choosingField == null || activeChoiceLevelField == null || stageField == null || cardsField == null ||
+            pathField == null || mageHealthField == null || liveTargetsField == null || chooseMethod == null ||
+            bindEnemiesMethod == null || ownedEnemiesMethod == null)
+        {
+            Debug.LogError("Mage kill XP smoke không tìm thấy API progression/roster hiện có.");
+            return;
+        }
+
+        int xpAwards = 0;
+        while (experience.Level < 4 && xpAwards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            xpAwards++;
+        }
+        IList cards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) ||
+            (int)activeChoiceLevelField.GetValue(progression) != 4 || cards == null)
+        {
+            Debug.LogError("[Mage Kill XP Smoke] FAIL: Level 4 class choice did not open.");
+            return;
+        }
+
+        object mageCard = null;
+        foreach (object card in cards)
+            if ((int)card.GetType().GetField("Choice", flags).GetValue(card) == 2) { mageCard = card; break; }
+        if (mageCard == null)
+        {
+            Debug.LogError("[Mage Kill XP Smoke] FAIL: Mage class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { mageCard });
+        cards = cardsField.GetValue(progression) as IList;
+        if (cards == null || cards.Count == 0 || !(bool)choosingField.GetValue(progression))
+        {
+            Debug.LogError("[Mage Kill XP Smoke] FAIL: Mage branch choice did not open.");
+            return;
+        }
+        string branchName = (string)cards[0].GetType().GetField("Name", flags).GetValue(cards[0]);
+        chooseMethod.Invoke(progression, new[] { cards[0] });
+
+        bindEnemiesMethod.Invoke(progression, new object[] { true });
+        EnemyHealth[] spawned = ownedEnemiesMethod.Invoke(enemySpawner, null) as EnemyHealth[];
+        EnemyHealth target = null;
+        if (spawned != null)
+            foreach (EnemyHealth candidate in spawned)
+                if (candidate != null && candidate.CurrentHealth > 0 && candidate.gameObject.activeInHierarchy)
+                {
+                    target = candidate;
+                    break;
+                }
+        if (target == null)
+        {
+            Debug.LogError("[Mage Kill XP Smoke] FAIL: no living owned spawn to defeat.");
+            return;
+        }
+
+        PlayerHealth mageHealth = mageHealthField.GetValue(progression) as PlayerHealth;
+        if (mageHealth == null)
+        {
+            Debug.LogError("[Mage Kill XP Smoke] FAIL: selected Mage has no live PlayerHealth.");
+            return;
+        }
+        mageHealth.SetDamageEnabled(false);
+
+        long totalBefore = experience.CurrentExperience;
+        for (int level = 1; level < experience.Level; level++)
+            totalBefore += experience.RequiredExperienceForLevel(level);
+        int baseReward = target.ExperienceReward >= 0
+            ? target.ExperienceReward
+            : Mathf.CeilToInt(target.MaxHealth * ReadXpPerEnemyHp());
+        int expectedAward = Mathf.Max(1, Mathf.RoundToInt(baseReward * experience.ExperienceMultiplier));
+        int enemyMaxHp = target.MaxHealth;
+        target.TakeDamage(target.CurrentHealth);
+
+        long totalAfter = experience.CurrentExperience;
+        for (int level = 1; level < experience.Level; level++)
+            totalAfter += experience.RequiredExperienceForLevel(level);
+        long actualAward = totalAfter - totalBefore;
+        bool activeRoster = System.Array.IndexOf(liveTargetsField.GetValue(progression) as EnemyHealth[], target) >= 0;
+        bool passed = activeRoster && target.CurrentHealth <= 0 && experience.ExperienceMultiplier > 1f &&
+                      actualAward == expectedAward;
+        Debug.Log($"[Mage Kill XP Smoke] {(passed ? "PASS" : "FAIL")}; baseReward={baseReward}; " +
+                  $"multiplier={experience.ExperienceMultiplier:0.###}; expectedAward={expectedAward}; " +
+                  $"actualAward={actualAward}; enemyMaxHp={enemyMaxHp}; activeRoster={activeRoster}; " +
+                  $"branch={branchName}; XP to reach Mage choice was synthetic.");
+    }
+
+    private static float ReadXpPerEnemyHp()
+    {
+        System.Type rulesType = typeof(CharacterProgressionTest).Assembly.GetType("GameplayProgressionRules");
+        FieldInfo xpPerHp = rulesType?.GetField("XpPerEnemyHp", BindingFlags.Static | BindingFlags.NonPublic);
+        return xpPerHp != null ? (float)xpPerHp.GetRawConstantValue() : 0f;
+    }
+
     private static void AdvanceProgression(int targetLevel)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
