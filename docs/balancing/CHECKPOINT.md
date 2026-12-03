@@ -161,3 +161,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Unity script refresh succeeded before the test (`Tundra build success`, Editor.log line 47705). Smoke output at Editor.log line 47817. Earlier MageRegression exception is unrelated and occurs because Magical.unity was not open.
 - Code changes are confined to Melee integrated target binding/fallback and an Editor-only smoke runner. No Scene/Prefab or teammate-owned file changed. This does not verify Melee damage/skills/animation against live spawns.
 - Next: design the smallest live character-selection/progression adapter that preserves existing practice scenes and the shared `MageExperience`; inspect exact APIs/UI connection points, then implement a focused integration step and verify it in BalancingTest. Keep live Melee combat and all class/branch/upgrade UX marked incomplete until tested.
+
+## TASK-04 continuation checkpoint — actor integration boundary
+
+- Reviewed scene setup and runtime APIs after the Melee adapter smoke. The practice scene can supply the existing choice UI and controller roots, but the test controllers currently own practice actors/targets. Gun arena creates its own camera/player/pool; progression XP filtering uses those practice targets; Melee owns preview movement and HP. BalancingTest's GameScene Player/spawner are not bound to them.
+- Do not copy the roots into BalancingTest and call that integrated: `GameplayCharacterSelectionSetup` is designed for Gameplay and disables its stock Player. BalancingTest needs an explicit live actor/roster seam while preserving practice mode and the single `MageExperience` owner.
+- TASK-04 remains incomplete and this integration gap is actionable within TASK-04A/B, not an external Boss dependency. Do not mark class selection, upgrades, skills, or pause/resume as PASS until an actual BalancingTest run proves them.
+- Melee adapter compatibility implementation/evidence is committed as `379762dc`. No other changes made by this audit. Teammate-owned dirty `docs/STATE.md` remains untouched.
