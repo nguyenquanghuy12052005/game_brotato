@@ -677,8 +677,9 @@ public static class BalancingTestCharacterIntegrationSetup
         FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
         FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
         MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
-        MethodInfo advancePhaseMethod = typeof(WaveManager).GetMethod("AdvanceMapPhase", flags);
-        if (mageField == null || choosingField == null || cardsField == null || chooseMethod == null || advancePhaseMethod == null)
+        MethodInfo waveUpdateMethod = typeof(WaveManager).GetMethod("Update", flags);
+        if (mageField == null || choosingField == null || cardsField == null || chooseMethod == null ||
+            waveUpdateMethod == null || Keyboard.current == null)
         {
             Debug.LogError("[Map Progression Persistence Smoke] FAIL: progression choices unavailable.");
             return;
@@ -724,7 +725,25 @@ public static class BalancingTestCharacterIntegrationSetup
         int currentXpBefore = experience.CurrentExperience;
         float multiplierBefore = experience.ExperienceMultiplier;
         Vector3 oldPosition = mage.transform.position;
-        for (int i = 0; i < 3; i++) advancePhaseMethod.Invoke(waveManager, null);
+        InputSettings.UpdateMode previousMode = InputSystem.settings.updateMode;
+        try
+        {
+            InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            for (int i = 0; i < 3; i++)
+            {
+                InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.N));
+                InputSystem.Update();
+                waveUpdateMethod.Invoke(waveManager, null);
+                InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+                InputSystem.Update();
+            }
+        }
+        finally
+        {
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+            InputSystem.Update();
+            InputSystem.settings.updateMode = previousMode;
+        }
 
         MapSettings nextMap = mapManager.CurrentSettings;
         bool mapAdvanced = mapManager.CurrentMap == 1 && nextMap != null;
@@ -740,7 +759,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"mapCenterX={nextMap?.centerX:0.##}; actorMoved={actorMoved}; " +
                   $"levelXp={levelBefore}/{currentXpBefore}->{experience.Level}/{experience.CurrentExperience}; " +
                   $"mageMultiplier={multiplierBefore:0.##}; progressionPreserved={progressionPreserved}; " +
-                  "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
+                  "level-4 setup XP and N key events were synthetic; phase transitions ran through WaveManager.Update.");
     }
 
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Melee Map Persistence Smoke (Play Mode)")]

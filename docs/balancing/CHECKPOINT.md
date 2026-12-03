@@ -323,3 +323,9 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Known evidence limits: no uninterrupted eight-minute combat run; kill-earned level-50 pacing is unknown; selected-class natural 120-second Forest handoff was not combined into one run; physical keyboard delivery and all non-Mage/Hỏa skill branches/effects remain Needs verification. These limitations do not make Boss work a blocker.
 - Boss AI/combat/skills/stats/prefab and missing Elite prefab remain OUT OF SCOPE / EXTERNAL DEPENDENCY. Keep Forest without Boss and Moon/Inferno/Tundra final-phase connection points. No gameplay scene/prefab/stat or teammate-owned change was edited or committed.
 - Unity MCP unavailable; Unity Editor Play Mode evidence was used. Unity is in Edit Mode, and teammate dirty files remain unstaged.
+
+## TASK-04 micro-task — Mage map persistence through WaveManager.Update (2026-12-03)
+
+- Modified only the Editor-only BalancingTest persistence smoke to send three synthetic N key-down events through the existing `WaveManager.Update`, instead of directly invoking the private `AdvanceMapPhase` method.
+- Compile PASS (`Tundra build success`, Editor.log line 68645). BalancingTest Play Mode PASS (line 69110): selected Mage/Hỏa relocated Forest→Moon, actor X 0→35, Level/EXP stayed 4/0, multiplier stayed 1.2. Evidence: `evidence/Task04-05_MageMapPersistence_UpdateSmoke.txt`.
+- This covers the phase-end update path and progression relocation with accelerated synthetic events; it does not prove natural 40-second expiry, kill-earned Level 4 selection, combat survival, or any Boss outcome. Unity returned to Edit Mode without saving the scene.
