@@ -283,3 +283,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Play Mode **PASS**: one progression owner and one MageExperience instance after restart; class reset, Level 1/0 XP, Forest phase 0; one spawned-enemy kill yielded exactly 8 EXP once. Evidence: `evidence/Task04-05_SelectedClassRestartSmoke.txt`.
 - Setup EXP was synthetic, but the scene reload, enemy defeat and XP event were live. Compile passed (`Tundra build success`, Editor.log 63759); no scene/prefab saved. Normal mouse choice UI and sustained play still need verification.
 - Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. No timer/spawn logic changed, so the committed 480-second run remains reusable.
+
+## TASK-04 checkpoint — real progression UI smoke (2026-12-03)
+
+- BalancingTest Play Mode: clicked the existing Level 4 class choice (Mage), Hỏa branch, and one visible upgrade card; the normal choice UI advanced to the next queued card.
+- Existing Editor-only progression smoke then used synthetic XP and completed the queue through Level 40; Console PASS reported 14 choices, pause at every choice, and queue cleared. This does not prove kill-earned pacing.
+- Sent Q/E/R with GameView focused. Effects were visible after the combined inputs, but the HUD still showed skills ready and the inputs were not isolated; individual cast/effect/damage/cooldown remain **Needs verification**.
+- Console showed 0 errors / 0 warnings at observation. Play Mode was stopped without saving. Evidence: `evidence/Task04-05_Progression_UI_Input_Smoke.txt`.
+- Mouse input is now verified for class, branch, and one upgrade card only; all queue cards and all class/skill branches are not claimed as manually clicked. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.

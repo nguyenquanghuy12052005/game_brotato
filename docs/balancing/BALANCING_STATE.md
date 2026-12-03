@@ -603,3 +603,9 @@ The post-change GameScene regression is **Needs verification**. Unity was on Gam
 - Play Mode **PASS**: exactly one `CharacterProgressionTest` and one `MageExperience` remained; selected class reset; fresh run returned to Level 1 / zero total XP, Forest phase 0 and timeScale 1; the first owned enemy gave exactly 8 EXP once (`expected=8`, `actual=8`). Log: Editor.log line 64074. Setup XP was synthetic; restart and kill/reward used the real runtime paths.
 - Compile PASS (`Tundra build success`, Editor.log 63759); no console errors in successful run. Evidence: `evidence/Task04-05_SelectedClassRestartSmoke.txt`. Scene stopped in Edit Mode without saving.
 - This covers selected class reset and checks that the shared progression listener is not duplicated after reload. It does not replace manual UI click tests or prove long-run class combat/survival.
+
+### TASK-04 — manual choice UI and skill-input smoke (2026-12-03)
+
+- In BalancingTest Play Mode, used GameView mouse clicks to select Mage, Hỏa, and one upgrade card. The choice UI advanced normally. Existing synthetic progression hook then completed its Level 40 queue smoke (14 choices; each paused; queue cleared). Evidence: `evidence/Task04-05_Progression_UI_Input_Smoke.txt`.
+- Q/E/R were sent in one short input sequence; effects appeared, but individual input-to-skill mapping and cooldown changes were not isolated. Mark actual Q/E/R cast/effect/damage/healing/cooldown **Needs verification**. Earlier queue and HUD unlock evidence remains valid for availability only.
+- Unity Console showed zero errors and warnings at the end of the observed run. Play Mode stopped without saving. This is not proof of all choices being manually clicked, sustained class combat, or kill-earned progression pacing.
