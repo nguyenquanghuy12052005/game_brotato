@@ -27,6 +27,8 @@ public static class CombatBalanceTrialRunner
     private const string BranchFilterKey = "Brotato.CombatBalance.BranchFilter";
     private const string IntermediateKey = "Brotato.CombatBalance.Intermediate";
     private const string GroupSizesKey = "Brotato.CombatBalance.GroupSizes";
+    private const string SurvivalOnlyKey = "Brotato.CombatBalance.SurvivalOnly";
+    private const string RepeatMultiTargetKey = "Brotato.CombatBalance.RepeatMultiTarget";
     private const string MovingOnlyKey = "Brotato.CombatBalance.MovingOnly";
     private const string LevelFilterKey = "Brotato.CombatBalance.LevelFilter";
     private const string TargetHpFilterKey = "Brotato.CombatBalance.TargetHpFilter";
@@ -49,6 +51,8 @@ public static class CombatBalanceTrialRunner
     private static bool otherUltimatesOnly;
     private static string branchFilter = string.Empty;
     private static bool intermediate;
+    private static bool survivalOnly;
+    private static bool repeatMultiTarget;
     private static bool movingOnly;
     private static string levelFilter = string.Empty;
     private static int targetHpFilter;
@@ -57,6 +61,7 @@ public static class CombatBalanceTrialRunner
     private static HashSet<EnemyHealth> watchedGroup;
     private static readonly HashSet<EnemyHealth> damagedGroup = new HashSet<EnemyHealth>();
     private static int areaDamage;
+    private static int groupHitEvents;
 
     static CombatBalanceTrialRunner()
     {
@@ -149,10 +154,29 @@ public static class CombatBalanceTrialRunner
     private static void MeasureCMultiTarget() => Begin(true, false, false, false, true,
         levels: "50", targetHp: 100, useIntermediate: true, multiTargetSizes: "5,8");
 
+    [MenuItem("Tools/Brotato/Combat Balance/Measure C Survival Representatives")]
+    private static void MeasureCSurvivalRepresentatives() => Begin(true, false, false, false, false,
+        levels: "15,50", targetHp: 100, useIntermediate: true, multiTargetSizes: "3,5,8", survival: true);
+
+    [MenuItem("Tools/Brotato/Combat Balance/Measure C MultiTarget Repeat Shotgun")]
+    private static void MeasureCShotgunRepeat() => Begin(true, false, false, false, true,
+        branch: "Shotgun", levels: "50", targetHp: 100, useIntermediate: true,
+        multiTargetSizes: "5,8", repeatMultiTarget: true);
+
+    [MenuItem("Tools/Brotato/Combat Balance/Measure C MultiTarget Repeat QiSwordsman")]
+    private static void MeasureCQiSwordsmanRepeat() => Begin(true, false, true, false, true,
+        branch: "QiSwordsman", levels: "50", targetHp: 100, useIntermediate: true,
+        multiTargetSizes: "5,8", repeatMultiTarget: true);
+
+    [MenuItem("Tools/Brotato/Combat Balance/Measure C MultiTarget Repeat Light")]
+    private static void MeasureCLightRepeat() => Begin(true, false, false, false, true,
+        branch: "Light", levels: "50", targetHp: 100, useIntermediate: true,
+        multiTargetSizes: "5,8", repeatMultiTarget: true);
+
     private static void Begin(bool useProposed, bool onlyLight, bool onlyMelee, bool onlyRanged, bool onlySkills,
         bool onlyUltimate = false, bool onlyTurret = false, bool onlyOtherUltimates = false, string branch = "",
         bool onlyMoving = false, string levels = "", int targetHp = 0, bool useIntermediate = false,
-        string multiTargetSizes = "3")
+        string multiTargetSizes = "3", bool survival = false, bool repeatMultiTarget = false)
     {
         if (EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "CombatBalanceTest")
             throw new InvalidOperationException("Open CombatBalanceTest.unity in Edit Mode first.");
@@ -167,6 +191,8 @@ public static class CombatBalanceTrialRunner
         SessionState.SetString(BranchFilterKey, branch);
         SessionState.SetBool(IntermediateKey, useIntermediate);
         SessionState.SetString(GroupSizesKey, multiTargetSizes);
+        SessionState.SetBool(SurvivalOnlyKey, survival);
+        SessionState.SetBool(RepeatMultiTargetKey, repeatMultiTarget);
         SessionState.SetBool(MovingOnlyKey, onlyMoving);
         SessionState.SetString(LevelFilterKey, levels);
         SessionState.SetInt(TargetHpFilterKey, targetHp);
@@ -181,6 +207,8 @@ public static class CombatBalanceTrialRunner
         string mode = SessionState.GetString(ModeKey, "baseline");
         intermediate = mode == "C" || SessionState.GetBool(IntermediateKey, false);
         proposed = mode != "baseline";
+        survivalOnly = SessionState.GetBool(SurvivalOnlyKey, false);
+        repeatMultiTarget = SessionState.GetBool(RepeatMultiTargetKey, false);
         lightOnly = SessionState.GetBool(LightOnlyKey, false);
         meleeOnly = SessionState.GetBool(MeleeOnlyKey, false);
         rangedOnly = SessionState.GetBool(RangedOnlyKey, false);
@@ -200,7 +228,9 @@ public static class CombatBalanceTrialRunner
         if (initialGun != null) Set(initialGun, "autoFire", false);
         if (initialGun != null) initialGun.GetComponentInChildren<PlayerHealth>().SetDamageEnabled(false);
         rows.Clear();
-        rows.Add(skillsOnly
+        rows.Add(survivalOnly
+            ? "mode,path,branch,level,group_size,duration_s,alive_s,player_hp_start,player_hp_end,hp_lost,damage_dealt,hit_events,damaged_targets,defeated_targets,notes"
+            : skillsOnly
             ? "mode,path,branch,level,slot,skill,target_hp,moving,group_size,trial,cast,hits,critical_hits,damage,area_damage,area_victims,group_kills,elapsed_s,cooldown_s,hp_before,hp_after,move_min,frozen,chilled,displacement,notes"
             : "mode,path,branch,level,target_hp,moving,trial,hits,critical_hits,damage,elapsed_s,ttk_from_first_hit_s,dps,player_hp,player_speed,enemy_speed,start_distance,end_distance,notes");
         damage = hits = criticalHits = 0;
@@ -208,7 +238,7 @@ public static class CombatBalanceTrialRunner
         damageHandler = OnDamage;
         damageEvent.GetAddMethod(true).Invoke(null, new object[] { damageHandler });
         deadline = EditorApplication.timeSinceStartup + 900;
-        routine = skillsOnly ? RunSkills() : Run();
+        routine = survivalOnly ? RunSurvival() : skillsOnly ? RunSkills() : Run();
         EditorApplication.update += Tick;
     }
 
@@ -238,6 +268,7 @@ public static class CombatBalanceTrialRunner
         {
             areaDamage += amount;
             damagedGroup.Add(enemy);
+            groupHitEvents++;
         }
         if (enemy != watchedTarget) return;
         damage += amount;
@@ -387,9 +418,13 @@ public static class CombatBalanceTrialRunner
                     }
                     if (level == 50)
                     {
-                        IEnumerator sample = MeasureSkillGroups(progression, experience, build.path, build.name,
-                            level, slot, 100, false, 1);
-                        while (sample.MoveNext()) yield return null;
+                        int trials = repeatMultiTarget ? 2 : 1;
+                        for (int trial = 1; trial <= trials; trial++)
+                        {
+                            IEnumerator sample = MeasureSkillGroups(progression, experience, build.path, build.name,
+                                level, slot, 100, false, trial);
+                            while (sample.MoveNext()) yield return null;
+                        }
                         continue;
                     }
                     foreach (int targetHp in new[] { 50, 100 })
@@ -408,6 +443,163 @@ public static class CombatBalanceTrialRunner
                     }
                 }
             }
+        }
+    }
+
+    private static IEnumerator RunSurvival()
+    {
+        var builds = new (int path, int branch, string name)[]
+        {
+            (0, 1, "SMG"), (1, 2, "QiSwordsman"), (2, 2, "Light")
+        };
+        Time.timeScale = 1f;
+        for (int buildIndex = 0; buildIndex < builds.Length; buildIndex++)
+        {
+            EditorSceneManager.LoadSceneInPlayMode("Assets/Scenes/CombatBalanceTest.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            Time.timeScale = 1f;
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            var progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+            var experience = progression.GetComponent<MageExperience>();
+            var gun = (GunSkillTestArena)Get(progression, "gun");
+            var melee = (MeleeController)Get(progression, "melee");
+            var mage = (MageCombat)Get(progression, "mage");
+            if (proposed) ApplyProposedBaseHealthAndSpeed();
+            AdvanceToLevel(progression, experience, builds[buildIndex].path,
+                builds[buildIndex].branch, 1);
+            foreach (int level in new[] { 15, 50 })
+            {
+                if (!MatchesLevel(level)) continue;
+                AdvanceToLevel(progression, experience, builds[buildIndex].path,
+                    builds[buildIndex].branch, level);
+                DisableCombat(progression);
+                foreach (int groupSize in groupSizes)
+                {
+                    IEnumerator sample = MeasureSurvival(progression, experience, gun, melee, mage,
+                        builds[buildIndex].path, builds[buildIndex].branch, builds[buildIndex].name,
+                        level, groupSize);
+                    while (sample.MoveNext()) yield return null;
+                }
+            }
+        }
+    }
+
+    private static IEnumerator MeasureSurvival(CharacterProgressionTest progression, MageExperience experience,
+        GunSkillTestArena gun, MeleeController melee, MageCombat mage, int path, int branch, string build,
+        int level, int groupSize)
+    {
+        Time.timeScale = 1f;
+        experience.SetLevelLimit(level);
+        experience.SetExperienceMultiplier(0f);
+        Set(progression, "gameOver", false);
+        Set(progression, "choosing", false);
+        Set(progression, "targetMode", Enum.Parse(Get(progression, "targetMode").GetType(), "Dummies"));
+        Set(progression, "targetsMove", true);
+        Set(progression, "sturdyTargets", true);
+        Call(progression, "ResetPracticeTargets");
+        EnemyHealth[] targets = path == 0 ? (EnemyHealth[])Get(gun, "targets")
+            : (EnemyHealth[])Get(progression, "liveTargets");
+        if (targets.Length < groupSize) throw new InvalidOperationException("Transient target pool did not reach 12.");
+
+        Transform actor = path == 0 ? gun.GetComponentInChildren<PlayerHealth>().transform
+            : path == 1 ? (Transform)Get(progression, "meleeTarget") : mage.transform;
+        Vector3 playerPosition = path == 1 ? (Vector3)Property(melee, "IntegratedGround") : actor.position;
+        int[] startingHp = new int[groupSize];
+        for (int index = 0; index < targets.Length; index++)
+        {
+            EnemyHealth enemy = targets[index];
+            if (enemy == null) continue;
+            bool active = index < groupSize;
+            enemy.gameObject.SetActive(true);
+            enemy.InitializeHealth(100);
+            var movement = enemy.GetComponent<EnemyController>();
+            movement.SetTarget(actor);
+            movement.enabled = active;
+            movement.SetStopDistance(0f);
+            var growth = enemy.GetComponent<EnemyGrowth>();
+            if (growth != null) growth.enabled = false;
+            if (!active)
+            {
+                enemy.transform.position = playerPosition + Vector3.right * (1000f + index * 10f);
+                continue;
+            }
+            float angle = index * Mathf.PI * 2f / groupSize;
+            enemy.transform.position = playerPosition + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 4.5f;
+            startingHp[index] = enemy.CurrentHealth;
+        }
+
+        PlayerHealth health = path == 0 ? gun.GetComponentInChildren<PlayerHealth>() : mage.GetComponent<PlayerHealth>();
+        if (path != 1)
+        {
+            health.RestoreFullHealth();
+            health.SetDamageEnabled(true);
+        }
+        else
+        {
+            Call(melee, "RestoreIntegratedHealth");
+            melee.enabled = true;
+            yield return null;
+            melee.EnableFreePlay();
+        }
+        Set(gun, "autoFire", path == 0);
+        if (path == 0)
+        {
+            var playerController = gun.GetComponentInChildren<PlayerController>();
+            if (playerController != null) playerController.enabled = false;
+            var aim = (WeaponAim)Get(gun, "weaponAim");
+            aim.enabled = false;
+            aim.transform.right = Vector3.right;
+            Set(gun, "lastAimPoint", (Vector2)actor.position + Vector2.right * 8f);
+        }
+        else if (path == 2)
+        {
+            var playerController = mage.GetComponent<PlayerController>();
+            if (playerController != null) playerController.enabled = false;
+            var aim = mage.GetComponent<MageAim>();
+            aim.enabled = false;
+            Set(aim, "gameplayCamera", null);
+            Set(mage, "nextAttack", 0f);
+            mage.enabled = true;
+        }
+        else
+        {
+            Set(melee, "basicCasting", false);
+            Set(melee, "freeCasting", false);
+            Set(melee, "nextIntegratedDamage", 0f);
+        }
+
+        watchedTarget = null;
+        watchedGroup = new HashSet<EnemyHealth>();
+        for (int index = 0; index < groupSize; index++) watchedGroup.Add(targets[index]);
+        damagedGroup.Clear();
+        groupHitEvents = 0;
+        areaDamage = damage = hits = criticalHits = 0;
+        int hpBefore = path == 1 ? (int)Property(melee, "IntegratedHealth") : health.CurrentHealth;
+        float started = Time.time;
+        const float duration = 10f;
+        while (Time.time - started < duration && (path == 1 ? (int)Property(melee, "IntegratedHealth") : health.CurrentHealth) > 0
+            && HasLivingTarget(targets, groupSize))
+            yield return null;
+        float alive = Time.time - started;
+        int hpAfter = path == 1 ? (int)Property(melee, "IntegratedHealth") : health.CurrentHealth;
+        int defeated = 0;
+        foreach (EnemyHealth enemy in watchedGroup)
+        {
+            if (enemy == null || enemy.CurrentHealth <= 0) defeated++;
+        }
+        string outcome = hpAfter <= 0 ? "game_over" : defeated == groupSize ? "cleared" : "survived_window";
+        rows.Add(string.Join(",", ConfigLabel(), path == 0 ? "Gun" : path == 1 ? "Melee" : "Mage",
+            build, level.ToString(), groupSize.ToString(), F(duration), F(alive), hpBefore.ToString(), hpAfter.ToString(),
+            (hpBefore - hpAfter).ToString(), areaDamage.ToString(), groupHitEvents.ToString(),
+            damagedGroup.Count.ToString(), defeated.ToString(), outcome));
+        watchedGroup = null;
+        DisableCombat(progression);
+        Time.timeScale = 1f;
+        Call(progression, "ResetPracticeTargets");
+        if (rows.Count % 12 == 0)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(OutputPath()));
+            File.WriteAllLines(OutputPath(), rows);
         }
     }
 
@@ -730,7 +922,8 @@ public static class CombatBalanceTrialRunner
         (string.IsNullOrEmpty(levelFilter) ? "" : "_L" + levelFilter.Replace(',', '-')) +
         (targetHpFilter == 0 ? "" : "_HP" + targetHpFilter) +
         (groupSizes.Length > 1 ? "_multitarget" : "") +
-        (skillsOnly ? otherUltimatesOnly ? "_gun_other_ultimates" : turretOnly ? "_gun_turret_cooldown" : ultimateOnly ? "_gun_r_cooldown" : meleeOnly ? "_melee_skills" : rangedOnly ? "_ranged_skills" : "_skills" : lightOnly ? "_light" : meleeOnly ? "_melee" : rangedOnly ? "_ranged" : "") + ".csv";
+        (survivalOnly ? "_survival_representatives" : skillsOnly ? otherUltimatesOnly ? "_gun_other_ultimates" : turretOnly ? "_gun_turret_cooldown" : ultimateOnly ? "_gun_r_cooldown" : meleeOnly ? "_melee_skills" : rangedOnly ? "_ranged_skills" : "_skills" : lightOnly ? "_light" : meleeOnly ? "_melee" : rangedOnly ? "_ranged" : "") +
+        (repeatMultiTarget ? "_repeat" : "") + ".csv";
 
     private static bool MatchesLevel(int level) => string.IsNullOrEmpty(levelFilter) ||
         Array.IndexOf(levelFilter.Split(','), level.ToString()) >= 0;
@@ -743,6 +936,13 @@ public static class CombatBalanceTrialRunner
         foreach (string token in value.Split(','))
             if (int.TryParse(token, out int size) && size >= 3 && size <= 8) parsed.Add(size);
         return parsed.Count == 0 ? new[] { 3 } : parsed.ToArray();
+    }
+
+    private static bool HasLivingTarget(EnemyHealth[] targets, int count)
+    {
+        for (int index = 0; index < count; index++)
+            if (targets[index] != null && targets[index].CurrentHealth > 0) return true;
+        return false;
     }
 
     private static object Property(object target, string name) =>
