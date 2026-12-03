@@ -175,3 +175,13 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Unity Edit Mode smoke PASS; evidence `evidence/Task04-05_LivePlayerRebind.txt`. Test proves the methods in isolation but not yet called by character selection in BalancingTest.
 - Compile refresh PASS (`Tundra build success`, Editor.log line 47994). No scene/prefab changes; teammate files were not staged.
 - Next: expose active actor Transform, PlayerHealth and camera from each existing character controller; call both bind methods on run start/path selection and verify the resulting live spawn/health behavior in BalancingTest.
+
+## TASK-04 continuation checkpoint — live character selection integration
+
+- Scope: TASK-04/05 continues; Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY. Do not block owned work or claim Boss victory.
+- Implemented, uncommitted at checkpoint: isolated `BalancingTest.unity` contains the existing Gun/Melee/Mage progression roots; `CharacterProgressionTest.liveRunMode` binds the selected live actor and spawner enemies, reuses the existing `MageExperience` and choice flow. Shared EnemySpawner bind hooks update current/future enemy targets and GameManager health binding.
+- Observed in Play Mode (partial): Gun and Mage killed live spawns and advanced EXP; Mage reached the Level 6 upgrade choice. Editor-only synthetic EXP verified choice queue through L15 and resume after the last card. Evidence is in `evidence/Task04-05_LiveCharacterIntegration.txt`.
+- Needs verification: Melee kill/EXP/lifesteal, Q/E/R, exact Mage bonus, timer pause, progression persistence after class selection/map transition, and restart after each choice path. Final lifesteal edit still needs fresh compile proof.
+- GameScene regression invocation failed its first precondition because BalancingTest was active; no gameplay conclusion. The prior 120/120 GameScene result predates these bind hooks. Rerun only with GameScene active.
+- No 480-second timer run repeated. No GameScene/Gameplay/Magical or prefab saved. Teammate dirty MageCombat null-check, lockfile, Unity version, docs/STATE, CSV, and incidental TimeManager must not be staged.
+- Next microtask: verify compile and live Melee combat in BalancingTest; retain all current test evidence and avoid redoing established timer tests.
