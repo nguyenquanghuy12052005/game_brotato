@@ -12,6 +12,17 @@ public static class BalancingTestCharacterIntegrationSetup
     [MenuItem("Tools/Brotato/Advance Balancing Test Progression to Level 15 (Play Mode)")]
     private static void AdvanceProgressionToLevel15()
     {
+        AdvanceProgression(15);
+    }
+
+    [MenuItem("Tools/Brotato/Advance Balancing Test Progression to Level 40 (Play Mode)")]
+    private static void AdvanceProgressionToLevel40()
+    {
+        AdvanceProgression(40);
+    }
+
+    private static void AdvanceProgression(int targetLevel)
+    {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
         {
             Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
@@ -26,12 +37,13 @@ public static class BalancingTestCharacterIntegrationSetup
         }
 
         int awards = 0;
-        while (experience.Level < 15 && awards < 10000)
+        while (experience.Level < targetLevel && awards < 10000)
         {
             experience.AddExperience(1);
             awards++;
         }
-        Debug.Log($"[BalancingTest Editor Hook] Progression advanced to level {experience.Level} " +
+        Debug.Log($"[BalancingTest Editor Hook] Progression advanced to requested level {targetLevel}; " +
+                  $"current level {experience.Level}, " +
                   $"{awards} synthetic +1 EXP awards; this is not kill-earned EXP.");
     }
 
