@@ -9,6 +9,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Cooldown R Gun đã đo bổ sung bằng `GunHexcoreUltimate.CooldownLeft` và `TornadoRechargeLeft`: Lốc lửa 12 giây, Pháo đài cơ động 7 giây; baseline và đề xuất giống nhau (`10902800`).
 - Các commit bằng chứng gần nhất: `c55732ef`, `159c3f5c`, `b30264f4`, `803359c7`, `10902800`. Báo cáo tiến độ nằm trong `BALANCING_STATE.md`.
 - Hai Ultimate còn thiếu đã đo ở `af352e74`. Công cụ Play Mode và cấu hình thử nghiệm đã commit `28cedbe5`; hunk sát thương Hỏa thử nghiệm đã commit riêng `0c4170be`. Hunk null guard của thành viên khác vẫn chưa stage.
+- Mage regression trong `Magical.unity` đã PASS toàn bộ sau khi cập nhật chính test harness; log bền vững `docs/balancing/evidence/MageRegression_Task03.txt`.
 
 ## Đang làm
 

@@ -157,6 +157,7 @@ public static class MageRegression
         enemy.InitializeHealth(1000);
         targetObject.GetComponent<EnemyController>().enabled = false;
         targetObject.GetComponent<EnemyController>().SetTrainingDummy(true);
+        targetObject.GetComponent<EnemyGrowth>().enabled = false;
         MageEnemyStatus status = combat.Status(enemy);
 
         player.SetDamageEnabled(true);
@@ -164,12 +165,12 @@ public static class MageRegression
         player.SetDamageEnabled(false);
         int beforeHeal = player.CurrentHealth;
         Set(loadout, "starterSkill", MageStarterSkill.Heal);
-        Call(combat, "UseStarter");
+        Call(combat, "UseStarter", MageStarterSkill.Heal);
         Check(player.CurrentHealth == Mathf.Min(player.MaxHealth, beforeHeal + 25), "Q Heal restores 25 HP");
 
         Set(loadout, "starterSkill", MageStarterSkill.Shockwave);
         int beforeShock = enemy.CurrentHealth;
-        Call(combat, "UseStarter");
+        Call(combat, "UseStarter", MageStarterSkill.Shockwave);
         Check(enemy.CurrentHealth == beforeShock - 15, "Q Shockwave deals 15 once");
         targetObject.transform.position = new Vector3(1.4f, 0f);
 
@@ -177,7 +178,7 @@ public static class MageRegression
         combat.StartCoroutine((IEnumerator)Call(combat, "Gravity", new Vector2(1.4f, 0f)));
         wait = Wait(1.2f); while (wait.MoveNext()) yield return null;
         Check(enemy.CurrentHealth <= beforeGravity - 2 && status.MoveMultiplier <= 0.65f,
-            "Q Gravity damages and slows in area");
+            $"Q Gravity damages and slows in area (HP {beforeGravity}->{enemy.CurrentHealth}, move {status.MoveMultiplier:0.00}, timeScale {Time.timeScale:0.00})");
         GameObject pulledObject = Object.Instantiate(prefab, new Vector3(2.5f, 0f), Quaternion.identity);
         EnemyHealth pulled = pulledObject.GetComponent<EnemyHealth>();
         pulled.InitializeHealth(100);
@@ -199,7 +200,7 @@ public static class MageRegression
 
         Set(loadout, "judgement", true);
         int beforeLight = enemy.CurrentHealth;
-        for (int i = 0; i < 3; i++) Call(combat, "LightPulse", new Vector2(1.4f, 0f), 2f, 1f);
+        for (int i = 0; i < 3; i++) Call(combat, "LightPulse", new Vector2(1.4f, 0f), 2f, 1f, 1f);
         Check(enemy.CurrentHealth <= beforeLight - 42, "Light pulses trigger Judgement core");
 
         Call(combat, "Dark");
