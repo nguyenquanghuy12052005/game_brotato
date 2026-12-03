@@ -11,7 +11,12 @@ public class WeaponAim : MonoBehaviour
     private Camera mainCamera;
     private SpriteRenderer spriteRenderer;
     private float nextFireTime;
+    private float progressionDamageMultiplier = 1f;
     internal bool AimFromArena { get; set; }
+    public float ProgressionDamageMultiplier => progressionDamageMultiplier;
+
+    public void SetProgressionDamageMultiplier(float value) =>
+        progressionDamageMultiplier = Mathf.Max(0f, value);
 
     private void Awake()
     {
@@ -82,11 +87,14 @@ private void Shoot()
         return;
     }
 
-    Instantiate(
+    GameObject bulletObject = Instantiate(
         bulletPrefab,
         firePoint.position,
         firePoint.rotation
     );
+
+    Bullet bullet = bulletObject.GetComponent<Bullet>();
+    if (bullet != null) bullet.SetDamageMultiplier(progressionDamageMultiplier);
 
     nextFireTime = Time.time + fireRate;
 }

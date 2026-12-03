@@ -10,6 +10,9 @@ public class Bullet : MonoBehaviour
 
     private Rigidbody2D bulletRigidbody;
     private bool hasHit;
+    private float damageMultiplier = 1f;
+
+    public void SetDamageMultiplier(float value) => damageMultiplier = Mathf.Max(0f, value);
 
     private void Awake()
     {
@@ -44,7 +47,7 @@ public class Bullet : MonoBehaviour
         {
             // Destroy diễn ra cuối frame; chặn các callback từ collider khác ngay lập tức.
             hasHit = true;
-            enemyHealth.TakeDamage(damage);
+            enemyHealth.TakeDamage(Mathf.Max(1, Mathf.CeilToInt(damage * damageMultiplier)));
             gameObject.SetActive(false);
             Destroy(gameObject); 
         }

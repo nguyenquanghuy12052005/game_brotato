@@ -1,0 +1,15 @@
+TASK-04/05 — live stat growth smoke (2026-12-03)
+
+Unity Editor: 6000.3.25f1; isolated scene: BalancingTest.unity. No scene/prefab saved.
+
+Compile: latest Unity incremental compile succeeded at Editor.log line 41600 (`Tundra build success`). Earlier entries in the same Editor.log show two transient CS1061 errors from the first compile attempts while the new smoke test referenced internal properties; both properties were made public read-only and the later full compile succeeded. Historical Console entries may remain until cleared.
+
+Play Mode checks:
+- `[Stat Growth Smoke] PASS`: level 4; 3 stat milestones (starting level 1, then levels 2 and 3); Max HP 130 from 100 baseline; speed multiplier 1.075; damage multiplier 1.300. Current HP was 120/130 at assertion time because contact damage occurred during the real Play Mode interval.
+- `[XP Smoke] PASS`: live enemy kill rewarded once; 6,370 EXP reaches level 50; overflow, multi-level award and L4/15/28/40/50 checkpoints passed. XP Smoke's observed live kill reward was +10 in this run; the separate prior real gameplay evidence still records a spawned Brown enemy awarding +13.
+- GameScene Combat Regression: 120/120 checks PASS, including actual Physics2D bullet contact dealing exactly 10 damage with default progression multiplier 1.0, cap/spawn, timer transitions, four maps, victory/game-over, restart and no runtime errors. Full result copied to `Task04-05_GameScene_Regression_ProgressionDamageAdapter.txt`.
+
+Scope/evidence limits:
+- Stat growth is live only for the baseline Player in BalancingTest. The Play Mode smoke confirms the movement and damage multiplier values but does not make the fired bullet hit a known enemy at a leveled state; damage application through the upgrade path still needs a focused hit check.
+- Gun/Melee/Mage class/branch selection, level-up cards/queue/pause, Mage EXP bonus and Q/E/R remain unintegrated in BalancingTest. No combat balance conclusion follows from this smoke.
+- GameScene, Gameplay, Magical, Prefabs and serialized combat baseline values were not modified by this micro-task.

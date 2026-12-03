@@ -146,6 +146,40 @@ public static class BalancingTestSmokeRunner
             Debug.LogError($"[XP Smoke] FAIL: singleAward={singleAward}, overflow={overflow}, milestones={milestones}, cap={capReached}.");
     }
 
+    [MenuItem("Tools/Brotato/Run Balancing Test Stat Growth Smoke (Play Mode)")]
+    private static void RunStatGrowthSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Stat Growth Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        BalancingRunExperience progression = Object.FindFirstObjectByType<BalancingRunExperience>();
+        PlayerHealth health = Object.FindFirstObjectByType<PlayerHealth>();
+        PlayerController movement = Object.FindFirstObjectByType<PlayerController>();
+        WeaponAim weapon = Object.FindFirstObjectByType<WeaponAim>();
+        if (progression == null || health == null || movement == null || weapon == null)
+        {
+            Debug.LogError("Stat Growth Smoke: thiếu progression, PlayerHealth, PlayerController hoặc WeaponAim.");
+            return;
+        }
+
+        MageExperience xp = progression.Experience;
+        while (xp.Level < 4)
+            xp.AddExperience(xp.ExperienceToNextLevel - xp.CurrentExperience);
+
+        bool passed = xp.Level == 4 && progression.StatLevels == 3 && health.MaxHealth == 130 &&
+                      Mathf.Abs(movement.LevelUpSpeedMultiplier - 1.075f) < .001f &&
+                      Mathf.Abs(weapon.ProgressionDamageMultiplier - 1.3f) < .001f;
+        string message = $"[Stat Growth Smoke] {(passed ? "PASS" : "FAIL")}: level={xp.Level}, " +
+                         $"statMilestones={progression.StatLevels}, HP={health.CurrentHealth}/{health.MaxHealth}, " +
+                         $"speedMultiplier={movement.LevelUpSpeedMultiplier:0.000}, " +
+                         $"damageMultiplier={weapon.ProgressionDamageMultiplier:0.000}.";
+        if (passed) Debug.Log(message);
+        else Debug.LogError(message);
+    }
+
     [MenuItem("Tools/Brotato/Run Balancing Test Map Flow Smoke (Play Mode)")]
     private static void RunMapFlowSmoke()
     {

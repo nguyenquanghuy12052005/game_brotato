@@ -131,3 +131,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - A final source-only cap-bar correction is included in the latest Unity Editor compile (`Tundra build success`, 0.97s); no compile errors were emitted. The HUD's normal mid-level fill was separately observed in Play Mode.
 - Still incomplete: `LevelReached` only logs; no queued upgrade-choice UI/pause-resume, live Gun/Melee/Mage loadout integration, Mage EXP bonus verified in this run, or Q/E/R integration. Keep one shared `MageExperience`, do not create a parallel EXP curve.
 - Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY and does not block these remaining TASK-04/05 items.
+
+### TASK-04 micro-task — baseline stat growth (2026-12-03)
+
+- `BalancingRunExperience` now applies the existing stat milestones to the live Player in BalancingTest. Level 1 starts with one milestone; Levels 2 and 3 bring Level 4 to 3 milestones, HP 130/130 max, speed multiplier 1.075, damage multiplier 1.300. Editor-only Play Mode smoke PASS; the assertion observed 120 current HP after contact damage, so only Max HP is asserted.
+- XP smoke PASS (reward exactly once, curve/overflow, 6,370 EXP cap); GameScene Combat Regression PASS 120/120 after common projectile path changes, with default bullet exactly 10 damage and no runtime errors. Compile PASS at latest Unity Tundra build (Editor.log line 41600). Evidence files are recorded in BALANCING_STATE.md.
+- Limitation: the smoke did not hit a known enemy using a leveled shot; projectile damage application with progression remains Needs verification. No GameScene, Gameplay, Prefab or serialized combat values saved/changed.
+- Changes belonging to the teammate remain unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, and interrupted `CombatBalance_baseline_skills.csv`.
+- Next active work: implement/reuse the existing class/branch and level-choice flows against live enemies/player without importing practice dummy creation; then focused verification for actual leveled bullet hit, class choice, upgrade queue and pause/resume. TASK-04 remains INCOMPLETE, TASK-05 farm remains verified for existing scope, Boss remains external.

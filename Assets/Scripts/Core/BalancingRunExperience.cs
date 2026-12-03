@@ -6,20 +6,38 @@ public sealed class BalancingRunExperience : MonoBehaviour
 {
     [SerializeField] private EnemySpawner enemySpawner;
     private MageExperience experience;
+    private PlayerHealth playerHealth;
+    private PlayerController playerMovement;
+    private WeaponAim weaponAim;
     private int totalExperienceEarned;
     private int enemiesRewarded;
+    private int statLevels;
+    private int appliedHealthBonus;
 
     public int TotalExperienceEarned => totalExperienceEarned;
     public int EnemiesRewarded => enemiesRewarded;
     public MageExperience Experience => experience;
+    public int StatLevels => statLevels;
 
     private void Awake()
     {
+        playerHealth = GetComponent<PlayerHealth>();
+        playerMovement = GetComponent<PlayerController>();
+        weaponAim = GetComponentInChildren<WeaponAim>(true);
         experience = GetComponent<MageExperience>();
         if (experience == null) experience = gameObject.AddComponent<MageExperience>();
         experience.ConfigureCurve(GameplayProgressionRules.FirstLevelXp,
             GameplayProgressionRules.XpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
         experience.LevelReached += OnLevelReached;
+    }
+
+    private void Start()
+    {
+        if (GameplayProgressionRules.GivesStats(experience.Level))
+        {
+            statLevels++;
+            ApplyStatGrowth();
+        }
     }
 
     private void OnEnable() => EnemyHealth.Defeated += OnEnemyDefeated;
@@ -48,7 +66,36 @@ public sealed class BalancingRunExperience : MonoBehaviour
                   $"({experience.CurrentExperience}/{experience.ExperienceToNextLevel}).", this);
     }
 
-    private void OnLevelReached(int level) => Debug.Log($"[Progression] đạt cấp {level}.", this);
+    private void OnLevelReached(int level)
+    {
+        if (GameplayProgressionRules.GivesStats(level))
+        {
+            statLevels++;
+            ApplyStatGrowth();
+        }
+
+        Debug.Log($"[Progression] đạt cấp {level} · mốc chỉ số {statLevels}.", this);
+    }
+
+    private void ApplyStatGrowth()
+    {
+        if (playerHealth != null)
+        {
+            int baseHealth = Mathf.Max(1, playerHealth.MaxHealth - appliedHealthBonus);
+            int targetHealthBonus = Mathf.RoundToInt(baseHealth * GameplayProgressionRules.HealthPerStatLevel * statLevels);
+            int gainedHealth = targetHealthBonus - appliedHealthBonus;
+            if (gainedHealth > 0)
+            {
+                playerHealth.IncreaseMaximumHealthAndHeal(gainedHealth);
+                appliedHealthBonus = targetHealthBonus;
+            }
+        }
+
+        if (playerMovement != null)
+            playerMovement.LevelUpSpeedMultiplier = 1f + GameplayProgressionRules.MovementPerStatLevel * statLevels;
+        if (weaponAim != null)
+            weaponAim.SetProgressionDamageMultiplier(1f + GameplayProgressionRules.DamagePerStatLevel * statLevels);
+    }
 
     private void OnGUI()
     {
