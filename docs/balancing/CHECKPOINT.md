@@ -146,3 +146,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Play Mode PASS after correcting expected fresh-run baseline: Level 1 applies one existing stat milestone at Start, so reset values are HP 110/110, speed ×1.025, damage ×1.1, statLevels 1, Level 1/0 EXP, Forest phase 0.
 - Initial smoke attempt failed because it expected raw Player prefab values (100 HP / ×1). This was a test expectation error, not a gameplay defect; corrected test and reran PASS. Latest Unity source refresh `Tundra build success`, Editor.log line 47004.
 - Evidence: `evidence/Task04-05_RestartProgressionReset.txt`. No scene/prefab saved. Commit this Editor runner + evidence/docs only.
+
+## TASK-04 integration audit — live character controller boundary (2026-12-03)
+
+- Reviewed existing path only (no broad repository re-read): `CharacterProgressionTest`'s stage/UI flow binds stats into GunSkillTestArena/MeleeController/MageCombat and awards XP only from its active practice roster.
+- `GunSkillTestArena.Awake()` creates its own Player/camera/targets. `MeleeController` operates a preview actor/health and training targets. Mage runtime combat exists but normal progression setup creates/uses its own MageExperience/MageLevelProgression; integrated stats require a `CharacterProgressionTest` reference. Attaching the test manager unchanged would duplicate actors/targets and would not connect enemy-spawner kills to the class progression loop.
+- EXP owner and live normal-enemy reward are already `BalancingRunExperience` + `MageExperience`; no parallel XP logic added. Class/branch/core/passive/skill choice UI and Gun/Melee/Mage live control are still INCOMPLETE. This is not Boss-blocked. Next work requires a focused integration seam that accepts the live Player and `EnemySpawner` enemies while preserving standalone practice scenes.
+- TASK-05 timer/spawn data remains PASS within existing evidence; 480s farm was not rerun because no timer logic changed. Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY; Elite prefab remains absent/unverified.
+- Updated evidence links: `evidence/Task04-05_StatGrowthSmoke.txt`, `evidence/Task04-05_RestartProgressionReset.txt`. Latest Unity refresh/Play Mode restart smoke PASS; no gameplay scene/prefab changed.
