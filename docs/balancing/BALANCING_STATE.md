@@ -546,3 +546,11 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - This verifies progression stages/cards, queue pause/resume and unlock state only. It does not verify mouse UI input, Q/E/R casts/effects/cooldowns, Mage/Melee skill branches, kill-earned pacing, or wave timer freeze. Mark those **Needs verification**.
 - Evidence: `evidence/Task04-05_ProgressionChoiceSmoke.txt`; scene was not saved. A prior Edit Mode invocation was rejected by the test guard; the subsequent Play Mode run passed.
 - TASK-04/05 remain in progress; Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.
+
+### TASK-04/05 continuation — Mage XP class bonus verification (2026-12-03)
+
+- Editor-only smoke on `BalancingTest.unity` selected Mage/Hỏa through the existing Level 4 choice and observed `MageExperience.ExperienceMultiplier = 1.2`, equal to the existing `GameplayProgressionRules` Mage bonus (`+20%`). Play Mode log: `[Mage XP Bonus Smoke] PASS; level=4; mageMultiplier=1.2; expected=1.2; branch=Hỏa; XP was synthetic, not kill-earned.` Full evidence: `evidence/Task04-05_MageXpBonusSmoke.txt`.
+- This supersedes earlier notes that the Mage bonus was entirely unverified, but only for class/branch selection applying the expected multiplier. EXP gained from a real spawned-enemy kill while Mage is selected and the impact on level pacing remain **Needs verification**.
+- Compile verification: Unity Editor `Tundra build success` at Editor.log line 57134 after correcting the Editor-only harness. Earlier failed compile lines are historical; no new C# compile error was present at the successful build. No gameplay scene/prefab was saved or changed.
+- Code/evidence commit: `29bc065a` (`test(balance): verify mage experience bonus`).
+- Owned TASK-04/05 work continues. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; ordinary farm/spawn configuration and the verified 480s farm remain valid. Focus next on Melee lifesteal and the selected-player progression lifecycle; do not repeat the 480s run unless farm timer behavior changes.

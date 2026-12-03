@@ -216,3 +216,14 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Evidence: `evidence/Task04-05_ProgressionChoiceSmoke.txt`. BalancingTest Play Mode was stopped without saving.
 - A first invocation in Edit Mode was correctly rejected by the hook; this was a test invocation error, not a gameplay failure. The subsequent Play Mode run passed.
 - Next: test real skill casts and selected Mage/Melee branches; verify actual wave timer freeze, map transition persistence, Mage XP multiplier, and Melee lifesteal. Keep using existing regression/timer evidence unless related logic changes.
+
+### TASK-04 micro-task — Mage EXP bonus smoke (2026-12-03)
+
+- Resumed from the existing BalancingTest Editor harness; verified branch `codex/task-04-05-exp-map-integration` and kept unrelated dirty teammate files unstaged.
+- Unity Editor 6000.3.25f1 compiled the corrected Editor harness successfully (`Tundra build success`, Editor.log line 57134). Earlier transient compile errors in that log predate the successful build.
+- BalancingTest Play Mode PASS: selected Mage and Hỏa through the existing Level 4 progression choice, then observed `MageExperience.ExperienceMultiplier=1.2`, matching `1 + GameplayProgressionRules.MageBonusXpAtSelection` (`1.2`). Evidence: `evidence/Task04-05_MageXpBonusSmoke.txt`; runtime log line 57833.
+- XP was synthetic to open Level 4 selection. This verifies selection applies the Mage multiplier and resumes the existing choice flow; it does **not** verify multiplier application to real kill-earned XP or measured level pacing.
+- Editor-only test hook and evidence committed as `29bc065a` (`test(balance): verify mage experience bonus`). No scene/prefab/runtime gameplay values changed or saved.
+- Update: older TASK-04 entries that list Mage bonus as wholly unverified are superseded for selection-to-multiplier application only. Real enemy XP multiplication remains **Needs verification**.
+- Current dirty teammate-owned files remain unstaged: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md`, and `evidence/CombatBalance_baseline_skills.csv`.
+- Next focused work: verify Melee lifesteal, then selected-character map persistence/restart and timer pause/resume. Reuse the committed 480s farm and 120-check GameScene regression unless relevant logic changes.
