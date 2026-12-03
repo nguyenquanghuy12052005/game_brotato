@@ -307,3 +307,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - A separate per-key desktop input attempt on Mage/Hỏa did not yield an unambiguous cooldown/effect observation; it is recorded as **Needs verification**, not a gameplay failure: `evidence/Task04-05_KeyboardInput_Attempt.txt`.
 - Latest owned commit: `e33a140c test(balance): verify Mage QER casts in Play Mode`. Branch: `codex/task-04-05-exp-map-integration`.
 - Unrelated teammate working-tree files remain untouched and unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+
+## TASK-04 micro-task — Mage Q/E/R Input System event route (2026-12-03)
+
+- Resumed the isolated Editor-only input smoke already in progress. Unity 6000.3.25f1 compiled the harness successfully (`Tundra build success`, Editor.log line 67849).
+- BalancingTest Play Mode **PASS** for Mage/Hỏa at Level 40: separately queued synthetic Q/E/R Input System key-down events and passed them through the existing `CharacterProgressionTest.Update`; Q=5.00s, E=5.00s, R=12.00s cooldown start. Result: `evidence/Task04-05_MageQERInputEventSmoke.txt`, Editor.log line 68276.
+- Unity Console filtered to the result showed zero errors; one overall warning was present and not attributed to this smoke. Unity returned to Edit Mode without saving the scene.
+- This closes the isolated input-event route check for Mage/Hỏa, not physical keyboard delivery, effects, cooldown completion, other Mage elements, Gun/Melee branches, or sustained combat. Editor-only runner changes only; no runtime code or serialized gameplay value changed.
+- Verified referenced commits `8d819e24` (480-second farm run) and `1db6aaa6` (farm evidence); reuse them, do not rerun while timer logic is unchanged. Current branch remains `codex/task-04-05-exp-map-integration`. Teammate dirty files remain untouched and unstaged.

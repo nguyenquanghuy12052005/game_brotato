@@ -4,6 +4,8 @@ using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 
 public static class BalancingTestCharacterIntegrationSetup
@@ -24,6 +26,76 @@ public static class BalancingTestCharacterIntegrationSetup
     private static MageUltimate mageSkillSmokeUltimate;
     private static bool mageSkillSmokeQ, mageSkillSmokeE, mageSkillSmokeR;
     private static float mageSkillSmokeQCooldown, mageSkillSmokeECooldown;
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Mage QER Input Event Smoke (Play Mode)")]
+    private static void RunMageQerInputEventSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo pathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        FieldInfo skillsField = typeof(CharacterProgressionTest).GetField("skills", flags);
+        FieldInfo mageField = typeof(CharacterProgressionTest).GetField("mage", flags);
+        FieldInfo ultimateField = typeof(CharacterProgressionTest).GetField("mageUltimate", flags);
+        MethodInfo updateMethod = typeof(CharacterProgressionTest).GetMethod("Update", flags);
+        if (progression == null || pathField?.GetValue(progression)?.ToString() != "Mage" ||
+            skillsField?.GetValue(progression) is not int[] skills || skills.Length < 3 ||
+            skills[0] < 0 || skills[1] < 0 || skills[2] < 0 || updateMethod == null ||
+            mageField?.GetValue(progression) is not MageCombat mage ||
+            ultimateField?.GetValue(progression) is not MageUltimate ultimate || Keyboard.current == null)
+        {
+            Debug.LogError("[Mage QER Input Event Smoke] BLOCKED: cần Mage Level 40, Q/E/R đã chọn, queue đóng và Keyboard.current.");
+            return;
+        }
+
+        MethodInfo remainingMethod = typeof(MageCombat).GetMethod("IntegratedStarterRemaining", flags);
+        PropertyInfo orbProperty = typeof(MageUltimate).GetProperty("IsChargingOrb", flags);
+        if (remainingMethod == null || orbProperty == null)
+        {
+            Debug.LogError("[Mage QER Input Event Smoke] BLOCKED: không tìm thấy API cooldown hiện có.");
+            return;
+        }
+
+        InputSettings.UpdateMode previousMode = InputSystem.settings.updateMode;
+        float qBefore = (float)remainingMethod.Invoke(mage, new object[] { skills[0] });
+        float eBefore = (float)remainingMethod.Invoke(mage, new object[] { skills[1] });
+        try
+        {
+            InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            SendKeyboardKey(Key.Q, progression, updateMethod);
+            float qCooldown = (float)remainingMethod.Invoke(mage, new object[] { skills[0] }) - qBefore;
+            SendKeyboardKey(Key.E, progression, updateMethod);
+            float eCooldown = (float)remainingMethod.Invoke(mage, new object[] { skills[1] }) - eBefore;
+            SendKeyboardKey(Key.R, progression, updateMethod);
+            bool rAccepted = ultimate.Remaining > 0f || (bool)orbProperty.GetValue(ultimate);
+            bool passed = qCooldown > 0f && eCooldown > 0f && rAccepted;
+            Debug.Log($"[Mage QER Input Event Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                      $"QCooldown={qCooldown:0.00}; ECooldown={eCooldown:0.00}; " +
+                      $"RRemaining={ultimate.Remaining:0.00}; ROrbCharging={(bool)orbProperty.GetValue(ultimate)}; " +
+                      "synthetic Input System key-down events passed through CharacterProgressionTest.Update in Play Mode.");
+        }
+        finally
+        {
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+            InputSystem.Update();
+            InputSystem.settings.updateMode = previousMode;
+        }
+    }
+
+    private static void SendKeyboardKey(Key key, CharacterProgressionTest progression, MethodInfo updateMethod)
+    {
+        Keyboard keyboard = Keyboard.current;
+        InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+        InputSystem.Update();
+        updateMethod.Invoke(progression, null);
+        InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+        InputSystem.Update();
+    }
 
     [MenuItem("Tools/Brotato/Run Balancing Test Upgrade Timer Pause Smoke (Play Mode)")]
     private static void RunUpgradeTimerPauseSmoke()
