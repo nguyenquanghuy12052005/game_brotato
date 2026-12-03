@@ -297,6 +297,131 @@ public static class BalancingTestCharacterIntegrationSetup
         return xpPerHp != null ? (float)xpPerHp.GetRawConstantValue() : 0f;
     }
 
+    [MenuItem("Tools/Brotato/Run Balancing Test Melee Lifesteal Smoke (Play Mode)")]
+    private static void RunMeleeLifestealSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        EnemySpawner enemySpawner = Object.FindFirstObjectByType<EnemySpawner>();
+        if (progression == null || experience == null || enemySpawner == null)
+        {
+            Debug.LogError("Melee lifesteal smoke thiếu progression hoặc EnemySpawner.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo activeChoiceLevelField = typeof(CharacterProgressionTest).GetField("activeChoiceLevel", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        FieldInfo meleeField = typeof(CharacterProgressionTest).GetField("melee", flags);
+        FieldInfo liveTargetsField = typeof(CharacterProgressionTest).GetField("liveTargets", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        MethodInfo bindEnemiesMethod = typeof(CharacterProgressionTest).GetMethod("BindLiveEnemies", flags);
+        MethodInfo ownedEnemiesMethod = typeof(EnemySpawner).GetMethod("GetOwnedEnemies", BindingFlags.Instance | BindingFlags.Public);
+        if (choosingField == null || activeChoiceLevelField == null || cardsField == null || meleeField == null ||
+            liveTargetsField == null || chooseMethod == null || bindEnemiesMethod == null || ownedEnemiesMethod == null)
+        {
+            Debug.LogError("Melee lifesteal smoke không tìm thấy API progression/roster hiện có.");
+            return;
+        }
+
+        int awards = 0;
+        while (experience.Level < 4 && awards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+        IList cards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) || cards == null)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: Level 4 class choice did not open.");
+            return;
+        }
+
+        object meleeCard = null;
+        foreach (object card in cards)
+            if ((int)card.GetType().GetField("Choice", flags).GetValue(card) == 1) { meleeCard = card; break; }
+        if (meleeCard == null)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: Melee class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { meleeCard });
+        cards = cardsField.GetValue(progression) as IList;
+        if (cards == null || cards.Count == 0 || !(bool)choosingField.GetValue(progression) ||
+            (int)activeChoiceLevelField.GetValue(progression) != 4)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: Melee branch choice did not open.");
+            return;
+        }
+        string branchName = (string)cards[0].GetType().GetField("Name", flags).GetValue(cards[0]);
+        chooseMethod.Invoke(progression, new[] { cards[0] });
+
+        MeleeController melee = meleeField.GetValue(progression) as MeleeController;
+        FieldInfo healthField = typeof(MeleeController).GetField("integratedPlayerHealth", flags);
+        PlayerHealth playerHealth = healthField?.GetValue(melee) as PlayerHealth;
+        if (melee == null || playerHealth == null || playerHealth.CurrentHealth <= 0)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: Melee live PlayerHealth not bound.");
+            return;
+        }
+        playerHealth.SetDamageEnabled(false);
+        FieldInfo currentHealthField = typeof(PlayerHealth).GetField("currentHealth", flags);
+        currentHealthField?.SetValue(playerHealth, playerHealth.MaxHealth - 40);
+
+        bindEnemiesMethod.Invoke(progression, new object[] { true });
+        EnemyHealth[] spawned = ownedEnemiesMethod.Invoke(enemySpawner, null) as EnemyHealth[];
+        EnemyHealth target = null;
+        if (spawned != null)
+            foreach (EnemyHealth candidate in spawned)
+                if (candidate != null && candidate.CurrentHealth > 0 && candidate.gameObject.activeInHierarchy)
+                {
+                    target = candidate;
+                    break;
+                }
+        if (target == null)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: no living owned spawn to hit.");
+            return;
+        }
+
+        System.Type targetType = typeof(MeleeController).GetNestedType("PreviewTarget", BindingFlags.NonPublic);
+        object previewTarget = targetType != null ? System.Activator.CreateInstance(targetType, true) : null;
+        FieldInfo liveEnemyField = targetType?.GetField("LiveEnemy", BindingFlags.Instance | BindingFlags.Public);
+        FieldInfo rendererField = targetType?.GetField("Renderer", BindingFlags.Instance | BindingFlags.Public);
+        MethodInfo damageMethod = typeof(MeleeController).GetMethod("ApplyTrainingDamage", flags);
+        PropertyInfo lifeStealProperty = typeof(CharacterProgressionTest).GetProperty("LifeSteal", flags);
+        if (previewTarget == null || liveEnemyField == null || rendererField == null || damageMethod == null ||
+            lifeStealProperty == null || currentHealthField == null)
+        {
+            Debug.LogError("[Melee Lifesteal Smoke] FAIL: live melee damage test seam unavailable.");
+            return;
+        }
+        liveEnemyField.SetValue(previewTarget, target);
+        rendererField.SetValue(previewTarget, target.GetComponentInChildren<SpriteRenderer>());
+
+        float lifeSteal = (float)lifeStealProperty.GetValue(progression);
+        int playerHpBefore = playerHealth.CurrentHealth;
+        int enemyHpBefore = target.CurrentHealth;
+        damageMethod.Invoke(melee, new object[] { previewTarget, 20f, 0 });
+        int actualDamage = enemyHpBefore - target.CurrentHealth;
+        int healExpected = Mathf.FloorToInt(actualDamage * lifeSteal);
+        int healed = playerHealth.CurrentHealth - playerHpBefore;
+        bool activeRoster = System.Array.IndexOf(liveTargetsField.GetValue(progression) as EnemyHealth[], target) >= 0;
+        bool passed = activeRoster && actualDamage > 0 && lifeSteal > 0f && healed == healExpected && healed > 0;
+        Debug.Log($"[Melee Lifesteal Smoke] {(passed ? "PASS" : "FAIL")}; branch={branchName}; " +
+                  $"lifeSteal={lifeSteal:0.###}; damage={actualDamage}; expectedHeal={healExpected}; " +
+                  $"actualHeal={healed}; enemyHp={enemyHpBefore}->{target.CurrentHealth}; " +
+                  $"playerHp={playerHpBefore}->{playerHealth.CurrentHealth}; activeRoster={activeRoster}; " +
+                  "damage method invoked by Editor harness; no input/animation timing asserted.");
+    }
+
     private static void AdvanceProgression(int targetLevel)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
