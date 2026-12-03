@@ -19,3 +19,10 @@ Not verified in these observations:
 An attempted GameScene CombatRegression while BalancingTest was active failed at its first scene precondition (expected managers/player/camera-follow in the saved GameScene). This is an invalid invocation, not a gameplay regression result. Do not treat it as PASS or FAIL for GameScene behavior.
 
 Unity log showed a successful Tundra script build at Editor.log line 50927 before the final Melee lifesteal guard edit. A subsequent Asset Refresh did not produce a new compile result. Compile after that final edit remains Needs verification.
+
+
+Follow-up after the live-roster fix (2026-12-03):
+- Root cause confirmed: live enemies were children of the configured Enemies parent, not EnemySpawner itself. The first Melee run had no targets and no kill EXP; this result is superseded by the post-fix run.
+- In post-fix BalancingTest Play Mode, Melee/Sát thủ visibly hit spawned enemies, earned kill EXP to progress beyond the synthetic L15 start, opened another passive choice, and used Q (Âm Bộ Trảm) with visible effect and a 16 damage indicator.
+- Runtime-only Player damage disable was active for the queue/target observation; HP survival and lifesteal healing are not verified. HP maximum grew with stat milestones, so those gains do not prove lifesteal.
+- See Task04-05_GameScene_Regression_LiveRosterFix.txt: GameScene regression 120/120 PASS, ALL CHECKS PASSED, 0 runtime errors.

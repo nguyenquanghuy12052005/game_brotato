@@ -185,3 +185,14 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - GameScene regression invocation failed its first precondition because BalancingTest was active; no gameplay conclusion. The prior 120/120 GameScene result predates these bind hooks. Rerun only with GameScene active.
 - No 480-second timer run repeated. No GameScene/Gameplay/Magical or prefab saved. Teammate dirty MageCombat null-check, lockfile, Unity version, docs/STATE, CSV, and incidental TimeManager must not be staged.
 - Next microtask: verify compile and live Melee combat in BalancingTest; retain all current test evidence and avoid redoing established timer tests.
+
+## TASK-04 continuation checkpoint — Melee live roster fix
+
+- Root cause: the live binder queried child `EnemyHealth` components on `EnemySpawner`, but spawned enemies are children of sibling root `Enemies` referenced by the spawner's `enemiesParent`; Melee therefore had no live targets. No damage/stat deficiency caused the observed no-hit run.
+- Fix committed next as its own code micro-task: add `EnemySpawner.GetOwnedEnemies()` sourced from `enemiesParent`; use it in `CharacterProgressionTest.BindLiveEnemies`.
+- Compile PASS after Assets > Refresh, Editor.log line 52276; no C# errors. Recurring unrelated Unity Pipeline warning: Editor not running automated.
+- Play Mode PASS partial: Melee/Sát thủ now visibly hit live spawned Brown enemies; kill XP advanced beyond synthetic L15 and triggered later upgrade choices; Q displayed an effect and 16 damage. Runtime-only damage disable was used to protect the actor during queue setup.
+- Needs verification: controlled lifesteal heal, exact repeated basic damage and skill timing, E/R at L28/L40, Mage XP multiplier, pause timer, map persistence after selection, and selected-character restart. Damage/win rate not tested.
+- GameScene regression **120/120 PASS**, no runtime errors, after the roster fix; evidence in `evidence/Task04-05_GameScene_Regression_LiveRosterFix.txt`. No GameScene changes saved.
+- The 480s farm evidence is reused. Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY and does not block remaining TASK-04/05.
+- Next: commit code + regression output; then update this checkpoint with the commit. Continue with controlled lifesteal / unlock checks without broad reruns.
