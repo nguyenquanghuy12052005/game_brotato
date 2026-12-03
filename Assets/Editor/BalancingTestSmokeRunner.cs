@@ -298,6 +298,80 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError($"[Melee Live Enemy Compatibility] FAIL: {details}");
     }
 
+    [MenuItem("Tools/Brotato/Run Live Player Rebind Smoke")]
+    private static void RunLivePlayerRebindSmoke()
+    {
+        if (EditorApplication.isPlaying)
+        {
+            Debug.LogError("Live player rebind smoke must run in Edit Mode.");
+            return;
+        }
+
+        Time.timeScale = 1f;
+        GameObject root = new GameObject("Transient Live Player Rebind Smoke");
+        GameObject enemies = new GameObject("Transient Spawned Enemy Roster");
+        GameObject playerA = new GameObject("Transient Player A");
+        GameObject playerB = new GameObject("Transient Player B");
+        GameObject enemyObject = new GameObject("Transient Chaser");
+        GameObject rangedObject = new GameObject("Transient Ranged Chaser");
+        GameObject cameraObject = new GameObject("Transient Spawn Camera");
+        try
+        {
+            PlayerHealth healthA = playerA.AddComponent<PlayerHealth>();
+            PlayerHealth healthB = playerB.AddComponent<PlayerHealth>();
+            GameManager game = root.AddComponent<GameManager>();
+            game.BindPlayerHealth(healthB);
+            healthA.TakeDamage(100);
+            bool oldPlayerIgnored = game.IsPlaying && healthA.CurrentHealth == 0;
+            healthB.TakeDamage(100);
+            bool newPlayerObserved = game.State == GameManager.GameState.GameOver;
+
+            enemies.transform.position = Vector3.zero;
+            enemyObject.transform.SetParent(enemies.transform);
+            Rigidbody2D meleeBody = enemyObject.AddComponent<Rigidbody2D>();
+            meleeBody.gravityScale = 0f;
+            EnemyController melee = enemyObject.AddComponent<EnemyController>();
+            rangedObject.transform.SetParent(enemies.transform);
+            Rigidbody2D rangedBody = rangedObject.AddComponent<Rigidbody2D>();
+            rangedBody.gravityScale = 0f;
+            EnemyRangedMovement ranged = rangedObject.AddComponent<EnemyRangedMovement>();
+            Camera spawnCamera = cameraObject.AddComponent<Camera>();
+            EnemySpawner spawner = root.AddComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemiesParent", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(spawner, enemies.transform);
+            EnemyHealth enemyHealth = enemyObject.AddComponent<EnemyHealth>();
+            enemyHealth.InitializeHealth(42, 7);
+            spawner.BindPlayerActor(playerB.transform, spawnCamera);
+
+            Transform meleeTarget = (Transform)typeof(EnemyController)
+                .GetField("target", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(melee);
+            Transform rangedTarget = (Transform)typeof(EnemyRangedMovement)
+                .GetField("target", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ranged);
+            bool chasersRebound = meleeTarget == playerB.transform && rangedTarget == playerB.transform;
+            bool enemyStatsPreserved = enemyHealth.MaxHealth == 42 && enemyHealth.ExperienceReward == 7;
+            bool passed = oldPlayerIgnored && newPlayerObserved && chasersRebound && enemyStatsPreserved;
+            string details = $"oldHealthIgnored={oldPlayerIgnored}, newHealthObserved={newPlayerObserved}, " +
+                $"meleeAndRangedRetargeted={chasersRebound}, enemyStatsPreserved={enemyStatsPreserved}.";
+            if (passed) Debug.Log("[Live Player Rebind] PASS: " + details);
+            else Debug.LogError("[Live Player Rebind] FAIL: " + details);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"[Live Player Rebind] FAIL: {exception.GetType().Name}: {exception.Message}");
+        }
+        finally
+        {
+            Time.timeScale = 1f;
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(enemies);
+            Object.DestroyImmediate(playerA);
+            Object.DestroyImmediate(playerB);
+            Object.DestroyImmediate(enemyObject);
+            Object.DestroyImmediate(rangedObject);
+            Object.DestroyImmediate(cameraObject);
+        }
+    }
+
     [MenuItem("Tools/Brotato/Run Balancing Test Map Flow Smoke (Play Mode)")]
     private static void RunMapFlowSmoke()
     {

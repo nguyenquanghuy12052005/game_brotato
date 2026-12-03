@@ -74,6 +74,21 @@ public class EnemySpawner : MonoBehaviour
 
     public void BindGameManager(GameManager manager) => gameManager = manager;
 
+    // Character selection in the isolated BalancingTest may switch actors during a run.
+    // Rebind pursuit targets without reinitializing enemy health or wave statistics.
+    public void BindPlayerActor(Transform target, Camera cameraOverride = null)
+    {
+        if (target == null) return;
+        player = target;
+        if (cameraOverride != null) gameplayCamera = cameraOverride;
+
+        if (enemiesParent == null) return;
+        foreach (EnemyController enemy in enemiesParent.GetComponentsInChildren<EnemyController>())
+            if (enemy != null) enemy.SetTarget(player);
+        foreach (EnemyRangedMovement enemy in enemiesParent.GetComponentsInChildren<EnemyRangedMovement>())
+            if (enemy != null) enemy.SetTarget(player);
+    }
+
     public void StopSpawning() => settings = null;
 
     public void ResetMapTelemetry()

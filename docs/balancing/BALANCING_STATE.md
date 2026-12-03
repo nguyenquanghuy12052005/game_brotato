@@ -499,3 +499,11 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - The reference scene `CharacterProgressionTest.unity` and `GameplayCharacterSelectionSetup` copy the practice actor roots into `Gameplay` and disable Gameplay's stock Player; that is a different scene architecture and cannot simply be copied into the GameScene-derived BalancingTest without resolving PlayerHealth/GameManager/EnemySpawner ownership and avoiding duplicate actors.
 - This is an implementation gap in the owned TASK-04 live character integration, not a Boss/Elite dependency. No scene or source was changed during this audit. Avoid claiming the class selection/upgrade loop is integrated. Next implementation must give the existing actor controllers an explicit live Player/enemy binding (preserving their standalone practice mode), and then route the existing `MageExperience`/choice queue to that single owner. Verify this in BalancingTest before declaring PASS.
 - `docs/STATE.md` remains dirty with teammate-owned edits and was not modified.
+
+### TASK-04 micro-task — dynamic selected-player binding API (2026-12-03)
+
+- Added `EnemySpawner.BindPlayerActor(Transform, Camera)` to update spawn framing and retarget existing melee/ranged enemies without re-running `ConfigureEnemy`, so current HP, EXP reward, speed and phase damage remain untouched.
+- Added `GameManager.BindPlayerHealth(PlayerHealth)` to move the Game Over event subscription from the old actor to the currently selected actor.
+- Unity Edit Mode smoke PASS: old actor death ignored after rebind; selected actor death ended the round; melee/ranged enemies retargeted; existing enemy stayed at 42 HP / 7 EXP reward. Evidence: `evidence/Task04-05_LivePlayerRebind.txt`.
+- Compile/refresh PASS immediately before smoke (`Tundra build success`, Editor.log line 47994). This proves binding APIs in isolation, not character selection or live gameplay integration; those remain Needs verification.
+- No scenes/prefabs changed. Teammate dirty files remain unstaged and untouched.

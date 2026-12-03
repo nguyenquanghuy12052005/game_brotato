@@ -168,3 +168,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Do not copy the roots into BalancingTest and call that integrated: `GameplayCharacterSelectionSetup` is designed for Gameplay and disables its stock Player. BalancingTest needs an explicit live actor/roster seam while preserving practice mode and the single `MageExperience` owner.
 - TASK-04 remains incomplete and this integration gap is actionable within TASK-04A/B, not an external Boss dependency. Do not mark class selection, upgrades, skills, or pause/resume as PASS until an actual BalancingTest run proves them.
 - Melee adapter compatibility implementation/evidence is committed as `379762dc`. No other changes made by this audit. Teammate-owned dirty `docs/STATE.md` remains untouched.
+
+## TASK-04 continuation checkpoint — selected-player binding API
+
+- Implemented dynamic runtime handoff methods: `GameManager.BindPlayerHealth` transfers the death event subscription; `EnemySpawner.BindPlayerActor` changes future spawn references and updates existing melee/ranged targets without resetting enemy stats.
+- Unity Edit Mode smoke PASS; evidence `evidence/Task04-05_LivePlayerRebind.txt`. Test proves the methods in isolation but not yet called by character selection in BalancingTest.
+- Compile refresh PASS (`Tundra build success`, Editor.log line 47994). No scene/prefab changes; teammate files were not staged.
+- Next: expose active actor Transform, PlayerHealth and camera from each existing character controller; call both bind methods on run start/path selection and verify the resulting live spawn/health behavior in BalancingTest.

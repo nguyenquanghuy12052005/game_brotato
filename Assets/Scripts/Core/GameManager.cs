@@ -22,6 +22,14 @@ public class GameManager : MonoBehaviour
     private WeaponAim[] weapons;
     private bool[] weaponsWereEnabled;
 
+    public void BindPlayerHealth(PlayerHealth selectedPlayerHealth)
+    {
+        if (selectedPlayerHealth == null || playerHealth == selectedPlayerHealth) return;
+        if (playerHealth != null) playerHealth.Died -= GameOver;
+        playerHealth = selectedPlayerHealth;
+        if (isActiveAndEnabled) playerHealth.Died += GameOver;
+    }
+
     private void Awake()
     {
         Time.timeScale = 1f;
