@@ -88,4 +88,4 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Regression compatibility: `CombatRegression` on unchanged GameScene passed 120/120 checks with no runtime errors; output saved as `evidence/Task04-05_GameScene_CombatRegression.txt`.
 - Files changed in our scope: BalancingTest scene; GameManager/MapManager/WaveManager/EnemySpawner/EnemyHealth/EnemyProjectile/EnemyRangedAttack; new BalancingRunExperience; Editor scene setup/smoke runners; BALANCING_STATE and this checkpoint. Preserve dirty teammate files listed in BALANCING_STATE.
 - Implementation micro-task committed: `73a003db` (`feat(balance): integrate xp and map phases in test scene`). Scene plus runtime/editor scripts and `.meta` files are committed together so the isolated scene never points at missing scripts in a commit.
-- Documentation/evidence micro-task is the remaining commit for this checkpoint.
+- Documentation/evidence committed: `210421ff` (`docs(balance): record task04-05 smoke checkpoint`).
