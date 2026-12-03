@@ -18,6 +18,12 @@ public static class BalancingTestCharacterIntegrationSetup
     private static CharacterProgressionTest timerPauseProgression;
     private static bool selectedRestartSmokePending;
     private static double selectedRestartDeadline;
+    private static bool mageSkillSmokePending;
+    private static double mageSkillSmokeDeadline;
+    private static CharacterProgressionTest mageSkillSmokeProgression;
+    private static MageUltimate mageSkillSmokeUltimate;
+    private static bool mageSkillSmokeQ, mageSkillSmokeE, mageSkillSmokeR;
+    private static float mageSkillSmokeQCooldown, mageSkillSmokeECooldown;
 
     [MenuItem("Tools/Brotato/Run Balancing Test Upgrade Timer Pause Smoke (Play Mode)")]
     private static void RunUpgradeTimerPauseSmoke()
@@ -170,6 +176,81 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"Q/E/R={skills[0]}/{skills[1]}/{skills[2]}; choices={processedChoices}; " +
                   $"pausedAtEveryChoice={pausedAtEveryChoice}; queueCleared={queueCleared}; " +
                   "XP was synthetic, not kill-earned.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Selected Mage QER Cast Smoke (Play Mode)")]
+    private static void RunSelectedMageQerCastSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo pathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        FieldInfo skillsField = typeof(CharacterProgressionTest).GetField("skills", flags);
+        FieldInfo mageField = typeof(CharacterProgressionTest).GetField("mage", flags);
+        FieldInfo ultimateField = typeof(CharacterProgressionTest).GetField("mageUltimate", flags);
+        MethodInfo castMethod = typeof(CharacterProgressionTest).GetMethod("TryCast", flags);
+        if (progression == null || pathField?.GetValue(progression)?.ToString() != "Mage" ||
+            skillsField?.GetValue(progression) is not int[] skills || skills.Length < 3 ||
+            skills[0] < 0 || skills[1] < 0 || skills[2] < 0 || castMethod == null ||
+            mageField?.GetValue(progression) is not MageCombat mage ||
+            ultimateField?.GetValue(progression) is not MageUltimate ultimate)
+        {
+            Debug.LogError("[Mage QER Cast Smoke] BLOCKED: cần Mage đạt Level 40, có Q/E/R đã chọn và queue đã đóng.");
+            return;
+        }
+
+        MethodInfo remainingMethod = typeof(MageCombat).GetMethod("IntegratedStarterRemaining", flags);
+        if (remainingMethod == null)
+        {
+            Debug.LogError("[Mage QER Cast Smoke] BLOCKED: không đọc được cooldown starter tích hợp.");
+            return;
+        }
+
+        float qBefore = (float)remainingMethod.Invoke(mage, new object[] { skills[0] });
+        mageSkillSmokeQ = (bool)castMethod.Invoke(progression, new object[] { 0 });
+        mageSkillSmokeQCooldown = (float)remainingMethod.Invoke(mage, new object[] { skills[0] }) - qBefore;
+        float eBefore = (float)remainingMethod.Invoke(mage, new object[] { skills[1] });
+        mageSkillSmokeE = (bool)castMethod.Invoke(progression, new object[] { 1 });
+        mageSkillSmokeECooldown = (float)remainingMethod.Invoke(mage, new object[] { skills[1] }) - eBefore;
+        mageSkillSmokeR = (bool)castMethod.Invoke(progression, new object[] { 2 });
+        mageSkillSmokeProgression = progression;
+        mageSkillSmokeUltimate = ultimate;
+        mageSkillSmokeDeadline = EditorApplication.timeSinceStartup + 0.5d;
+        mageSkillSmokePending = true;
+        EditorApplication.update -= TickSelectedMageQerCastSmoke;
+        EditorApplication.update += TickSelectedMageQerCastSmoke;
+    }
+
+    private static bool ReadMageUltimateOrbCharging(MageUltimate ultimate)
+    {
+        PropertyInfo property = typeof(MageUltimate).GetProperty("IsChargingOrb", BindingFlags.Instance | BindingFlags.NonPublic);
+        return ultimate != null && property?.GetValue(ultimate) is bool charging && charging;
+    }
+
+    private static void TickSelectedMageQerCastSmoke()
+    {
+        if (!mageSkillSmokePending || EditorApplication.timeSinceStartup < mageSkillSmokeDeadline) return;
+        mageSkillSmokePending = false;
+        EditorApplication.update -= TickSelectedMageQerCastSmoke;
+        bool orbCharging = ReadMageUltimateOrbCharging(mageSkillSmokeUltimate);
+        bool ultimateCooldownStarted = mageSkillSmokeUltimate != null &&
+            (mageSkillSmokeUltimate.Remaining > 0f || orbCharging);
+        bool passed = EditorApplication.isPlaying && mageSkillSmokeProgression != null &&
+            mageSkillSmokeQ && mageSkillSmokeE && mageSkillSmokeR &&
+            mageSkillSmokeQCooldown > 0f && mageSkillSmokeECooldown > 0f && ultimateCooldownStarted;
+        Debug.Log($"[Mage QER Cast Smoke] {(passed ? "PASS" : "FAIL")}; " +
+                  $"Q={mageSkillSmokeQ}; QCooldown={mageSkillSmokeQCooldown:0.00}; " +
+                  $"E={mageSkillSmokeE}; ECooldown={mageSkillSmokeECooldown:0.00}; " +
+                  $"R={mageSkillSmokeR}; RRemaining={mageSkillSmokeUltimate?.Remaining:0.00}; " +
+                  $"orbCharging={orbCharging}; " +
+                  "invoked existing integrated TryCast path in Play Mode; synthetic XP/choices are not kill-earned.");
+        mageSkillSmokeProgression = null;
+        mageSkillSmokeUltimate = null;
     }
 
     [MenuItem("Tools/Brotato/Run Balancing Test Mage XP Bonus Smoke (Play Mode)")]

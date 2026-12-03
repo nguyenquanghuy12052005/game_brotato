@@ -291,3 +291,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Sent Q/E/R with GameView focused. Effects were visible after the combined inputs, but the HUD still showed skills ready and the inputs were not isolated; individual cast/effect/damage/cooldown remain **Needs verification**.
 - Console showed 0 errors / 0 warnings at observation. Play Mode was stopped without saving. Evidence: `evidence/Task04-05_Progression_UI_Input_Smoke.txt`.
 - Mouse input is now verified for class, branch, and one upgrade card only; all queue cards and all class/skill branches are not claimed as manually clicked. Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**.
+
+## TASK-04 checkpoint — integrated Mage Q/E/R cast (2026-12-03)
+
+- Added an Editor-only smoke that invokes the existing `CharacterProgressionTest.TryCast` path and measures the existing Mage cooldowns. No runtime gameplay source or serialized values were changed.
+- BalancingTest Play Mode **PASS** for the selected Mage/Hỏa branch at Level 40: Q/E/R each returned accepted; Q and E cooldown delta were 5.00s each; R had 11.49s remaining 0.5s after invocation. Console output is preserved in `evidence/Task04-05_MageQERCastSmoke.txt`.
+- Mage class/branch selection and synthetic Level 40 choices set up the case. This proves one integrated Mage branch's method path and cooldown start only. Keyboard binding, measured combat effect/damage, cooldown completion, other Mage elements, Gun/Melee branches and sustained combat remain **Needs verification**.
+- Unity compile passed (`Tundra build success`, Editor.log). Play Mode stopped without saving. Boss stays **OUT OF SCOPE / EXTERNAL DEPENDENCY**.

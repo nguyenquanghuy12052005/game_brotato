@@ -609,3 +609,9 @@ The post-change GameScene regression is **Needs verification**. Unity was on Gam
 - In BalancingTest Play Mode, used GameView mouse clicks to select Mage, Hỏa, and one upgrade card. The choice UI advanced normally. Existing synthetic progression hook then completed its Level 40 queue smoke (14 choices; each paused; queue cleared). Evidence: `evidence/Task04-05_Progression_UI_Input_Smoke.txt`.
 - Q/E/R were sent in one short input sequence; effects appeared, but individual input-to-skill mapping and cooldown changes were not isolated. Mark actual Q/E/R cast/effect/damage/healing/cooldown **Needs verification**. Earlier queue and HUD unlock evidence remains valid for availability only.
 - Unity Console showed zero errors and warnings at the end of the observed run. Play Mode stopped without saving. This is not proof of all choices being manually clicked, sustained class combat, or kill-earned progression pacing.
+
+### TASK-04 — integrated Mage/Hỏa Q/E/R cast path (2026-12-03)
+
+- Added and ran a test-only Editor smoke through the existing `CharacterProgressionTest.TryCast` in BalancingTest Play Mode. Mage/Hỏa was selected through the existing UI; Level 40 and core choices were opened with synthetic EXP.
+- **PASS for this branch and code path:** Q/E/R each returned accepted; Q and E cooldowns started at 5.00s; R showed 11.49s remaining 0.5s after invocation. The GameView showed skill effects/cooldown state. Full output: `evidence/Task04-05_MageQERCastSmoke.txt`.
+- This does not validate keyboard mapping in isolation, per-target damage/healing/control, cooldown completion, all Mage elements, or any Gun/Melee branches. Those remain **Needs verification**. Compile passed and the scene was stopped without saving.
