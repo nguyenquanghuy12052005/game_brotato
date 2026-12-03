@@ -64,21 +64,132 @@ Khi sang map mới: xoá hết quái cũ, đổi bảng màu quái sang màu c�
 
 ## 5. Thứ tự xuất hiện
 
-Đợt **không tính theo giây**. Đợt kết thúc khi **giết hết quái của đợt đó**; Player chết thì thua luôn.
+**Mỗi map là MỘT đợt duy nhất.** Đợt kết thúc khi **giết hết sạch quái**; Player chết thì thua luôn. Không có đồng hồ.
 
-| Đợt | Quái của đợt (tổng số phải giết) | Mở khoá |
-|---|---|---|
-| 1 | lính thường ×12 | chỉ lính thường |
-| 2 | lính thường ×12 + cung thủ ×4 | + cung thủ |
-| 3 | lính thường ×12 + cung thủ ×4 + tinh nhuệ ×2 | + tinh nhuệ |
-| 4 | trùm (map 2/3/4) + lính thường ×6 | + trùm |
+Trong cùng một đợt:
 
-- Đợt sau giữ loại của đợt trước, chỉ thêm loại mới. Map 1 dừng ở đợt 3.
-- Số phải giết nhân theo map: map 2 ×1.3, map 3 ×1.6, map 4 ×2 (làm tròn).
-- Cap sống cùng lúc: lính 10, cung thủ 3, tinh nhuệ 3 (map 1: 2). Sinh dần theo nhịp, chết bao nhiêu thì sinh bù bấy nhiêu cho tới hết tổng số.
-- Trùm ra sau khi giết hết đợt 3 — tức cuối map.
+1. **Lính thường + cung thủ ra ngay** từ đầu, trộn lẫn với nhau.
+2. Sau **15 giây** (spawnDelay của tinh nhuệ), **tinh nhuệ mới bắt đầu ra**, lẫn với số lính/cung còn sót.
 
-Đợt 1–3 dùng đúng cơ chế wave của `WaveManager`, chỉ đổi điều kiện kết thúc từ "hết giờ" sang "giết hết quái". HUD bỏ đồng hồ, thay bằng số quái còn lại.
+### Số lượng từng map
+
+| Map | Lính thường | Cung thủ | Tinh nhuệ | Tổng phải giết |
+|---|---|---|---|---|
+| 1 — Forest (nâu) | 15 | 10 | 4 | **29** |
+| 2 — Moon (xanh) | 16 | 11 | 5 | **32** |
+| 3 — Inferno (đỏ) | 17 | 12 | 6 | **35** |
+| 4 — Tundra (trắng) | 18 | 13 | 7 | **38** |
+
+Mỗi map sau, **cả ba loại đều tăng 1 con**.
+
+### Máu từng loại
+
+**HP ghi thẳng trong prefab** (EnemyHealth.maxHealth), KHÔNG dùng enemyHealth của đợt và không có hệ số. Spawner chỉ gọi InitializeHealth(health.MaxHealth) để reset về đúng HP của prefab.
+
+| Loại | Prefab | HP | Số phát để giết |
+|---|---|---|---|
+| Lính thường | Enemy_Normal_* | 10 | 1 |
+| Cung thủ | Enemy_Bow_* | 8 | 1 |
+| **Tinh nhuệ** | Enemy_Elite_* | **300** | **30 (~6 giây)** |
+
+Player bắn 10 damage/viên, 5 viên/giây. Tinh nhuệ 300 HP nên phải bắn liên tục ~6 giây mới hạ — đủ lâu để nó áp sát và chém.
+
+Muốn đổi độ trâu: sửa Max Health trong prefab Enemy_Elite_*, không cần sửa scene.
+
+### Quái ra ở viền map
+
+Quái sinh ra **trên viền map hiện tại** (cách viền 1 unit), rồi chạy vào đánh Player.
+Không sinh theo rìa camera.
+
+Trước đây sinh theo rìa camera: khi Player đứng sát biên (X = 17) thì quái ra ở
+X ≈ 26,9 — **ngoài map** (map chỉ tới 18), trông như quái từ ngoài bay vào. Mô phỏng
+200 lần sinh: Player ở giữa thì 0/200 ra ngoài map, nhưng Player ở góc trên-phải thì
+**154/200 ra ngoài**.
+
+Sau khi sửa: 0/200 ra ngoài map ở mọi vị trí Player.
+
+`MapManager.ApplyCurrentMap()` gọi `EnemySpawner.SetMapBounds(centerX, halfWidth, halfHeight)`
+mỗi lần đổi map, nên viền sinh tự khớp map hiện tại.
+
+Nếu Player đứng sát viền khiến mọi điểm trên viền đều quá gần (dưới `minimumPlayerDistance`),
+spawner chọn điểm trên viền **xa Player nhất** thay vì bỏ qua — nếu bỏ qua thì quái
+không bao giờ sinh đủ và đợt bị kẹt.
+
+### Quái đi vòng qua núi đá
+
+`EnemySteering.MoveAvoiding()` dùng chung cho `EnemyController` (lính, tinh nhuệ)
+và `EnemyRangedMovement` (cung thủ). Quái dùng `MovePosition` nên Unity không tự
+chặn khi đụng tường — phải tự né.
+
+Thứ tự xử lý:
+
+1. Đang lọt trong đá → đẩy ra ngoài trước.
+2. Đi thẳng được → đi thẳng tới đích.
+3. Bị chặn → tìm **4 góc** của khối đá đang chắn, chọn góc có tổng đường
+   `quái→góc + góc→đích` ngắn nhất, rồi nhắm tới góc đó.
+4. Bí hoàn toàn → trượt dọc mặt đá để thoát khỏi góc lõm.
+
+**Cách "thử lệch góc" cũ đã bỏ** vì về nguyên tắc không vòng qua được khối đá
+hữu hạn: lệch nhỏ thì vẫn đâm vào đá, lệch lớn (75–90°) thì quái đi ngang dọc
+mặt đá mãi và không bao giờ qua. Nó chỉ hợp với tường dài.
+
+Một cái bẫy đã sửa: đừng đòi "đường tới góc phải trống". Khi quái đã áp sát đá
+thì tia tới chính góc đó luôn cắt qua khối đá, nên điều kiện đó loại bỏ **mọi**
+góc và quái đứng yên. Chỉ cần chọn theo chi phí đường đi.
+
+Bán kính dò (`avoidRadius`, đặt trong prefab):
+
+| Loại | avoidRadius |
+|---|---|
+| Lính thường, cung thủ | 0,75 |
+| Tinh nhuệ | 0,95 |
+
+Kích thước đá thật: small 0,72×0,28 · medium 1,08×0,42 · big 1,44×0,55.
+Muốn quái lọt qua khe giữa hai cục đá thì khe phải **≥ 1,8 unit**.
+
+### Quái không chồng lên nhau
+
+Collider của quái là **Trigger** (để đạn bắn trúng) nên vật lý Unity không tự đẩy chúng ra — nhiều con có thể nằm chồng, trông như một con.
+
+EnemySeparation (gắn sẵn trên mọi prefab quái) mỗi frame tìm các con đứng sát trong bán kính và đẩy nhẹ ra xa:
+
+| Loại | Bán kính tách |
+|---|---|
+| Lính thường, cung thủ | 0,7 unit |
+| **Tinh nhuệ** | **1,0 unit** (to hơn nên cần xa hơn) |
+
+Mô phỏng 4 tinh nhuệ đứng chồng: sau 1,2 giây khoảng cách nhỏ nhất từ 0,10 lên 0,88 unit. Không đụng vào EnemyController nên tốc độ đuổi Player giữ nguyên.
+
+- Cap sống cùng lúc theo từng loại: **lính 10**, **cung thủ 3**, **tinh nhuệ = số lượng của map** (4/5/6/7 — tinh nhuệ ra ít nên cho ra hết một lần).
+- Cap sống tổng (maxEnemiesAlive) đặt **40** để đủ chỗ cho map 4 (18 + 13 + 7 = 38).
+- Sinh dần theo nhịp spawnInterval (1,5 giây), chết bao nhiêu thì sinh bù bấy nhiêu cho tới hết tổng số.
+- Map màu nào thì cả ba loại quái màu đó. Map 1 (nâu) dùng tinh nhuệ **xanh** vì kho không có file nâu.
+- Trùm ra sau khi giết hết tinh nhuệ — tức cuối map (GĐ 9, chưa làm).
+
+### Kích thước map
+
+Mỗi map rộng **36 × 22 ô** (trước là 30 × 18). Tâm các map cách nhau **42 đơn vị**
+(`0 → 42 → 84 → 126`), chừa 6 ô trống giữa hai map để camera không thấy map bên cạnh.
+
+Biên di chuyển của Player: `mapHalfWidth = 17`, `mapHalfHeight = 10`.
+
+Núi đá nằm rải trong map chứ không phải tilemap `_Block` (tilemap đó rỗng).
+Mỗi núi là một GameObject có `SpriteRenderer` + `BoxCollider2D`.
+
+`RobodenMapBuilder` đặt vật thể theo **toạ độ pixel cố định** của bố cục gốc 448×288,
+quy đổi bằng `localX = 2 + PixelX/32`. Bố cục gốc chỉ phủ tới `localX ≈ 27,5`,
+đủ cho map cũ rộng 30 nhưng **để trống phần X 28–36 của map mới**.
+
+Vì vậy `AddExtensionMountains()` sinh thêm 14–19 núi mỗi biome trong dải
+`PixelX 800..1088` (`localX 27..36`), chia lưới 4×5 rồi lệch ngẫu nhiên, bỏ ~10% ô.
+Seed cố định theo tên biome nên chạy lại ra cùng bố cục.
+
+**Số biến thể sprite phải đọc từ ảnh thật**, không được đoán: mỗi biome có ảnh
+rộng khác nhau (Forest `mountain_small.png` rộng 64px = 2 biến thể, Inferno rộng
+128px = 4 biến thể). Đoán sai sẽ trích sprite ra ngoài ảnh, `GetPixels` ném lỗi và
+**cả biome dừng giữa đường** — trang trí phía sau không được tạo, map trông trống.
+`CountVariants()` đọc bề rộng ảnh; `CreateReferenceDecorations` còn kẹp biến thể
+vào biên để lỗi này không tái diễn.
 
 ## 6. Quái tự mạnh lên khi còn sống
 
@@ -255,7 +366,7 @@ Mỗi đợt khai báo đủ danh sách loại được ra (đợt 2 khai lính 
 | 8 | Golem + Yeti + hiệu ứng Player | đông cứng/làm chậm/hố dung nham chạy | 2 buổi |
 | 9 | Phân map cho trùm + cân bằng | map 2/3/4 có trùm riêng, chơi liền 4 map | 1 buổi |
 
-Chuyển map: cộng **35** vào X của Player (`0 → 35 → 70 → 105`), xoá quái cũ, đổi bảng màu quái, hồi đầy máu.
+Chuyển map: cộng **42** vào X của Player (`0 → 42 → 84 → 126`), xoá quái cũ, đổi bảng màu quái, hồi đầy máu.
 
 ## 14. Kiểm thử
 

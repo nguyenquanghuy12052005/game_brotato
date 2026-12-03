@@ -24,6 +24,7 @@ public class MapManager : MonoBehaviour
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private PlayerController playerController;
     [SerializeField] private EnemySpawner enemySpawner;
+    [SerializeField] private CameraFollow cameraFollow;
     [SerializeField] private MapSettings[] maps;
 
     [Header("Kích thước vùng chơi")]
@@ -55,6 +56,16 @@ public class MapManager : MonoBehaviour
         if (playerController != null)
         {
             playerController.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
+        }
+
+        // Camera cũng bị kẹp vào biên map để không nhìn thấy ngoài map.
+        if (cameraFollow == null && Camera.main != null)
+        {
+            cameraFollow = Camera.main.GetComponent<CameraFollow>();
+        }
+        if (cameraFollow != null)
+        {
+            cameraFollow.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
         }
     }
 
