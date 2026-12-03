@@ -122,7 +122,7 @@ public class EnemyMeleeAttack : MonoBehaviour
         {
             var status = GetComponent<MageEnemyStatus>();
             float multiplier = status != null ? status.OutgoingDamageMultiplier : 1f;
-            playerHealth.TakeDamage(Mathf.CeilToInt(damage * multiplier));
+            playerHealth.TakeCombatDamage(Mathf.CeilToInt(damage * multiplier), transform.position);
         }
 
         attacking = false;

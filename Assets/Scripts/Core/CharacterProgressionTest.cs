@@ -66,7 +66,6 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private PracticeTargetMode targetMode;
     private bool targetMenuOpen, targetsMove, sturdyTargets;
     private readonly EnemyHealth[] liveTargets = new EnemyHealth[20];
-    private readonly EnemyHealth[] lastBoundLiveTargets = new EnemyHealth[20];
     private int lastObservedSpawnSuccess = -1, lastObservedDefeated = -1;
     private readonly Queue<int> pendingChoiceLevels = new Queue<int>();
     private Transform liveTargetRoot, meleeTarget;
@@ -130,7 +129,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void Awake()
     {
-        if (gameObject.scene.name == "Gameplay") gameObject.AddComponent<GameplayAudio>();
+        if (liveRunMode || gameObject.scene.name == "Gameplay") gameObject.AddComponent<GameplayAudio>();
         gun = gunRoot.GetComponentInChildren<GunSkillTestArena>(true);
         melee = meleeRoot.GetComponentInChildren<MeleeController>(true);
         mage = mageRoot.GetComponentInChildren<MageCombat>(true);
@@ -493,6 +492,12 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             return;
         }
 
+        health.ModifyCombatDamage = chosenPath switch
+        {
+            Path.Melee => melee.ModifyLiveCombatDamage,
+            Path.Mage => null,
+            _ => gun.ModifyLiveCombatDamage
+        };
         actor.gameObject.tag = "Player";
         liveMapManager ??= Object.FindFirstObjectByType<MapManager>();
         if (liveMapManager != null)
@@ -520,24 +525,17 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
         lastObservedSpawnSuccess = liveEnemySpawner.SpawnSuccesses;
         lastObservedDefeated = liveEnemySpawner.DefeatedCount;
-        System.Array.Clear(liveTargets, 0, liveTargets.Length);
         EnemyHealth[] spawnedEnemies = liveEnemySpawner.GetOwnedEnemies();
-        int index = 0;
         foreach (EnemyHealth enemy in spawnedEnemies)
         {
-            if (index == liveTargets.Length) break;
-            if (enemy == null || enemy.CurrentHealth <= 0 || !enemy.gameObject.activeInHierarchy) continue;
-            liveTargets[index++] = enemy;
+            if (enemy == null || enemy.CurrentHealth <= 0 || !enemy.TryGetComponent<Rigidbody2D>(out _)) continue;
+            if (!enemy.TryGetComponent<GunSkillTargetEffects>(out var status))
+                status = enemy.gameObject.AddComponent<GunSkillTargetEffects>();
+            status.LiveRun = true;
         }
 
-        bool changed = force;
-        for (int i = 0; i < liveTargets.Length; i++)
-            if (lastBoundLiveTargets[i] != liveTargets[i]) changed = true;
-        if (!changed) return;
-
-        System.Array.Copy(liveTargets, lastBoundLiveTargets, liveTargets.Length);
-        if (chosenPath == Path.Melee) melee.SetIntegratedTargets(liveTargets);
-        else if (chosenPath == null || chosenPath == Path.Gun) gun.BindLiveEnemyTargets(liveTargets);
+        if (chosenPath == Path.Melee) melee.BindIntegratedTargets(spawnedEnemies, preserveCombat: true);
+        else if (chosenPath == null || chosenPath == Path.Gun) gun.BindLiveEnemyTargets(spawnedEnemies);
     }
 
     private void ReceiveIntegratedAttack(Vector2 source, int damage)
@@ -911,7 +909,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             return;
         }
         DrawDamageNumbers();
-        if (choosing) { DrawCards(); return; }
+        if (choosing)
+        {
+            DrawCards();
+#if UNITY_EDITOR
+            DrawEditorResetButton();
+#endif
+            return;
+        }
         string health = $" · HP {PracticeHealth}/{PracticeMaximumHealth}";
         string branchStat = chosenPath switch
         {
@@ -934,11 +939,20 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
         if (!liveRunMode) DrawTargetMenu();
 #if UNITY_EDITOR
-        if (!liveRunMode) DrawEditorExperienceControls();
+        if (!DrawEditorResetButton()) DrawEditorExperienceControls();
 #endif
     }
 
 #if UNITY_EDITOR
+    private bool DrawEditorResetButton()
+    {
+        if (!liveRunMode || !GUI.Button(new Rect(336, Screen.height - 36f, 82, 28), "Reset"))
+            return false;
+
+        ReloadGameplay();
+        return true;
+    }
+
     private void DrawEditorExperienceControls()
     {
         float y = Screen.height - 36f;

@@ -14,13 +14,18 @@ public class PlayerHealth : MonoBehaviour
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
     public event Action Died;
+    internal Func<Vector2, int, int> ModifyCombatDamage { get; set; }
 
     private void Awake()
     {
         currentHealth = maxHealth;
     }
 
-    public void TakeDamage(int damage)
+    public void TakeDamage(int damage) => ApplyDamage(damage, null);
+
+    internal void TakeCombatDamage(int damage, Vector2 source) => ApplyDamage(damage, source);
+
+    private void ApplyDamage(int damage, Vector2? source)
     {
         if (!canTakeDamage || isDead || damage <= 0)
         {
@@ -31,6 +36,10 @@ public class PlayerHealth : MonoBehaviour
         {
             return;
         }
+
+        if (source.HasValue && ModifyCombatDamage != null)
+            damage = ModifyCombatDamage(source.Value, damage);
+        if (damage <= 0) return;
 
         currentHealth = Mathf.Max(0, currentHealth - damage);
         GameplayAudio.Play(this, 4);

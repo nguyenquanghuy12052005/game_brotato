@@ -98,6 +98,8 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
     private Texture2D[] sheets;
     private GunNewSkillArt newArt;
     private EnemyHealth[] targets;
+
+    internal void SetTargets(EnemyHealth[] enemies) => targets = enemies;
     private Transform muzzle;
     private Transform visuals;
     private Material material;

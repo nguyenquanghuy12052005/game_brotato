@@ -50,7 +50,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         { "Đạn băng", "Ném lựu đạn", "Thêm đạn" },
         { "Bùng nổ", "Đẩy lùi", "Thêm đạn" }
     };
-    private readonly EnemyHealth[] targets = new EnemyHealth[20];
+    private EnemyHealth[] targets = new EnemyHealth[20];
     private Camera labCamera;
     private WeaponAim weaponAim;
     private Vector2 panelScroll;
@@ -117,12 +117,12 @@ public sealed class GunSkillTestArena : MonoBehaviour
 
     internal void BindLiveEnemyTargets(EnemyHealth[] spawnedEnemies)
     {
+        if (!liveEnemyTargets && targetRoot != null) ClearChildren(targetRoot);
         liveEnemyTargets = true;
-        if (targetRoot != null) ClearChildren(targetRoot);
-        for (int i = 0; i < targets.Length; i++)
-            targets[i] = spawnedEnemies != null && i < spawnedEnemies.Length ? spawnedEnemies[i] : null;
+        targets = spawnedEnemies;
+        level11.SetTargets(targets);
+        ultimate.SetTargets(targets);
         respawnAt = null;
-        level11.ResetEffects(false);
     }
 
     internal void SetIntegratedCoreStats(CharacterProgressionTest stats)
@@ -145,6 +145,8 @@ public sealed class GunSkillTestArena : MonoBehaviour
         if (playerHealth != null) playerHealth.Heal(amount);
         else practiceHealth = Mathf.Min(100, practiceHealth + amount);
     }
+
+    internal int ModifyLiveCombatDamage(Vector2 source, int damage) => coreTwo.Block(source) ? 0 : damage;
 
     internal void ReceiveBossAttack(Vector2 source, int damage)
     {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -109,11 +110,28 @@ public sealed partial class MeleeController : MonoBehaviour
         return integratedPlayerHealth;
     }
 
-    internal void SetIntegratedTargets(EnemyHealth[] enemies)
+    internal void SetIntegratedTargets(EnemyHealth[] enemies) => BindIntegratedTargets(enemies, preserveCombat: false);
+
+    internal void BindIntegratedTargets(EnemyHealth[] enemies, bool preserveCombat)
     {
+        Dictionary<EnemyHealth, PreviewTarget> previous = null;
+        if (preserveCombat)
+        {
+            previous = new Dictionary<EnemyHealth, PreviewTarget>(trainingTargets.Length);
+            foreach (PreviewTarget target in trainingTargets)
+                if (target?.LiveEnemy != null && target.Hp > 0) previous[target.LiveEnemy] = target;
+            trainingTargets = new PreviewTarget[enemies.Length];
+        }
+
         for (int i = 0; i < trainingTargets.Length; i++)
         {
             EnemyHealth enemy = i < enemies.Length ? enemies[i] : null;
+            if (enemy != null && enemy.CurrentHealth <= 0) enemy = null;
+            if (enemy != null && previous != null && previous.TryGetValue(enemy, out PreviewTarget existing))
+            {
+                trainingTargets[i] = existing;
+                continue;
+            }
             GunSkillTargetEffects targetEffects = enemy != null
                 ? enemy.GetComponent<GunSkillTargetEffects>() : null;
             trainingTargets[i] = enemy != null ? new PreviewTarget
@@ -123,7 +141,7 @@ public sealed partial class MeleeController : MonoBehaviour
                 ResistsPull = targetEffects != null && targetEffects.IgnorePush
             } : null;
         }
-        ResetTrainingCast();
+        if (!preserveCombat) ResetTrainingCast();
     }
 
     internal void RestoreIntegratedHealth()

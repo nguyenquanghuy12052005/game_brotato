@@ -669,3 +669,20 @@ No owned implementation blocker is currently known. Remaining verification is bo
 - `Assets/Editor/BalancingTestSceneSetup.cs` được đồng bộ với các cấu hình và không thêm `BalancingRunExperience` khi `CharacterProgressionTest.liveRunMode` quản lý tiến trình.
 - Unity reload scene và compile thành công (`Tundra build success`, Editor.log gần dòng 72842); Inspector xác nhận `MapManager` có 4 map/3 pha Forest. Play Mode khởi động được, lên Level 2 trong Forest và spawn quái; lượt thử dừng ở Game Over khi nhân vật đứng yên, nên **không phải phép đo tỷ lệ thắng/khả năng né khi chơi chủ động**. Console khi dừng có 0 error, 1 warning: Unity AI Toolkit không truy cập được Account API; chưa thấy đó là cảnh báo gameplay.
 - **Needs verification:** số hit/TTK theo từng hệ và cấp, cap sống trên đủ pha, kết quả chơi có di chuyển, HP cuối map và tỷ lệ thắng. Không sửa lỗi compile lịch sử `IsChargingOrb`/`KeyboardState` ở Editor.log vì build mới nhất đã thành công và các lỗi đó là log cũ.
+
+## Đồng bộ âm thanh và kỹ năng BalancingTest · 2026-12-03
+
+- Live run bật cùng hệ âm thanh `GameplayAudio` với Gameplay. Danh sách nhận sát thương của kỹ năng Súng và Cận chiến cập nhật theo quái do `EnemySpawner` quản lý, giữ trạng thái đòn đang chạy và nhận cả quái ngoài 20 ô của sân thử.
+- Quái thật nhận thành phần xử lý làm chậm, choáng, đẩy và hút của Súng. Giới hạn vị trí sân thử chỉ áp dụng cho bia tập. Thông số cân bằng, lịch wave và dữ liệu map giữ nguyên.
+- Kiểm chứng: biên dịch runtime và Editor theo cấu hình Unity của nhánh, kiểm thử C# cô lập danh sách 45 quái, đổi danh sách trong lúc giữ trạng thái đòn, gắn hiệu ứng cho quái mới và danh sách rỗng. Needs verification: âm thanh, va chạm và thời lượng thực tế trong Play Mode vì Unity đang giữ khóa dự án.
+- Luồng hiện tại qua được pha farm đến chỗ khóa boss. `WaveManager.BeginBossPhase()` chủ động khóa khi prefab thiếu combat và chưa có vòng đời kết liễu boss. Chưa xác minh một lượt demo đi hết bốn map.
+
+
+### Rà Q/E/R và hiệu ứng phòng thủ
+
+- **Shotgun**: Q gồm Lưỡi đạn càn quét, Áp lực công phá và Phun lửa, đều gây sát thương. E có Lưỡi cưa gây sát thương theo nhịp khi trong tầm và Giáp phản pháo chặn đòn, phát đạn trả khi chặn.
+- **SMG**: Q gồm Kíp nổ gây sát thương diện, Băng đạn cộng hưởng gây sát thương qua đạn vệ tinh và Hồi máu chỉ hồi phục. E có Hỏa lực leo thang gây độc qua đạn trúng mục tiêu và Đạn phân rã gây thêm sát thương khi tiếp tục bắn trúng mục tiêu bị đánh dấu.
+- **Rocket**: Q gồm Vết rách không gian, Xuyên kích hồi quy và Thiên thương. E gồm Cổng xuyên kích gây sát thương theo nhịp và Mỏ neo xuyên tâm gây sát thương khi liên kết đứt. Bốn chiêu cuối Súng đều có sát thương theo vùng hoặc đường đạn.
+- **Cận chiến**: Q/E dùng bộ va chạm theo form Sát thủ, Đao sĩ, Kiếm khí. Bất Diệt Chiến Ý cường hóa đòn thường. Ba chiêu cuối dùng vùng trúng đòn theo các nhịp hoạt ảnh. Bị động Phản Kiếm Quyết giảm sát thương và phản đòn khi nhận đòn thật.
+- **Pháp sư**: Hồi phục chỉ hồi máu. Sóng xung kích gây sát thương và đẩy. Trọng lực gây sát thương theo thời gian và hút. Ngưng Đọng Thời Gian khống chế, không tự gây sát thương. Thiên Tinh Giáng Lâm và Thiên Cầu Ma Lực gây sát thương khi thiên thạch hoặc đạn trúng.
+- Đã biên dịch runtime và Editor. Đối chiếu GUID các bộ ảnh Súng, Cận chiến và Pháp sư giữa hai scene. Kiểm thử cô lập xác nhận chặn đòn, giảm sát thương, khoảng miễn đòn sau khi trúng và đường sát thương thường. Needs verification: hình ảnh, sát thương thực tế và thời lượng từng lần tung trong Play Mode.

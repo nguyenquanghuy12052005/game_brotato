@@ -1937,7 +1937,7 @@ public sealed partial class MeleeController
 
     private static readonly Vector3 DummyLift = new(0, .25f, 0);
     private static readonly Vector3 TrainingFloor = new(0, -.63f, 0);
-    private readonly PreviewTarget[] trainingTargets = new PreviewTarget[20];
+    private PreviewTarget[] trainingTargets = new PreviewTarget[20];
     private readonly PreviewTarget[] markedTargets = new PreviewTarget[5];
     private readonly Vector3[] markBurstPoints = new Vector3[5];
     private readonly LineRenderer[] trainingLines = new LineRenderer[14];
@@ -2126,18 +2126,27 @@ public sealed partial class MeleeController
         if (!previewV2 || paused || IntegratedHealth <= 0) return;
         if (Time.time < nextIntegratedDamage) return;
         nextIntegratedDamage = Time.time + .75f;
-        bool counter = SelectedPassive == 2 && practiceTime >= parryReadyAt;
-        int appliedDamage = counter ? Mathf.CeilToInt(damage * .4f) : damage;
+        int appliedDamage = ResolveCounter(source, damage);
         if (integratedPlayerHealth != null) integratedPlayerHealth.TakeDamage(appliedDamage);
-        else playerDummyHp = Mathf.Max(0, playerDummyHp - appliedDamage);
-        if (!counter) GameplayAudio.Play(this, 4);
-        if (!counter) return;
+        else
+        {
+            playerDummyHp = Mathf.Max(0, playerDummyHp - appliedDamage);
+            if (appliedDamage == damage) GameplayAudio.Play(this, 4);
+        }
+    }
+
+    internal int ModifyLiveCombatDamage(Vector2 source, int damage) => ResolveCounter(source, damage);
+
+    private int ResolveCounter(Vector2? source, int damage)
+    {
+        if (SelectedPassive != 2 || practiceTime < parryReadyAt) return damage;
         parryReadyAt = practiceTime + 2;
         var attacker = NearestTarget(ActorPosition, AimVector, false);
         var direction = source.HasValue ? (Vector3)source.Value - (ActorPosition + TrainingFloor) :
             attacker == null ? AimVector : attacker.Ground - (ActorPosition + TrainingFloor);
         direction.z = 0;
         TriggerPassive(ActorPosition + direction.normalized * .42f, direction);
+        return Mathf.CeilToInt(damage * .4f);
     }
 
     private void TriggerPassive(Vector3 origin, Vector3 forward)
@@ -2284,7 +2293,7 @@ public sealed partial class MeleeController
                 if (StyleReady && action is Action.Mark or Action.Charge)
                 {
                     float charge = action == Action.Mark ? .44f * u : .44f + .56f * u;
-                    DrawStyle("blood_seal", charge, target.Renderer.transform.position, Vector3.right, Mathf.Lerp(.67f, .86f, charge));
+                    DrawStyle("blood_seal", charge, target.Renderer != null ? target.Renderer.transform.position : target.Ground, Vector3.right, Mathf.Lerp(.67f, .86f, charge));
                 }
                 else if (!StyleReady && action is Action.Mark or Action.Charge or Action.Burst)
                     TraceArea(Circle(target.Ground, action == Action.Burst ? 1.12f * Mathf.Lerp(.25f, 1, u) : .22f), SealTint, .04f, showEffects);
@@ -2877,7 +2886,7 @@ public sealed partial class MeleeController
         public bool Active, Credited;
         public float Start;
         public Vector3 Origin, Forward, Previous, LaunchOffset;
-        public int Targets;
+        public System.Collections.Generic.HashSet<PreviewTarget> Targets;
     }
     private readonly BasicWave[] basicWaves = new BasicWave[2];
     private const float OrbitRange = 2.2f, OrbitDuration = .56f, OrbitHalfBand = .14f;
@@ -3082,11 +3091,10 @@ public sealed partial class MeleeController
                 for (int i = 0; i < trainingTargets.Length; i++)
                 {
                     var target = trainingTargets[i];
-                    int bit = 1 << i;
-                    if (target == null || target.Hp <= 0 || (wave.Targets & bit) != 0) continue;
+                    if (target == null || target.Hp <= 0 || wave.Targets?.Contains(target) == true) continue;
                     Vector3 delta = target.Ground - wave.Previous;
                     if (!BladeHit(Vector3.Dot(delta, wave.Forward), Vector3.Dot(delta, side), step, BasicWaveWidth)) continue;
-                    wave.Targets |= bit;
+                    (wave.Targets ??= new System.Collections.Generic.HashSet<PreviewTarget>()).Add(target);
                     ApplyStyleContact(target, CombatBalanceTrialSettings.MeleeBasicDamage * BranchBasicMultiplier(0), wave.Forward);
                     connected = true;
                 }

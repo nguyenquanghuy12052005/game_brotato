@@ -62,7 +62,7 @@ public class EnemyProjectile : MonoBehaviour
 
         // Destroy diễn ra cuối frame; chặn callback lặp ngay lập tức.
         hasHit = true;
-        playerHealth.TakeDamage(damage);
+        playerHealth.TakeCombatDamage(damage, projectileRigidbody.position - direction);
         GameplayAudio.Play(this, 112, GameplayAudio.Phase.Hit);
         gameObject.SetActive(false);
         Destroy(gameObject);

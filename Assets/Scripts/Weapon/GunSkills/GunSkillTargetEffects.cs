@@ -75,6 +75,7 @@ public sealed class GunSkillTargetEffects : MonoBehaviour
     }
 
     internal bool IgnorePush { get; set; }
+    internal bool LiveRun { get; set; }
 
     public void Push(Vector2 displacement)
     {
@@ -92,6 +93,12 @@ public sealed class GunSkillTargetEffects : MonoBehaviour
 
     private void MoveWithinArena(Vector2 position)
     {
+        if (LiveRun)
+        {
+            body.position = position;
+            return;
+        }
+
         // Keep practice targets inside the shooting area.
         body.position = new Vector2(Mathf.Clamp(position.x, -7.5f, 7.5f),
             Mathf.Clamp(position.y, -4.5f, 4.5f));

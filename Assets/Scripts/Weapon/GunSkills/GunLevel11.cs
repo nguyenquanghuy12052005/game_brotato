@@ -30,6 +30,8 @@ internal sealed class GunLevel11 : MonoBehaviour
     private Transform visuals;
     private Transform player;
     private EnemyHealth[] targets;
+
+    internal void SetTargets(EnemyHealth[] enemies) => targets = enemies;
     private GunSkillWeapon weapon;
     private GunSkillTestArena arena;
     private SpriteRenderer playerView;
@@ -152,6 +154,7 @@ internal sealed class GunLevel11 : MonoBehaviour
     {
         if (mode == GunBranch.Spread && choice == 0) StartCoroutine(Sweep(origin, heading));
         else if (mode == GunBranch.Piercing && choice == 0) StartCoroutine(Rift(origin, heading));
+        else if (mode == GunBranch.Spread && choice == 2) StartCoroutine(FireBreath(heading, 1, windup: true));
         else if (mode == GunBranch.Burst && choice == 2)
         {
             if (healActive) return false;
@@ -168,12 +171,6 @@ internal sealed class GunLevel11 : MonoBehaviour
                         var state = State(enemy);
                         if (state.SunderPending) return false;
                         StartCoroutine(Fireball(enemy, state));
-                    }
-                    else
-                    {
-                        var volley = new Volley { Heading = heading, Size = 1 };
-                        volley.Hits[enemy] = 1;
-                        StartCoroutine(FireBreath(enemy, volley));
                     }
                     break;
                 case GunBranch.Burst:
@@ -231,18 +228,27 @@ internal sealed class GunLevel11 : MonoBehaviour
         GameplayAudio.Play(this, 31, GameplayAudio.Phase.Windup);
         state.SunderPending = true;
         const float spacing = 0.16f;
-        StartCoroutine(LaunchFireball(enemy, state));
+        Vector2 destination = enemy.transform.position;
+        StartCoroutine(LaunchFireball(enemy, state, destination));
         yield return new WaitForSeconds(FireballChargeDuration + spacing);
-        StartCoroutine(LaunchFireball(enemy, state, charge: false));
+        if (Alive(enemy)) destination = enemy.transform.position;
+        StartCoroutine(LaunchFireball(enemy, state, destination, charge: false));
         yield return new WaitForSeconds(spacing);
-        yield return LaunchFireball(enemy, state, charge: false);
+        if (Alive(enemy)) destination = enemy.transform.position;
+        yield return LaunchFireball(enemy, state, destination, charge: false);
         state.SunderPending = false;
     }
 
     private IEnumerator FireBreath(EnemyHealth firstTarget, Volley volley)
     {
-        // Let the remaining pellets contribute before the flame starts.
+        // Let the remaining pellets register in the preview volley.
         yield return new WaitForSeconds(0.12f);
+        yield return FireBreath(volley.Heading, volley.Hits[firstTarget]);
+    }
+
+    private IEnumerator FireBreath(Vector2 heading, int pelletHits, bool windup = false)
+    {
+        if (windup) yield return new WaitForSeconds(0.12f);
         GameplayAudio.Play(this, 32);
         const float reach = 5.4f;
         const float halfAngle = 30f;
@@ -250,8 +256,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         const float tickInterval = 0.20f;
         const int ticks = 8;
         const float duration = tickInterval * ticks;
-        int damage = 10 + 8 * volley.Hits[firstTarget];
-        Vector2 heading = volley.Heading;
+        int damage = 10 + 8 * pelletHits;
         Vector2 side = new Vector2(-heading.y, heading.x);
         const float wingAngle = 21f;
         var centerFlame = CreateFlameStream("Shotgun fire breath", heading, 0f, 1.65f, 1.65f);
@@ -303,12 +308,10 @@ internal sealed class GunLevel11 : MonoBehaviour
         renderer.color = new Color(1f, 1f, 1f, opacity);
     }
 
-    private IEnumerator LaunchFireball(EnemyHealth target, TargetState sunder, bool charge = true)
+    private IEnumerator LaunchFireball(EnemyHealth target, TargetState sunder, Vector2 destination, bool charge = true)
     {
-        if (!Alive(target)) yield break;
         const GunNewSkillArt.Clip clip = GunNewSkillArt.Clip.Fireball;
         Vector2 origin = player.position;
-        Vector2 destination = target.transform.position;
         Vector2 heading = (destination - origin).normalized;
         var fx = CreateVisual("Công phá fireball", origin, heading, 1f, 1f);
         if (charge)
@@ -370,9 +373,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         Sprite launchFrame = newArt.Frame(clip, 0);
         // Frame zero's bolt starts at x=42; the atlas pivot is at the impact point.
         float launchOffset = (launchFrame.pivot.x - 42f) / launchFrame.pixelsPerUnit * visualScale;
-        for (float elapsed = 0f; elapsed < fuseDelay && Alive(enemy); elapsed += Time.deltaTime)
+        for (float elapsed = 0f; elapsed < fuseDelay; elapsed += Time.deltaTime)
         {
-            destination = enemy.transform.position;
+            if (Alive(enemy)) destination = enemy.transform.position;
             heading = (destination - launch).normalized;
             float progress = elapsed / fuseDelay;
             Vector2 pivot = Vector2.Lerp(launch + heading * launchOffset, destination, progress);
@@ -381,14 +384,11 @@ internal sealed class GunLevel11 : MonoBehaviour
             yield return null;
         }
 
-        if (Alive(enemy))
-        {
-            destination = enemy.transform.position;
-            fx.transform.position = destination;
-            Area(destination, 0.8f, 25 + 5 * ranks.y);
-            GameplayAudio.Play(this, 33, GameplayAudio.Phase.Hit);
-            yield return NewAnimation(fx, clip, impactFrame, 53, impactFrame / fuseDelay);
-        }
+        if (Alive(enemy)) destination = enemy.transform.position;
+        fx.transform.position = destination;
+        Area(destination, 0.8f, 25 + 5 * ranks.y);
+        GameplayAudio.Play(this, 33, GameplayAudio.Phase.Hit);
+        yield return NewAnimation(fx, clip, impactFrame, 53, impactFrame / fuseDelay);
         Destroy(fx.gameObject);
     }
 

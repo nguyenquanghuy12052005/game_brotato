@@ -87,13 +87,10 @@ public sealed class MageUltimate : MonoBehaviour
         for (int i = 0; i < 5; i++)
         {
             EnemyHealth target = combat.Nearest(center, 3f);
-            if (target != null)
-            {
-                Vector2 impact = target.transform.position;
-                combat.Effects.Play(MageEffectId.StarFall, impact, 0.9f);
-                GameplayAudio.Play(this, 106, GameplayAudio.Phase.Hit);
-                foreach (EnemyHealth enemy in combat.Enemies(impact, 1f)) combat.Damage(enemy, 12);
-            }
+            Vector2 impact = target != null ? (Vector2)target.transform.position : center;
+            combat.Effects.Play(MageEffectId.StarFall, impact, 0.9f);
+            GameplayAudio.Play(this, 106, GameplayAudio.Phase.Hit);
+            foreach (EnemyHealth enemy in combat.Enemies(impact, 1f)) combat.Damage(enemy, 12);
             yield return new WaitForSeconds(0.4f);
         }
         if (marker != null) Destroy(marker.gameObject);
