@@ -577,3 +577,7 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - Selected-actor binding in MapManager and integrated Melee position synchronization on relocation are committed in `559408b2`. Compile passed (`Tundra build success`, Editor.log 60302); no primary scene or prefab was saved.
 - Earlier focused evidence remains applicable for one real Mage kill reward with 1.2 multiplier, one Melee lifesteal hit, Q/E/R choice stages/queue, and fresh-run progression reset. Ordinary skill casts, mouse-driven card choice, selected-class restart path, and sustained survivability remain Needs verification.
 - Reuse the 480-second farm/spawn evidence because this change did not alter wave timing/spawn. Rerun GameScene regression after shared-script changes. Boss stays external and is not a TASK-04/05 blocker.
+
+### Regression verification status — map handoff change (2026-12-03)
+
+The post-change GameScene regression is **Needs verification**. Unity was on GameScene in Edit Mode; UI automation selected a BalancingTest-only XP smoke command, which correctly rejected the wrong scene. The subsequent menu navigation timed out before the `Run Combat Regression` command was launched. This is a test-tool invocation issue, not a regression result. Prior 120/120 evidence predates `559408b2` and remains historical only. No scene was saved. Reuse the 480-second farm result because timer/spawn logic was unchanged.

@@ -255,3 +255,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Evidence: `evidence/Task04-05_MapAndTimerPauseSmoke.txt`. Compile PASS (`Tundra build success`, Editor.log 60302); result log lines 60103 and 60563. No scene/prefab saved.
 - Rerun GameScene CombatRegression because shared MapManager/progression scripts changed. Reuse the verified 480-second farm run; timer/spawn logic did not change. Keep teammate-owned dirty files unstaged.
 - Next: verify remaining isolated UI/lifecycle paths and related regressions; do not integrate test classes into GameScene or expand into Boss work.
+
+### Regression attempt status after map handoff change (2026-12-03)
+
+- Opened `GameScene.unity` in Edit Mode and attempted `Tools > Brotato > Run Combat Regression` after shared MapManager/progression changes.
+- The first UI selection landed on the BalancingTest XP smoke command instead; its guard rejected the invocation because the active scene was GameScene. This is an invalid test invocation, not a gameplay failure. No fresh CombatRegression result was produced.
+- The Unity menu item is clipped below the current display bounds. Keyboard navigation through the Editor automation connector then timed out; the runner did not report a completed test. Keep the prior 120/120 result as historical evidence only, and mark regression after commit `559408b2` **Needs verification**.
+- Existing 480-second farm evidence remains reusable because farm timer/spawn logic did not change. No scene was saved and no additional test hook was triggered successfully.
