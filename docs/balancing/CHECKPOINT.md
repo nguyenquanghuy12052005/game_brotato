@@ -116,3 +116,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - The first exploratory run was excluded: timer smoke started after phase 1 had begun and `RestoreFullHealth()` re-enabled Player damage at map transition. The Editor runner now starts before Play Mode and adds a runtime-only health buffer to isolate timer measurement; no serialized value changed.
 - Needs verification: full Boss duration/combat/clear; Elite spawn/combat; combat-driven EXP/level cadence and all level-up choices/queue/pause-resume; progression persistence under manual play; player-facing full run.
 - Current TASK-04 blocker remains: no linked live Player loadout selection/level-up system exists in GameScene-derived BalancingTest. Do not treat XP HUD/kill reward alone as full progression integration.
+
+## TASK-04/05 scope update — Boss external dependency (2026-12-03)
+
+- Boss AI/combat/skills/stats/prefab are owned by another teammate and **OUT OF SCOPE / EXTERNAL DEPENDENCY** for this work. Preserve the Boss phase configuration/integration point; do not implement combat or claim a kill/win. The Editor skip hook is test-only.
+- Boss and Elite assets do not block EXP/Level, live character integration, upgrades, normal enemy spawn, or four-map farm. Forest remains Boss-free; Moon/Inferno/Tundra retain their final Boss phase.
+- Reuse the verified 480s Play Mode timer evidence; no rerun unless timer logic changes. TASK-05 normal farm/spawn is verified within the stationary run's limits; Elite prefab remains external.
+- Active continuation is TASK-04: integrate the existing progression choice flow with live Player/enemies and the existing Gun/Melee/Mage controllers without practice-target spawning. XP HUD/reward/curve alone is not acceptance.
