@@ -1,15 +1,16 @@
 using UnityEngine.SceneManagement;
 
-// Enabled only by the Editor trial runner while CombatBalanceTest is playing.
-// All other scenes retain the existing gameplay values.
+// Test tuning is isolated to the balancing scenes. Other scenes retain the
+// existing gameplay values.
 public static class CombatBalanceTrialSettings
 {
     public static bool Proposed { get; set; }
     public static bool Intermediate { get; set; }
 
-    private static bool IsProposed => Proposed &&
-        SceneManager.GetActiveScene().name == "CombatBalanceTest";
-    private static bool IsIntermediate => Intermediate &&
+    private static bool IsBalancingTest => SceneManager.GetActiveScene().name == "BalancingTest";
+    private static bool IsProposed => IsBalancingTest || (Proposed &&
+        SceneManager.GetActiveScene().name == "CombatBalanceTest");
+    private static bool IsIntermediate => !IsBalancingTest && Intermediate &&
         SceneManager.GetActiveScene().name == "CombatBalanceTest";
 
     public static float HealthPerStatLevel => IsIntermediate ? .075f : IsProposed ? .05f : GameplayProgressionRules.HealthPerStatLevel;

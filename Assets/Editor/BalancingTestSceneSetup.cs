@@ -41,14 +41,14 @@ public static class BalancingTestSceneSetup
         };
         float[][] intervals =
         {
-            new[] { 2.6f, 1.8f, 1.5f }, new[] { 1.8f, 1.3f, 1.1f },
-            new[] { 1.55f, 1.2f, .95f }, new[] { 1.4f, 1.1f, .8f }
+            new[] { 1.8f, 1.2f, .9f }, new[] { 1.5f, 1f, .75f },
+            new[] { 1.2f, .85f, .65f }, new[] { 1f, .75f, .55f }
         };
         int[][] caps =
         {
-            new[] { 5, 7, 8 }, new[] { 7, 10, 12 }, new[] { 9, 13, 16 }, new[] { 11, 16, 20 }
+            new[] { 8, 11, 14 }, new[] { 11, 14, 17 }, new[] { 14, 17, 20 }, new[] { 17, 20, 23 }
         };
-        int[] hp = { 15, 25, 35, 45 };
+        int[] hp = { 40, 50, 60, 70 };
         int[] xp = { 13, 23, 29, 29 };
         float[] speed = { 2f, 2.1f, 2.2f, 2.3f };
         int[] eliteBudget = { 4, 5, 6, 7 };
@@ -103,17 +103,25 @@ public static class BalancingTestSceneSetup
         waveData.FindProperty("useMapPhases").boolValue = true;
         waveData.ApplyModifiedPropertiesWithoutUndo();
 
-        PlayerHealth player = Object.FindFirstObjectByType<PlayerHealth>();
-        if (player == null)
+        // The integrated BalancingTest progression owns EXP when liveRunMode is
+        // enabled. Do not add a second progression component in that setup.
+        CharacterProgressionTest integratedProgression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        bool hasLiveProgression = integratedProgression != null &&
+            new SerializedObject(integratedProgression).FindProperty("liveRunMode").boolValue;
+        if (!hasLiveProgression)
         {
-            Debug.LogError("BalancingTest không có PlayerHealth để gắn progression.");
-            return;
+            PlayerHealth player = Object.FindFirstObjectByType<PlayerHealth>();
+            if (player == null)
+            {
+                Debug.LogError("BalancingTest không có PlayerHealth để gắn progression.");
+                return;
+            }
+            BalancingRunExperience progression = player.GetComponent<BalancingRunExperience>();
+            if (progression == null) progression = Undo.AddComponent<BalancingRunExperience>(player.gameObject);
+            var progressionData = new SerializedObject(progression);
+            progressionData.FindProperty("enemySpawner").objectReferenceValue = Object.FindFirstObjectByType<EnemySpawner>();
+            progressionData.ApplyModifiedPropertiesWithoutUndo();
         }
-        BalancingRunExperience progression = player.GetComponent<BalancingRunExperience>();
-        if (progression == null) progression = Undo.AddComponent<BalancingRunExperience>(player.gameObject);
-        var progressionData = new SerializedObject(progression);
-        progressionData.FindProperty("enemySpawner").objectReferenceValue = Object.FindFirstObjectByType<EnemySpawner>();
-        progressionData.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("BalancingTest: đã cấu hình 4 map × 3 pha farm và nối EXP. UI chọn nâng cấp ba hệ chưa được tích hợp vào GameScene.");
