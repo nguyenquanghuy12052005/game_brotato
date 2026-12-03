@@ -338,3 +338,35 @@ Ngày 2026-12-03. Phần này bổ sung và thay thế cách diễn giải các 
 - Source: Light dùng điểm ngắm cố định theo chu kỳ cast, bán kính cơ sở 1,2, bốn pulse cách nhau 0,25 s, attack interval 2,5 s. Bia đi xuyên điểm ngắm rồi tới Mage; end distance tới actor là 0 nhưng bia đã rời điểm ngắm tại 7 units. Harness không mô phỏng rê chuột/lead mục tiêu.
 - Kết luận: phát hiện độ phủ hạn chế khi giữ aim cố định trước bia di chuyển; chưa chứng minh mất damage tick hay target selection failure (Light là point-target AoE). Không kết luận hit rate người chơi thực; cần aim-aware/lead test và nhiều mục tiêu. n=2 và timeout 18 s không đủ để chỉnh damage. Giữ chỉ số hiện tại cho tới khi có bằng chứng mới.
 - Log, phương pháp và CSV đầy đủ ở `docs/balancing/evidence/CombatAnomalyInvestigation_Task03B_Qi_Light.txt`. Các lượt focused hoàn tất với Console 0 errors/0 warnings. `CombatBalance_baseline_focused_QiSwordsman_melee_INTERRUPTED.csv` đã dừng trước moving-only, có dòng lỗi runner và không dùng làm bằng chứng.
+
+## TASK-03B bổ sung — Config C, combat nhiều mục tiêu và regression (2026-12-03)
+
+### Cấu hình trung gian C: A/B/C
+
+- C dùng bonus mỗi mốc stat +7,5% HP, +7,5% damage, +1,75% speed. Runner chỉ áp dụng trong `CombatBalanceTest`; C giữ attack speed chung, EXP và mốc Q/E/R. C cũng dùng base proposed của TASK-02 cho Melee/Mage, trong khi base Gun giữ nguyên; vì vậy số HP/speed dưới đây gồm cả base lẫn bonus, không phải tăng trưởng bonus thuần.
+- Đo Play Mode n=2 cho từng cấp 15/28/40/50, bia 100 HP, đứng yên/di chuyển ở SMG, QiSwordsman, Light. Bảng TTK median theo điều kiện di chuyển đã chọn (SMG đứng yên, hai hệ còn lại di chuyển), giây:
+
+| Level | SMG A/B/C | QiSwordsman A/B/C | Light A/B/C |
+|---|---:|---:|---:|
+| 15 | 0,98 / 2,50 / 1,31 | 3,16 / 3,15 / 2,70 | 0,56 / không hạ / 1,03 |
+| 28 | 0,66 / 1,14 / 0,82 | 1,80 / 2,25 / 1,80 | 0,19 / 0,38 / 0,64 |
+| 40 | 0,65 / 0,98 / 0,67 | 1,35 / 1,80 / 1,34 | 0,04 / 0,24 / 0,26 |
+| 50 | 0,33 / 0,65 / 0,64 | 1,35 / 1,34 / 0,89 | 0,05 / 0,11 / 0,12 |
+
+  Light L15: A 2/2 hạ bia, B 0/2, C 1/2. Các ô còn lại 2/2. Mẫu quá nhỏ để chọn C làm cấu hình cuối; C cải thiện đáng kể SMG so với B nhưng vẫn chậm hơn A ở cấp cao, và Light C còn chậm hơn A ở mọi cấp mẫu. TTK rất ngắn của Light ở cấp cao không đại diện DPS duy trì. Các CSV focused C và bảng HP/speed đầy đủ nằm trong `evidence/Task03B_ConfigC_MultiTarget_Results.txt`.
+- C HP/speed tại L15/28/40/50: SMG 175/242/310/385 HP và 5,875/6,663/7,45/8,325 speed; QiSwordsman 192/267/341/424 HP và 4,935/5,596/6,258/6,993; Mage Light 158/218/279/346 HP và 5,875/6,663/7,45/8,325. Đây là giá trị thực đọc ra từ Play Mode, gồm base nhân vật và bonus.
+
+### Nhiều mục tiêu và giới hạn
+
+- Tái sử dụng ma trận Q/E/R cũ cho nhóm 3; Play Mode mới đo Config C ở L50, 100 HP, nhóm dày đứng yên 5/8 bia, một lần cast cho từng slot của 10 nhánh (3 Gun, 3 Melee, 4 Mage), tổng 60 dòng hợp lệ. CSV ghi damage mục tiêu chính, tổng damage áp lên nhóm, số nạn nhân nhận damage, số chết trong nhóm, cooldown, HP Player trước/sau và cờ khống chế mục tiêu đầu. Mọi cast được nhận.
+- Trong điều kiện này Gun Q/R, Melee Q/E/R và Mage E gây damage nhóm; Mage Q/R không gây damage trực tiếp (Q hồi máu, R khống chế). Ở các chiêu tấn công đa mục tiêu, nhóm 5 thường bị ảnh hưởng 3–5 mục tiêu với Melee/Gun Q/R; nhóm 8 có thể bị ảnh hưởng đến 8. Đây là snapshot một cast, không phải DPS nhiều quái kéo dài. Hầu hết lượt không hạ quái 100 HP trong một cast.
+- **Group 12 BLOCKED:** `GunSkillTestArena.targets` và `CharacterProgressionTest.liveTargets` đều có pool cố định 8. Ability sử dụng các mảng này nên không thể xác minh 12 quái bằng cách chỉ instantiate thêm object. Một run thử clone 4 bia đã lưu thành `CombatBalance_C_L50_HP100_multitarget_skills_raw_includes_unsupported12.csv`; các dòng cỡ 12 không hợp lệ. Một file trung gian thiếu đếm kill/giữ bia ngoài nhóm active được giữ riêng làm dấu vết, không dùng. Không tăng pool gameplay.
+- Harness khóa sát thương nhận vào Player và training dummy không có hành vi tấn công; do đó **chưa đo** khả năng sống sót, damage nhận, né/giữ khoảng cách dưới áp lực, hoặc tỉ lệ thắng. `hp_after` không phải chỉ số survival. Không thể dùng kết quả này để xác nhận cân bằng gameplay thực sau tích hợp wave.
+
+### Animation, regression và tiến độ
+
+- Historical Console warnings `Game object with animator is inactive` trỏ tới `EnemyHealth.Die()` → `Animator.Play` sau lethal hit khi runner đã tắt GameObject bia ngoài cụm. HP loss/DamageApplied xảy ra trước `Die()`, vì vậy warning ảnh hưởng hoạt ảnh chết của dummy, không xóa damage đã đo. Runner kiểm thử cuối giữ bia ngoài cụm hoạt động và chuyển ra xa; lượt cuối không còn cảnh báo Animator-inactive, 0 error, có một warning riêng về Unity Account API. `EnemyMeleeAttack` gây damage bằng coroutine `windupTime` + range check; đòn thường QiSwordsman dùng sampled hit path, không có animation event. Thời điểm hiển thị animation trong gameplay thật vẫn Needs verification.
+- Regression chạy lại: GameScene Combat Regression PASS 120 checks, không runtime errors; lần thử ban đầu từ CombatBalanceTest fail precondition do sai scene, đã mở GameScene và chạy lại PASS. Mage Regression trên Magical PASS, không runtime errors. Compile Editor qua Ctrl+R sau runner change: không lỗi C#; cảnh báo Editor tự động hóa chung không phải compile error.
+- Trạng thái TASK-03B: 03B.02/03 PASS với bằng chứng đã commit. 03B.04 PASS về phép đo C mẫu đại diện, **chưa chốt cấu hình cân bằng**. 03B.05 PARTIAL: group 3/5/8 có số liệu tấn công, group 12 và survival bị chặn bởi target pool/harness hiện tại. 03B.06 PARTIAL: phân loại warning harness được xác minh, hoạt ảnh gameplay cần test thêm. 03B.07 regression/compile PASS và báo cáo đã lưu; tổng thể TASK-03B **chưa đủ bằng chứng để tuyên bố combat balance hoàn tất**.
+- Test-only runner/settings và CSV/evidence đã commit `b4eff9ff` (`test(balance): measure intermediate and multi-target combat`); commit này không gồm thay đổi teammate.
+- Tệp bằng chứng: `evidence/CombatBalance_C_focused_{SMG,QiSwordsman,Light}_L15-28-40-50_HP100_*.csv`, `evidence/CombatBalance_C_L50_HP100_multitarget_skills.csv`, `evidence/CombatRegression_Task03B.txt`, `evidence/MageRegression_Task03B.txt`, `evidence/Task03B_ConfigC_MultiTarget_Results.txt`. Checkpoint chi tiết: `CHECKPOINT.md`.
