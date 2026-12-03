@@ -469,3 +469,10 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - Latest successful Editor compile: `Tundra build success` at Editor.log line 41600. Two earlier compile attempts for this micro-task briefly failed because Editor assembly could not access internal telemetry; the properties were made read-only public, and the later build and Play Mode smokes succeeded. Editor.log retains those historical errors.
 - Follow-up Play Mode smoke spawned an actual `Bullet` through `WeaponAim.Shoot()` at a Brown enemy initialized to 100 HP; invoking the projectile trigger callback reduced HP to 87, verifying propagation/application of the 1.3× progression damage multiplier. This does not verify physical travel/collision timing. Exact evidence: `evidence/Task04-05_StatGrowthSmoke.txt`.
 - No scene/prefab was saved; no combat baseline values changed. Integration for Gun/Melee/Mage choice/branch/core/passive/skills/UI/queue/pause remains **Needs verification / INCOMPLETE**. TASK-05 is unchanged; 480s timed farm evidence remains valid.
+
+### TASK-04 micro-task — restart resets stat growth (2026-12-03)
+
+- Expanded the Editor-only restart smoke to verify the run actually had XP/stat growth before invoking `GameManager.RestartRound`, then assert map/phase/XP/level/HP and speed/damage multipliers reset after scene reload.
+- Unity Play Mode PASS: new run is Forest phase 1, Level 1 with 0 EXP, total EXP 0, full HP 110/110, one starting stat milestone, movement ×1.025 and damage ×1.1. Level 1 intentionally receives the first existing milestone; this is the correct run-start baseline rather than raw prefab HP 100 and ×1 multipliers.
+- Latest compile/refresh: `Tundra build success` at Editor.log line 47004. First runner assertion expected raw prefab values and failed; corrected it to the actual Level 1 progression values and reran successfully. Earlier compile errors in Editor.log are from intermediate states; none remained at the successful run.
+- Evidence: `evidence/Task04-05_RestartProgressionReset.txt`. No scene/prefab was saved. Selection/upgrade UI and all three combat integrations remain incomplete.

@@ -139,3 +139,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Follow-up Play Mode smoke spawned a real `Bullet` through `WeaponAim.Shoot()` and invoked its trigger callback against a 100 HP Brown enemy; the hit reduced HP to 87, verifying 13 damage with the Level 4 multiplier. This verifies the damage path, not physical travel/collision timing. Full evidence: `evidence/Task04-05_StatGrowthSmoke.txt`. No GameScene, Gameplay, Prefab or serialized combat values were saved/changed.
 - Changes belonging to the teammate remain unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, and interrupted `CombatBalance_baseline_skills.csv`.
 - Next active work: implement/reuse the existing class/branch and level-choice flows against live enemies/player without importing practice dummy creation; then focused verification for class choice, upgrade queue and pause/resume. TASK-04 remains INCOMPLETE, TASK-05 farm remains verified for existing scope, Boss remains external.
+
+## TASK-04 micro-task — restart resets progression growth (2026-12-03)
+
+- Updated Editor-only restart smoke to assert the pre-restart run has advanced level/stats and the reloaded run resets map, phase, EXP, total XP, HP, movement multiplier and damage multiplier.
+- Play Mode PASS after correcting expected fresh-run baseline: Level 1 applies one existing stat milestone at Start, so reset values are HP 110/110, speed ×1.025, damage ×1.1, statLevels 1, Level 1/0 EXP, Forest phase 0.
+- Initial smoke attempt failed because it expected raw Player prefab values (100 HP / ×1). This was a test expectation error, not a gameplay defect; corrected test and reran PASS. Latest Unity source refresh `Tundra build success`, Editor.log line 47004.
+- Evidence: `evidence/Task04-05_RestartProgressionReset.txt`. No scene/prefab saved. Commit this Editor runner + evidence/docs only.

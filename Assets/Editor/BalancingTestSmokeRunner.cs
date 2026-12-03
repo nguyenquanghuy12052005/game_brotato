@@ -286,9 +286,21 @@ public static class BalancingTestSmokeRunner
         }
 
         progression.Experience.AddExperience(30);
-        if (progression.Experience.Level <= 1)
+        PlayerHealth healthBefore = Object.FindFirstObjectByType<PlayerHealth>();
+        PlayerController movementBefore = Object.FindFirstObjectByType<PlayerController>();
+        WeaponAim weaponBefore = Object.FindFirstObjectByType<WeaponAim>();
+        if (progression.Experience.Level <= 1 || healthBefore == null || movementBefore == null || weaponBefore == null)
         {
-            Debug.LogError("Restart Smoke: không thể tạo trạng thái progression trước restart.");
+            Debug.LogError("Restart Smoke: không thể tạo trạng thái progression hoặc thiếu chỉ số Player trước restart.");
+            return;
+        }
+
+        bool progressionApplied = progression.StatLevels > 1 && healthBefore.MaxHealth > 100 &&
+                                  movementBefore.LevelUpSpeedMultiplier > 1f &&
+                                  weaponBefore.ProgressionDamageMultiplier > 1f;
+        if (!progressionApplied)
+        {
+            Debug.LogError("Restart Smoke: trạng thái trước restart chưa tăng các chỉ số Player.");
             return;
         }
 
@@ -368,12 +380,20 @@ public static class BalancingTestSmokeRunner
             MapManager maps = Object.FindFirstObjectByType<MapManager>();
             BalancingRunExperience run = Object.FindFirstObjectByType<BalancingRunExperience>();
             PlayerHealth health = Object.FindFirstObjectByType<PlayerHealth>();
+            PlayerController movement = Object.FindFirstObjectByType<PlayerController>();
+            WeaponAim weapon = Object.FindFirstObjectByType<WeaponAim>();
             bool reset = wave != null && maps != null && run != null && run.Experience != null &&
                          health != null && maps.CurrentMap == 0 && wave.CurrentPhase == 0 &&
                          run.Experience.Level == 1 && run.Experience.CurrentExperience == 0 &&
-                         run.TotalExperienceEarned == 0 && health.CurrentHealth == health.MaxHealth;
-            if (reset) Debug.Log("[Restart Smoke] PASS: map, phase, level, EXP and HP reset after BalancingTest reload.");
-            else Debug.LogError("[Restart Smoke] FAIL: restart did not reset the trial state.");
+                         run.TotalExperienceEarned == 0 && health.CurrentHealth == health.MaxHealth &&
+                         health.MaxHealth == 110 && run.StatLevels == 1 && movement != null &&
+                         Mathf.Approximately(movement.LevelUpSpeedMultiplier, 1.025f) && weapon != null &&
+                         Mathf.Approximately(weapon.ProgressionDamageMultiplier, 1.1f);
+            if (reset) Debug.Log("[Restart Smoke] PASS: map, phase, level, EXP, HP, speed and damage growth reset after BalancingTest reload.");
+            else Debug.LogError($"[Restart Smoke] FAIL: map={maps?.CurrentMap}, phase={wave?.CurrentPhase}, level={run?.Experience?.Level}, " +
+                                $"xp={run?.Experience?.CurrentExperience}, totalXP={run?.TotalExperienceEarned}, " +
+                                $"HP={health?.CurrentHealth}/{health?.MaxHealth}, statLevels={run?.StatLevels}, " +
+                                $"speed={movement?.LevelUpSpeedMultiplier:0.###}, damage={weapon?.ProgressionDamageMultiplier:0.###}.");
         };
     }
 
