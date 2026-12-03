@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using UnityEditor;
 using System.Reflection;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,7 +12,31 @@ public static class BalancingTestSmokeRunner
     private const int XpIncreasePerLevel = 5;
     private const int LevelCap = 50;
     private const float DefaultXpPerEnemyHp = .25f;
+    private const string TimedForestPendingKey = "Brotato.BalancingTest.TimedForestPending";
     private static bool verifyRestart;
+    private static bool timedFarmActive;
+    private static double timedFarmDeadline;
+    private static float timedPhaseStartedAt;
+    private static int timedLastPhase;
+    private static readonly List<float> timedPhaseDurations = new List<float>(3);
+
+    static BalancingTestSmokeRunner()
+    {
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(TimedForestPendingKey, false))
+            {
+                SessionState.SetBool(TimedForestPendingKey, false);
+                EditorApplication.delayCall += RunTimedForestSmoke;
+            }
+            else if (state == PlayModeStateChange.ExitingPlayMode)
+            {
+                SessionState.SetBool(TimedForestPendingKey, false);
+                timedFarmActive = false;
+                EditorApplication.update -= TickTimedForestSmoke;
+            }
+        };
+    }
 
     [MenuItem("Tools/Brotato/Run Balancing Test XP Smoke (Play Mode)")]
     private static void RunXpSmoke()
@@ -232,6 +257,100 @@ public static class BalancingTestSmokeRunner
             if (reset) Debug.Log("[Restart Smoke] PASS: map, phase, level, EXP and HP reset after BalancingTest reload.");
             else Debug.LogError("[Restart Smoke] FAIL: restart did not reset the trial state.");
         };
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Timed Forest Smoke (Play Mode)")]
+    private static void RunTimedForestSmoke()
+    {
+        if (!EditorApplication.isPlaying)
+        {
+            if (SceneManager.GetActiveScene().name != "BalancingTest")
+            {
+                Debug.LogError("Timed Forest Smoke cần mở BalancingTest.");
+                return;
+            }
+
+            SessionState.SetBool(TimedForestPendingKey, true);
+            EditorApplication.isPlaying = true;
+            return;
+        }
+
+        if (SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Timed Forest Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        PlayerHealth player = Object.FindFirstObjectByType<PlayerHealth>();
+        if (wave == null || maps == null || player == null || maps.CurrentMap != 0 || wave.CurrentPhase != 0)
+        {
+            Debug.LogError("Timed Forest Smoke cần lượt mới ở Forest, pha farm 1.");
+            return;
+        }
+
+        Time.timeScale = 1f;
+        player.SetDamageEnabled(false);
+        timedFarmActive = true;
+        timedFarmDeadline = EditorApplication.timeSinceStartup + 150d;
+        timedPhaseStartedAt = Time.time;
+        timedLastPhase = 0;
+        timedPhaseDurations.Clear();
+        EditorApplication.update += TickTimedForestSmoke;
+        Debug.Log("[Timed Farm Smoke] Started: quan sát timer Play Mode thật trong ba pha Forest; Player tạm miễn sát thương để không kết thúc lượt sớm.");
+    }
+
+    private static void TickTimedForestSmoke()
+    {
+        if (!timedFarmActive) return;
+        if (!EditorApplication.isPlaying)
+        {
+            FinishTimedForestSmoke("BLOCKED: Play Mode stopped before Forest completed.", false);
+            return;
+        }
+
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        if (wave == null || maps == null)
+        {
+            FinishTimedForestSmoke("FAIL: scene lost WaveManager or MapManager.", false);
+            return;
+        }
+
+        if (maps.CurrentMap == 0 && wave.CurrentPhase > timedLastPhase)
+        {
+            timedPhaseDurations.Add(Time.time - timedPhaseStartedAt);
+            timedPhaseStartedAt = Time.time;
+            timedLastPhase = wave.CurrentPhase;
+        }
+
+        if (maps.CurrentMap == 1 && wave.CurrentPhase == 0)
+        {
+            timedPhaseDurations.Add(Time.time - timedPhaseStartedAt);
+            bool durationsValid = timedPhaseDurations.Count == 3;
+            foreach (float duration in timedPhaseDurations)
+                durationsValid &= Mathf.Abs(duration - 40f) <= 1.5f;
+
+            string phaseTimes = string.Join("/", timedPhaseDurations.ConvertAll(x => x.ToString("0.0")));
+            FinishTimedForestSmoke($"{(durationsValid ? "PASS" : "FAIL")}: Forest phase elapsed={phaseTimes}s; " +
+                                   "transitioned to Moon farm 1.", durationsValid);
+            return;
+        }
+
+        if (EditorApplication.timeSinceStartup > timedFarmDeadline)
+            FinishTimedForestSmoke("FAIL: timed out before Forest moved to Moon.", false);
+    }
+
+    private static void FinishTimedForestSmoke(string message, bool passed)
+    {
+        timedFarmActive = false;
+        EditorApplication.update -= TickTimedForestSmoke;
+        PlayerHealth player = Object.FindFirstObjectByType<PlayerHealth>();
+        if (player != null) player.SetDamageEnabled(true);
+        Time.timeScale = 1f;
+        if (passed) Debug.Log("[Timed Farm Smoke] " + message);
+        else Debug.LogError("[Timed Farm Smoke] " + message);
     }
 }
 #endif
