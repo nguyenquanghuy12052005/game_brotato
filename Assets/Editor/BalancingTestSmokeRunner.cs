@@ -176,6 +176,51 @@ public static class BalancingTestSmokeRunner
                          $"statMilestones={progression.StatLevels}, HP={health.CurrentHealth}/{health.MaxHealth}, " +
                          $"speedMultiplier={movement.LevelUpSpeedMultiplier:0.000}, " +
                          $"damageMultiplier={weapon.ProgressionDamageMultiplier:0.000}.";
+
+        GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown.prefab");
+        Transform firePoint = (Transform)typeof(WeaponAim)
+            .GetField("firePoint", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(weapon);
+        Collider2D targetCollider = null;
+        EnemyHealth targetHealth = null;
+        Bullet testBullet = null;
+        GameObject targetObject = null;
+        bool wasEnabled = weapon.enabled;
+        Quaternion originalRotation = weapon.transform.rotation;
+        var existingBullets = new HashSet<Bullet>(Object.FindObjectsByType<Bullet>(FindObjectsSortMode.None));
+        if (enemyPrefab != null && firePoint != null)
+        {
+            targetObject = Object.Instantiate(enemyPrefab, firePoint.position + Vector3.right * .75f,
+                Quaternion.identity);
+            EnemyController controller = targetObject.GetComponent<EnemyController>();
+            if (controller != null) controller.enabled = false;
+            EnemyGrowth growth = targetObject.GetComponent<EnemyGrowth>();
+            if (growth != null) growth.enabled = false;
+            targetHealth = targetObject.GetComponent<EnemyHealth>();
+            targetHealth.InitializeHealth(100, 0);
+            targetCollider = targetObject.GetComponent<Collider2D>();
+
+            weapon.enabled = false;
+            weapon.transform.rotation = Quaternion.identity;
+            typeof(WeaponAim).GetField("nextFireTime", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(weapon, 0f);
+            typeof(WeaponAim).GetMethod("Shoot", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(weapon, null);
+            foreach (Bullet candidate in Object.FindObjectsByType<Bullet>(FindObjectsSortMode.None))
+                if (!existingBullets.Contains(candidate)) { testBullet = candidate; break; }
+            if (testBullet != null && targetCollider != null)
+                typeof(Bullet).GetMethod("OnTriggerEnter2D", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.Invoke(testBullet, new object[] { targetCollider });
+        }
+
+        bool leveledShotPassed = targetHealth != null && targetHealth.CurrentHealth == 87;
+        passed &= leveledShotPassed;
+        message += $" leveledShot={((leveledShotPassed) ? 13 : targetHealth != null ? 100 - targetHealth.CurrentHealth : 0)}/13 " +
+                   $"(bulletCreated={testBullet != null}, targetFound={targetHealth != null}, colliderFound={targetCollider != null}).";
+        if (testBullet != null) { testBullet.gameObject.SetActive(false); Object.Destroy(testBullet.gameObject); }
+        if (targetObject != null) { targetObject.SetActive(false); Object.Destroy(targetObject); }
+        weapon.transform.rotation = originalRotation;
+        weapon.enabled = wasEnabled;
+
         if (passed) Debug.Log(message);
         else Debug.LogError(message);
     }
