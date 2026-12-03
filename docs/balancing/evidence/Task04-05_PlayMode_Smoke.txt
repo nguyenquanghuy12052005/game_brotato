@@ -16,9 +16,10 @@ Compile:
 - Latest Unity Editor refresh completed with `*** Tundra build success`; the older compiler errors in Editor.log precede the corrected source and are historical. No new C# compiler error appeared after the latest successful build.
 - Unity MCP package/tools were not callable in this session; Editor interaction and Play Mode were performed through the open Unity Editor.
 - Existing `CombatRegression` was run against unchanged `GameScene.unity`: 120/120 checks PASS, including legacy wave duration/interval, exact cap, HP/speed per enemy, timer clear/intermission/resume, Victory, restart, Game Over and zero runtime errors. Raw result: `Task04-05_GameScene_CombatRegression.txt`.
+- Timed Forest run completed in `evidence/Task04-05_TimedForest_Run.txt`: actual timer values 40.0/40.0/40.0 seconds and automatic transition to Moon. No kills occurred in this unattended test, so XP/level pace was not measured.
 
 Limits / not verified:
-- No actual 40-second farm phase was allowed to elapse in this smoke pass; phase advance logic was invoked by the Editor-only runner.
+- Forest's three 40-second phases were observed on the real runtime timer. Other maps have not had their full farm durations played; the earlier map-flow smoke invoked transitions directly through the Editor runner.
 - No upgrade choice panel, queued choices for multi-level gains, combat pause/resume for choices, EXP bar, branch/core selection, or Gun/Melee/Mage character selection exists in BalancingTest. HUD is the new minimal level/current EXP/total EXP box.
 - Mage's 1.3× EXP and selected Mage branch bonus are implemented in MageLevelProgression/CharacterProgressionTest, but those components/selection flow are absent from GameScene and not integrated into this scene.
 - Boss art prefabs lack EnemyHealth/AI; Boss spawn, kill lifecycle, support spawns and boss-phase completion are BLOCKED. Elite budget is serialized only; no Elite prefab/spawn behavior was added.

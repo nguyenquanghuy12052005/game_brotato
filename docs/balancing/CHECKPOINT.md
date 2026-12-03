@@ -86,6 +86,8 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Needs verification: real-time 40s phase transitions, full 4-map run, 8-minute farm, long-run cap pressure, level target cadence/win rate, actual upgrade UX, Boss/Elite combat.
 - Latest Unity refresh: Tundra build success. Play Mode evidence: `evidence/Task04-05_PlayMode_Smoke.txt`. Unity MCP tools unavailable; editor controlled directly.
 - Regression compatibility: `CombatRegression` on unchanged GameScene passed 120/120 checks with no runtime errors; output saved as `evidence/Task04-05_GameScene_CombatRegression.txt`.
+- Timed phase verification: real Play Mode ran Forest 40/40/40 seconds and automatically entered Moon farm 1; evidence `evidence/Task04-05_TimedForest_Run.txt`. Unattended run had zero kills/XP, so it does not validate progression pacing.
+- Timed runner micro-task committed: `778f2412` (`test(balance): verify real-time forest phase timers`).
 - Files changed in our scope: BalancingTest scene; GameManager/MapManager/WaveManager/EnemySpawner/EnemyHealth/EnemyProjectile/EnemyRangedAttack; new BalancingRunExperience; Editor scene setup/smoke runners; BALANCING_STATE and this checkpoint. Preserve dirty teammate files listed in BALANCING_STATE.
 - Implementation micro-task committed: `73a003db` (`feat(balance): integrate xp and map phases in test scene`). Scene plus runtime/editor scripts and `.meta` files are committed together so the isolated scene never points at missing scripts in a commit.
 - Documentation/evidence committed: `210421ff` (`docs(balance): record task04-05 smoke checkpoint`).
