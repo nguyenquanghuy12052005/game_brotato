@@ -252,7 +252,8 @@ public sealed class MageCombat : MonoBehaviour
             MageEnemyStatus status = Status(enemy);
             float bonus = loadout.FocusBurning && status.IsBurning ? 1.3f : 1f;
             if (bonus > 1f) GameplayAudio.Play(this, 85, GameplayAudio.Phase.Hit);
-            Damage(enemy, Mathf.RoundToInt(20f * (1f + (Integrated ? 0.10f : 0.15f) * loadout.BlastPower) * factor * bonus));
+            Damage(enemy, Mathf.RoundToInt(CombatBalanceTrialSettings.MageFireDamage *
+                (1f + (Integrated ? 0.10f : 0.15f) * loadout.BlastPower) * factor * bonus));
             if (status != null && enemy != null && enemy.CurrentHealth > 0)
             {
                 status.ApplyBurn(4f * (1f + (Integrated ? 0.12f : 0.25f) * loadout.BurnPower), loadout.LongBurn ? 5f : 3f);
