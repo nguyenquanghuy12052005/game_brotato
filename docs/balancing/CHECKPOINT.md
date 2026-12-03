@@ -107,3 +107,12 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Boss support smoke report persisted at `evidence/Task04-05_BossSupport_Smoke.txt`.
 - Runtime + Editor runner micro-task committed as `bcdfe3d8` (`fix(balance): manage boss support spawn lifecycle`). Only `EnemySpawner.cs`, `WaveManager.cs`, and `BalancingTestSmokeRunner.cs` were staged.
 - Follow-up documentation/evidence commit pending. Keep task open: no upgrade selection loop; no timed full maps 2–4; Boss combat and Elite still blocked.
+
+## TASK-05 checkpoint 4 — full timed farm run (2026-12-03)
+
+- PASS: fresh Editor-hooked Play Mode run observed all 12 farm phases across 4 maps; each timer 40.0s, aggregate 480s/8 minutes. Reached Tundra Boss entry. Moon/Inferno Boss phases were skipped by Editor test hook, and no Boss kill/Victory was inferred.
+- PASS: map progression and phase telemetry recorded configured spawn successes/caps for Forest, Moon, Inferno, Tundra. Player was stationary, runtime HP-buffered and did not attack; 0 kills/EXP and Level 1 are expected and this run is not evidence of combat, XP pacing, survival or win rate.
+- Evidence: `evidence/Task04-05_TimedAllMaps_Run.txt`; expected blocked-Boss log states appear because Boss prefabs lack combat lifecycle.
+- The first exploratory run was excluded: timer smoke started after phase 1 had begun and `RestoreFullHealth()` re-enabled Player damage at map transition. The Editor runner now starts before Play Mode and adds a runtime-only health buffer to isolate timer measurement; no serialized value changed.
+- Needs verification: full Boss duration/combat/clear; Elite spawn/combat; combat-driven EXP/level cadence and all level-up choices/queue/pause-resume; progression persistence under manual play; player-facing full run.
+- Current TASK-04 blocker remains: no linked live Player loadout selection/level-up system exists in GameScene-derived BalancingTest. Do not treat XP HUD/kill reward alone as full progression integration.
