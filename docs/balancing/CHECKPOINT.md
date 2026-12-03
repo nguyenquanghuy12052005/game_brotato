@@ -298,3 +298,12 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - BalancingTest Play Mode **PASS** for the selected Mage/Hỏa branch at Level 40: Q/E/R each returned accepted; Q and E cooldown delta were 5.00s each; R had 11.49s remaining 0.5s after invocation. Console output is preserved in `evidence/Task04-05_MageQERCastSmoke.txt`.
 - Mage class/branch selection and synthetic Level 40 choices set up the case. This proves one integrated Mage branch's method path and cooldown start only. Keyboard binding, measured combat effect/damage, cooldown completion, other Mage elements, Gun/Melee branches and sustained combat remain **Needs verification**.
 - Unity compile passed (`Tundra build success`, Editor.log). Play Mode stopped without saving. Boss stays **OUT OF SCOPE / EXTERNAL DEPENDENCY**.
+
+## TASK-04/05 scope status checkpoint (2026-12-03)
+
+- Owned progression and farm systems have focused implementation and Play Mode evidence; see the current status table at the end of `BALANCING_STATE.md`.
+- No Boss AI/combat/stats/prefab work is in scope. Existing final Boss-phase connection points stay; Editor-only bypasses do not count as Boss kills or wins. Elite prefab remains an external asset dependency.
+- Remaining verification: real input-to-Q/E/R mapping and effects beyond Mage/Hỏa, sustained kill-earned progression/survivability with each selected class, and natural timer-driven handoff. The 480-second timer data remains reusable because no timer code changed.
+- A separate per-key desktop input attempt on Mage/Hỏa did not yield an unambiguous cooldown/effect observation; it is recorded as **Needs verification**, not a gameplay failure: `evidence/Task04-05_KeyboardInput_Attempt.txt`.
+- Latest owned commit: `e33a140c test(balance): verify Mage QER casts in Play Mode`. Branch: `codex/task-04-05-exp-map-integration`.
+- Unrelated teammate working-tree files remain untouched and unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
