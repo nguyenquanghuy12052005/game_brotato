@@ -400,3 +400,34 @@ Ngày 2026-12-03 · nhánh `codex/task-04-05-exp-map-integration` · TASK-03B đ
 - 04.02–04.06: tích hợp XP 10,15,… theo `5 × level + 5`, cap 50, reward exactly-once, UI lựa chọn/pause và kiểm chứng progression/map/restart.
 - 05.01–05.05: cấu hình bốn map theo 3 pha/120 giây và chuyển pha Boss theo yêu cầu; telemetry Play Mode và ghi rõ Elite/Boss prefab chưa có nếu đúng.
 - Chưa thay đổi script, prefab, GameScene, Gameplay, chỉ số chiến đấu hoặc EXP curve ở checkpoint này.
+
+## TASK-04/05 checkpoint 1 — isolated integration and verification (partial)
+
+Ngày 2026-12-03 · branch `codex/task-04-05-exp-map-integration` · TASK-03B vẫn **DEFERRED**.
+
+### Đã thực hiện và kiểm chứng
+
+- **04.01 PASS:** `Assets/Scenes/BalancingTest.unity` được tạo từ GameScene; GameScene/Gameplay gốc không sửa.
+- **04.02–04.03 PARTIAL:** BalancingTest gắn `BalancingRunExperience` vào Player, tái sử dụng `MageExperience`, `GameplayProgressionRules`, `EnemyHealth.Defeated`, và phạm vi quái thuộc `EnemySpawner`; Level 1–50, ngưỡng 10,15,…,250; giữ EXP dư, lên nhiều level, đạt L50 ở 6.370 EXP. EXP reward override theo pha; `-1` dùng reward serialized/default của EnemyHealth (ceil 25% MaxHP). EnemyHealth chặn chết trùng, smoke test đã xác nhận một kill cộng thưởng đúng một lần.
+- **04.06 một phần PASS:** Play Mode XP smoke xác nhận cấp 4/15/28/40/50, dư EXP (72 → L5, 2/30), giới hạn cấp 50 và reward 13 EXP một lần. Restart smoke gọi cùng đường `RestartRound`, reload clone trong Editor và xác nhận map/phase/Lv/EXP/HP reset. HUD thử nghiệm hiện Level/current threshold/total EXP.
+- **05.01–05.03 phần farm PASS:** serialized BalancingTest có đúng 4 map × 3 pha farm × 40s (120s/map), spawn batch 1, phase interval/cap/HP/damage/speed/EXP đúng thiết kế TASK-05; Editor smoke đối chiếu dữ liệu trong Play Mode. EnemySpawner áp damage/speed/HP/reward cho quái spawn mới, giới hạn batch bằng chỗ trống trước cap, đếm attempts/success/kills/cap-block, không spawn chồng Player. Spawn quái thường được quan sát trong Play Mode. Quái còn sống giữ trạng thái khi sang pha; chuyển map dùng hành vi hiện có để dọn quái/hồi HP.
+- **05.05 PARTIAL:** telemetry ghi thời gian map, counters tích lũy theo map, phase còn lại, level đầu map/current, XP, HP và cờ mốc Q15/E28/R40. Flow smoke xác nhận Forest không vào Boss, chuyển Moon giữ Level/EXP và Moon Boss không tự kết thúc khi thiếu combat prefab.
+- Bằng chứng và giới hạn chi tiết: `evidence/Task04-05_PlayMode_Smoke.txt`.
+
+### Blocker / Needs verification
+
+- **TASK-04 BLOCKED một phần — chọn nâng cấp và roster:** GameScene chỉ có Player baseline của scene chính, không có roster Gun/Melee/Mage hay các thành phần liên kết selection/progression. `CharacterProgressionTest` hiện là UI/training flow gắn với ba practice roots/target pool, không thể gắn nguyên trạng vào GameScene mà không đưa logic bia thử và cấu trúc test vào vòng chơi. Vì vậy chưa có lựa chọn hệ/nhánh/core/stat, Q/E/R runtime unlock trên player tích hợp, UI chọn nâng cấp, queue các lựa chọn khi nhận nhiều level, pause/resume trong lúc chọn, hay bonus EXP của Mage. Không kết luận TASK-04 hoàn tất.
+- **TASK-05 BLOCKED một phần — Boss/Elite:** các Boss prefab đang gán chỉ là art/marker, không có EnemyHealth/AI; không spawn Boss hoặc support trong gameplay, không có lifecycle kill/completion. `bossPhase` và support settings chỉ là dữ liệu. Elite budget 4/5/6/7 chỉ là cấu hình ngân sách, không có prefab/logic Elite. Không giả lập thắng Boss và không kết luận phần Boss/Elite hoàn tất.
+- **Needs verification:** chưa chờ timer thực 40s × các pha, chưa chơi toàn bộ 8 phút farm + Boss, chưa kiểm tra toàn chuỗi 4 map theo thời gian thực, ngưỡng đạt target level/XP, cap blocking lâu dài, pause/resume, quit/restart button trong player-facing flow. Smoke map dùng gọi trực tiếp phương thức advance qua Editor runner. Boss duration 45s là mục tiêu dữ liệu, không phải thời gian Boss đã chơi.
+- **Build Profiles:** BalancingTest không nằm trong build scene list; restart trong Editor có fallback EditorSceneManager riêng, runtime build vẫn yêu cầu scene được đưa vào Build Profiles.
+- Unity Editor compile gần nhất: `Tundra build success`; Unity MCP tool chưa khả dụng trong phiên. Không sửa GameScene/Gameplay/Magical, Prefab, package hoặc baseline combat. Không stage `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` và CSV chưa commit của thành viên khác.
+- Regression tương thích sau thay đổi: chạy `CombatRegression` trên `GameScene.unity` gốc, **120/120 PASS**, gồm cap, spawn legacy, hết wave, intermission, resume, victory, game over và restart; raw output `evidence/Task04-05_GameScene_CombatRegression.txt`. Scene gốc không được lưu/sửa.
+
+### Files trong phạm vi triển khai
+
+- Clone/config: `Assets/Scenes/BalancingTest.unity`.
+- Map/wave/spawn: `Assets/Scripts/Core/MapManager.cs`, `Assets/Scripts/Wave/WaveManager.cs`, `Assets/Scripts/Enemy/EnemySpawner.cs`, `EnemyHealth.cs`, `EnemyProjectile.cs`, `EnemyRangedAttack.cs`.
+- Progression thử nghiệm/restart Editor: `Assets/Scripts/Core/BalancingRunExperience.cs`, `GameManager.cs`.
+- Editor setup và smoke runner: `Assets/Editor/BalancingTestSceneSetup.cs`, `BalancingTestSmokeRunner.cs`.
+
+Phương án tiếp theo trong đúng phạm vi: giữ farm/wave dữ liệu và XP đã có; tích hợp lựa chọn hệ/upgrade chỉ sau khi xác định được cách dùng các controller Gun/Melee/Mage hiện có mà không đưa test arena vào scene; Boss/Elite chờ prefab combat được nhóm cung cấp. Không chuyển TASK-04 thành hoàn tất cho đến khi lựa chọn nâng cấp và pause loop được kiểm chứng.

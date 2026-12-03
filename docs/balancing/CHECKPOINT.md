@@ -73,3 +73,19 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - PASS: Unity Editor Save As created `Assets/Scenes/BalancingTest.unity` from open `GameScene.unity`, with a distinct `.meta`. Original scene files were not edited.
 - Remaining: progression integration; scene Play Mode compile/smoke; 4-map phases/spawn/data/telemetry. Unity MCP unavailable.
 - Next: inspect Scene references and implement the smallest progression/runtime bridge; do not use `CharacterProgressionTest` as-is until its test-only target gate/UI are removed from gameplay mode.
+
+## TASK-04/05 checkpoint 1 — 2026-12-03
+
+- Branch: `codex/task-04-05-exp-map-integration`; TASK-03B deferred.
+- PASS: isolated BalancingTest cloned from GameScene; no main scene/prefab edits.
+- PASS (partial integration): XP runtime component on BalancingTest Player; death reward exactly once; current/total EXP HUD; Level 1–50 curve; overflow/multi-level/cap; XP smoke passed L4/15/28/40/50 and 6,370→50.
+- PASS (map farm data/spawn): four maps, 3×40s farm phases, requested serialized spawn intervals/caps/stats/rewards/budgets; map data smoke passed; normal enemy spawn observed; map flow preserved XP/level and Forest has no boss.
+- PASS: Editor-only restart fallback and smoke confirmed map/phase/level/EXP/HP reset after scene reload.
+- BLOCKED partial: GameScene has no Gun/Melee/Mage progression roster. Existing CharacterProgressionTest requires practice roots/targets. Upgrade selection UI, pending-choice queue, pause/resume, Mage bonus and Q/E/R integrations are not in BalancingTest.
+- BLOCKED partial: Boss prefabs lack EnemyHealth/AI; Boss/support lifecycle absent; Elite budgets are data only. Smoke correctly remains at Moon Boss and does not claim victory.
+- Needs verification: real-time 40s phase transitions, full 4-map run, 8-minute farm, long-run cap pressure, level target cadence/win rate, actual upgrade UX, Boss/Elite combat.
+- Latest Unity refresh: Tundra build success. Play Mode evidence: `evidence/Task04-05_PlayMode_Smoke.txt`. Unity MCP tools unavailable; editor controlled directly.
+- Regression compatibility: `CombatRegression` on unchanged GameScene passed 120/120 checks with no runtime errors; output saved as `evidence/Task04-05_GameScene_CombatRegression.txt`.
+- Files changed in our scope: BalancingTest scene; GameManager/MapManager/WaveManager/EnemySpawner/EnemyHealth/EnemyProjectile/EnemyRangedAttack; new BalancingRunExperience; Editor scene setup/smoke runners; BALANCING_STATE and this checkpoint. Preserve dirty teammate files listed in BALANCING_STATE.
+- Implementation micro-task committed: `73a003db` (`feat(balance): integrate xp and map phases in test scene`). Scene plus runtime/editor scripts and `.meta` files are committed together so the isolated scene never points at missing scripts in a commit.
+- Documentation/evidence micro-task is the remaining commit for this checkpoint.
