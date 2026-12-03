@@ -56,6 +56,20 @@ public sealed class BalancingRunExperience : MonoBehaviour
         string progress = experience.Level >= experience.LevelLimit
             ? $"Level {experience.Level}/{experience.LevelLimit} · MAX"
             : $"Level {experience.Level}/{experience.LevelLimit} · EXP {experience.CurrentExperience}/{experience.ExperienceToNextLevel}";
-        GUI.Box(new Rect(235f, 15f, 225f, 54f), $"{progress}\nTổng EXP nhận: {totalExperienceEarned}");
+        Rect panel = new Rect(235f, 15f, 225f, 66f);
+        GUI.Box(panel, GUIContent.none);
+        GUI.Label(new Rect(panel.x + 8f, panel.y + 4f, panel.width - 16f, 20f), progress);
+
+        Rect bar = new Rect(panel.x + 8f, panel.y + 27f, panel.width - 16f, 10f);
+        GUI.Box(bar, GUIContent.none);
+        float fill = experience.Level >= experience.LevelLimit ? 1f
+            : experience.ExperienceToNextLevel > 0
+                ? Mathf.Clamp01((float)experience.CurrentExperience / experience.ExperienceToNextLevel)
+                : 0f;
+        if (fill > 0f)
+            GUI.Box(new Rect(bar.x, bar.y, bar.width * fill, bar.height), GUIContent.none);
+
+        GUI.Label(new Rect(panel.x + 8f, panel.y + 40f, panel.width - 16f, 20f),
+            $"Tổng EXP nhận: {totalExperienceEarned}");
     }
 }

@@ -261,3 +261,9 @@ Chốt Base → chọn hệ và chuyên nhánh → bị động → Lõi 1 (Q) �
 
 - Giữ concept và pose nhân vật. Thiên Vẫn nhấn vào điểm đáp, Tam Thiên tăng dần qua ba sóng, Vạn Ảnh dùng hai lượt cắt chéo lệch nhịp rồi kết liễu.
 - Thiên Vẫn tính trúng một lần lúc đáp. Tam Thiên và Vạn Ảnh quét vùng giữa các khung để bắt mục tiêu trên đường hiệu ứng đi qua. Các đường giao nhau của Vạn Ảnh dùng chung giới hạn một hit mỗi mục tiêu trong một lượt.
+
+## M26 - Ownership boundary for TASK-04/05 Boss integration (2026-12-03)
+
+- Boss AI, combat, skills, stats, and prefab completion are owned by another teammate and are OUT OF SCOPE / EXTERNAL DEPENDENCY for the current TASK-04/05 implementer.
+- Keep only the existing map Boss phase configuration and integration point. Forest has no Boss; Moon, Inferno, and Tundra retain their final Boss phase. Never infer a Boss kill or victory from timer expiry or an Editor test skip.
+- Missing Boss or Elite assets do not block EXP/Level, live character progression, normal enemy spawn, or the four-map farm loop. Elite prefab remains an external asset dependency; do not create a fake gameplay prefab.

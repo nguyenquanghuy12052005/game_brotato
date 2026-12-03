@@ -82,8 +82,8 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - PASS (map farm data/spawn): four maps, 3×40s farm phases, requested serialized spawn intervals/caps/stats/rewards/budgets; map data smoke passed; normal enemy spawn observed; map flow preserved XP/level and Forest has no boss.
 - PASS: Editor-only restart fallback and smoke confirmed map/phase/level/EXP/HP reset after scene reload.
 - BLOCKED partial: GameScene has no Gun/Melee/Mage progression roster. Existing CharacterProgressionTest requires practice roots/targets. Upgrade selection UI, pending-choice queue, pause/resume, Mage bonus and Q/E/R integrations are not in BalancingTest.
-- BLOCKED partial: Boss prefabs lack EnemyHealth/AI; Boss/support lifecycle absent; Elite budgets are data only. Smoke correctly remains at Moon Boss and does not claim victory.
-- Needs verification: real-time 40s phase transitions, full 4-map run, 8-minute farm, long-run cap pressure, level target cadence/win rate, actual upgrade UX, Boss/Elite combat.
+- Historical checkpoint: Boss/Elite were then marked BLOCKED for missing combat prefabs. The scope update below supersedes this: Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY and does not block owned TASK-04/05 work.
+- Needs verification at checkpoint 1: real-time 40s phase transitions, full 4-map run, 8-minute farm, long-run cap pressure, level target cadence/win rate, actual upgrade UX. Boss/Elite status is superseded below.
 - Latest Unity refresh: Tundra build success. Play Mode evidence: `evidence/Task04-05_PlayMode_Smoke.txt`. Unity MCP tools unavailable; editor controlled directly.
 - Regression compatibility: `CombatRegression` on unchanged GameScene passed 120/120 checks with no runtime errors; output saved as `evidence/Task04-05_GameScene_CombatRegression.txt`.
 - Timed phase verification: real Play Mode ran Forest 40/40/40 seconds and automatically entered Moon farm 1; evidence `evidence/Task04-05_TimedForest_Run.txt`. Unattended run had zero kills/XP, so it does not validate progression pacing.
@@ -98,7 +98,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Changed only `WaveManager`, `EnemySpawner`, and Editor-only `BalancingTestSmokeRunner`; GameScene/Gameplay/Magical, prefabs, and serialized combat values untouched.
 - `WaveManager` binds `GameManager` into `EnemySpawner`. Spawner pauses unless round state is Playing. Boss phase configures the existing support prefab with separate HP/damage/speed/XP/interval/cap and stops support spawning when the target window ends.
 - Latest Play Mode smoke PASS after forced Unity refresh: support spawn 3/cap 3; configured HP 25 (runtime observed 26 with `EnemyGrowth`), damage 10, speed 2.1, XP 23; support counters stopped after a 3-second runtime-only target; Moon remained Boss/Playing with no victory. Evidence: `evidence/Task04-05_BossSupport_Smoke.txt`.
-- Not verified: full Moon 45-second window, timed farm on maps 2–4, Boss combat/clear, Elite, XP/level pacing during a real run, and the full upgrade loop. Boss smoke used the phase-advance hook; it is not an end-to-end map playthrough.
+- Not verified at that checkpoint: full Moon 45-second window, timed farm on maps 2–4, XP/level pacing during a real run, and the full upgrade loop. Boss combat/clear and Elite are external/out of scope; the Boss smoke did not claim an end-to-end run.
 - Next: rerun GameScene regression after common spawner gating; then commit runtime/test micro-task and evidence/docs separately. Continue TASK-04 progression integration; do not mark TASK-04/05 complete.
 
 ## TASK-05 checkpoint 3 — regression and evidence (2026-12-03)
@@ -114,8 +114,8 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - PASS: map progression and phase telemetry recorded configured spawn successes/caps for Forest, Moon, Inferno, Tundra. Player was stationary, runtime HP-buffered and did not attack; 0 kills/EXP and Level 1 are expected and this run is not evidence of combat, XP pacing, survival or win rate.
 - Evidence: `evidence/Task04-05_TimedAllMaps_Run.txt`; expected blocked-Boss log states appear because Boss prefabs lack combat lifecycle.
 - The first exploratory run was excluded: timer smoke started after phase 1 had begun and `RestoreFullHealth()` re-enabled Player damage at map transition. The Editor runner now starts before Play Mode and adds a runtime-only health buffer to isolate timer measurement; no serialized value changed.
-- Needs verification: full Boss duration/combat/clear; Elite spawn/combat; combat-driven EXP/level cadence and all level-up choices/queue/pause-resume; progression persistence under manual play; player-facing full run.
-- Current TASK-04 blocker remains: no linked live Player loadout selection/level-up system exists in GameScene-derived BalancingTest. Do not treat XP HUD/kill reward alone as full progression integration.
+- Needs verification: combat-driven EXP/level cadence and all level-up choices/queue/pause-resume; progression persistence under manual play; player-facing full run. Boss/Elite implementation is external/out of scope.
+- Current TASK-04 integration gap: no linked live Player loadout selection/level-up system exists in GameScene-derived BalancingTest. Do not treat XP HUD/kill reward alone as full progression integration.
 
 ## TASK-04/05 scope update — Boss external dependency (2026-12-03)
 
@@ -123,3 +123,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Boss and Elite assets do not block EXP/Level, live character integration, upgrades, normal enemy spawn, or four-map farm. Forest remains Boss-free; Moon/Inferno/Tundra retain their final Boss phase.
 - Reuse the verified 480s Play Mode timer evidence; no rerun unless timer logic changes. TASK-05 normal farm/spawn is verified within the stationary run's limits; Elite prefab remains external.
 - Active continuation is TASK-04: integrate the existing progression choice flow with live Player/enemies and the existing Gun/Melee/Mage controllers without practice-target spawning. XP HUD/reward/curve alone is not acceptance.
+
+## TASK-04 checkpoint — real kill reward and EXP bar (2026-12-03)
+
+- PASS: normal BalancingTest Play Mode (no injected test target/Editor hook) confirmed Player auto-fire defeating a spawned `Enemy_Normal_Brown`; the kill awarded +13 EXP once, total became 22, Player reached Level 2 with 12/15 toward next level. Player later reached HP 0 and Game Over. Evidence: `evidence/Task04-05_RealCombat_EXP_Run.txt`.
+- PASS: added an EXP progress bar to BalancingTest's existing Level/EXP HUD. Play Mode showed the current threshold and bar; Console had 0 errors and 0 warnings on the HUD check. Scene was not saved.
+- A final source-only cap-bar correction is included in the latest Unity Editor compile (`Tundra build success`, 0.97s); no compile errors were emitted. The HUD's normal mid-level fill was separately observed in Play Mode.
+- Still incomplete: `LevelReached` only logs; no queued upgrade-choice UI/pause-resume, live Gun/Melee/Mage loadout integration, Mage EXP bonus verified in this run, or Q/E/R integration. Keep one shared `MageExperience`, do not create a parallel EXP curve.
+- Boss is OUT OF SCOPE / EXTERNAL DEPENDENCY and does not block these remaining TASK-04/05 items.
