@@ -13,12 +13,21 @@ public static class BalancingTestSmokeRunner
     private const int LevelCap = 50;
     private const float DefaultXpPerEnemyHp = .25f;
     private const string TimedForestPendingKey = "Brotato.BalancingTest.TimedForestPending";
+    private const string BossSupportPendingKey = "Brotato.BalancingTest.BossSupportPending";
     private static bool verifyRestart;
     private static bool timedFarmActive;
     private static double timedFarmDeadline;
     private static float timedPhaseStartedAt;
     private static int timedLastPhase;
     private static readonly List<float> timedPhaseDurations = new List<float>(3);
+    private static bool bossSupportSmokeActive;
+    private static double bossSupportDeadline;
+    private static double bossWindowEndedAt;
+    private static int bossSupportSpawnBaseline;
+    private static bool bossWindowObservedEnd;
+    private static int bossAttemptsAtWindowEnd;
+    private static int bossCapBlockedAtWindowEnd;
+    private static PlayerHealth bossSmokePlayer;
 
     static BalancingTestSmokeRunner()
     {
@@ -29,11 +38,19 @@ public static class BalancingTestSmokeRunner
                 SessionState.SetBool(TimedForestPendingKey, false);
                 EditorApplication.delayCall += RunTimedForestSmoke;
             }
+            else if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(BossSupportPendingKey, false))
+            {
+                SessionState.SetBool(BossSupportPendingKey, false);
+                EditorApplication.delayCall += StartBossSupportSmoke;
+            }
             else if (state == PlayModeStateChange.ExitingPlayMode)
             {
                 SessionState.SetBool(TimedForestPendingKey, false);
+                SessionState.SetBool(BossSupportPendingKey, false);
                 timedFarmActive = false;
                 EditorApplication.update -= TickTimedForestSmoke;
+                bossSupportSmokeActive = false;
+                EditorApplication.update -= TickBossSupportSmoke;
             }
         };
     }
@@ -299,6 +316,144 @@ public static class BalancingTestSmokeRunner
         timedPhaseDurations.Clear();
         EditorApplication.update += TickTimedForestSmoke;
         Debug.Log("[Timed Farm Smoke] Started: quan sát timer Play Mode thật trong ba pha Forest; Player tạm miễn sát thương để không kết thúc lượt sớm.");
+    }
+
+    [MenuItem("Tools/Brotato/Run Balancing Test Boss Support Smoke (Play Mode)")]
+    private static void RunBossSupportSmoke()
+    {
+        if (!EditorApplication.isPlaying)
+        {
+            if (SceneManager.GetActiveScene().name != "BalancingTest")
+            {
+                Debug.LogError("Boss Support Smoke cần mở BalancingTest.");
+                return;
+            }
+            SessionState.SetBool(BossSupportPendingKey, true);
+            EditorApplication.isPlaying = true;
+            return;
+        }
+        StartBossSupportSmoke();
+    }
+
+    private static void StartBossSupportSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Boss Support Smoke cần BalancingTest đang ở Play Mode.");
+            return;
+        }
+
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        EnemySpawner spawner = Object.FindFirstObjectByType<EnemySpawner>();
+        if (maps == null || wave == null || spawner == null || maps.CurrentMap != 0 || wave.CurrentPhase != 0)
+        {
+            Debug.LogError("Boss Support Smoke cần lượt mới ở Forest, Farm 1.");
+            return;
+        }
+
+        // Shorten only this runtime smoke window. The serialized design remains 45 seconds.
+        maps.SettingsAt(1).bossPhase.targetDuration = 3f;
+        maps.SettingsAt(1).bossPhase.supportSpawnInterval = .5f;
+        bossSmokePlayer = Object.FindFirstObjectByType<PlayerHealth>();
+        if (bossSmokePlayer == null)
+        {
+            Debug.LogError("Boss Support Smoke: thiếu PlayerHealth.");
+            return;
+        }
+        bossSmokePlayer.SetDamageEnabled(false);
+        MethodInfo advance = typeof(WaveManager).GetMethod("AdvanceMapPhase", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (advance == null)
+        {
+            Debug.LogError("Boss Support Smoke không tìm thấy transition handler.");
+            return;
+        }
+        for (int i = 0; i < 6; i++) advance.Invoke(wave, null);
+
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        if (maps.CurrentMap != 1 || !wave.IsBossPhase || game == null || !game.IsPlaying)
+        {
+            Debug.LogError("Boss Support Smoke: không vào được pha Boss Moon.");
+            return;
+        }
+
+        bossSupportSpawnBaseline = spawner.SpawnSuccesses;
+        bossSupportDeadline = EditorApplication.timeSinceStartup + 12d;
+        bossWindowEndedAt = 0d;
+        bossWindowObservedEnd = false;
+        bossAttemptsAtWindowEnd = -1;
+        bossCapBlockedAtWindowEnd = -1;
+        bossSupportSmokeActive = true;
+        EditorApplication.update += TickBossSupportSmoke;
+        Debug.Log("[Boss Support Smoke] Started: Boss Moon 3s runtime-only target; thông số scene giữ 45s.");
+    }
+
+    private static void TickBossSupportSmoke()
+    {
+        if (!bossSupportSmokeActive) return;
+        if (!EditorApplication.isPlaying)
+        {
+            FinishBossSupportSmoke("BLOCKED: Play Mode stopped before boss support smoke completed.", false);
+            return;
+        }
+
+        MapManager maps = Object.FindFirstObjectByType<MapManager>();
+        WaveManager wave = Object.FindFirstObjectByType<WaveManager>();
+        EnemySpawner spawner = Object.FindFirstObjectByType<EnemySpawner>();
+        GameManager game = Object.FindFirstObjectByType<GameManager>();
+        if (maps == null || wave == null || spawner == null || game == null)
+        {
+            FinishBossSupportSmoke("FAIL: scene lost a required map/spawn/game component.", false);
+            return;
+        }
+
+        if (!bossWindowObservedEnd && wave.RemainingTime <= 0f)
+        {
+            bossWindowObservedEnd = wave.IsBossPhase && maps.CurrentMap == 1 && game.IsPlaying;
+            bossWindowEndedAt = EditorApplication.timeSinceStartup;
+            bossAttemptsAtWindowEnd = spawner.SpawnAttempts;
+            bossCapBlockedAtWindowEnd = spawner.CapBlocked;
+        }
+        if (bossWindowObservedEnd && EditorApplication.timeSinceStartup - bossWindowEndedAt >= 1d)
+        {
+            int supportSpawned = spawner.SpawnSuccesses - bossSupportSpawnBaseline;
+            EnemyHealth[] alive = Object.FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
+            EnemyHealth support = null;
+            foreach (EnemyHealth enemy in alive)
+                if (enemy != null && spawner.OwnsEnemy(enemy)) { support = enemy; break; }
+            EnemyController supportController = support != null ? support.GetComponent<EnemyController>() : null;
+            EnemyMeleeAttack supportAttack = support != null ? support.GetComponent<EnemyMeleeAttack>() : null;
+            bool spawnStopped = spawner.SpawnAttempts == bossAttemptsAtWindowEnd &&
+                                spawner.CapBlocked == bossCapBlockedAtWindowEnd;
+            bool passed = supportSpawned > 0 && spawnStopped &&
+                          spawner.AliveCount <= maps.SettingsAt(1).bossPhase.supportMaxAlive &&
+                          wave.IsBossPhase && maps.CurrentMap == 1 && game.IsPlaying &&
+                          support != null && support.MaxHealth >= 25 && support.ExperienceReward == 23 &&
+                          support.GetComponent<EnemyGrowth>() != null && supportController != null &&
+                          Mathf.Abs(supportController.MoveSpeed - 2.1f) < .01f &&
+                          supportAttack != null && supportAttack.Damage == 10;
+            FinishBossSupportSmoke($"{(passed ? "PASS" : "FAIL")}: supportSpawned={supportSpawned}, alive={spawner.AliveCount}/3, " +
+                                   $"MoonBossTarget=0, map={maps.CurrentMap + 1}, state={game.State}, " +
+                                   $"supportHP={(support != null ? support.MaxHealth : 0)} (spawn config 25; EnemyGrowth active), " +
+                                   $"supportXP={(support != null ? support.ExperienceReward : -1)}, " +
+                                   $"supportSpeed={(supportController != null ? supportController.MoveSpeed : -1f):0.0}, " +
+                                   $"spawnStopped={spawnStopped}; Boss not cleared.", passed);
+            return;
+        }
+
+        if (EditorApplication.timeSinceStartup > bossSupportDeadline)
+            FinishBossSupportSmoke("FAIL: boss support smoke did not reach target-window end.", false);
+    }
+
+    private static void FinishBossSupportSmoke(string message, bool passed)
+    {
+        bossSupportSmokeActive = false;
+        EditorApplication.update -= TickBossSupportSmoke;
+        if (bossSmokePlayer != null) bossSmokePlayer.SetDamageEnabled(true);
+        bossSmokePlayer = null;
+        Time.timeScale = 1f;
+        if (passed) Debug.Log("[Boss Support Smoke] " + message);
+        else Debug.LogError("[Boss Support Smoke] " + message);
     }
 
     private static void TickTimedForestSmoke()

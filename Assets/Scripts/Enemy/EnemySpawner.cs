@@ -23,6 +23,7 @@ public class EnemySpawner : MonoBehaviour
     private WaveSettings settings;
     private float nextSpawnTime;
     private GameObject phasePrefab;
+    private GameManager gameManager;
     private int spawnAttempts, spawnSuccesses, capBlocked, defeatedCount;
 
     public int SpawnAttempts => spawnAttempts;
@@ -71,6 +72,8 @@ public class EnemySpawner : MonoBehaviour
         // Quái còn sống giữ nguyên HP/sát thương/tốc độ pha đã spawn; không hồi đầy HP.
     }
 
+    public void BindGameManager(GameManager manager) => gameManager = manager;
+
     public void StopSpawning() => settings = null;
 
     public void ResetMapTelemetry()
@@ -105,7 +108,7 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
-        if (settings == null || player == null ||
+        if ((gameManager != null && !gameManager.IsPlaying) || settings == null || player == null ||
             enemiesParent == null || gameplayCamera == null || Time.time < nextSpawnTime)
             return;
 

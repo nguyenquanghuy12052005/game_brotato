@@ -51,6 +51,7 @@ public class WaveManager : MonoBehaviour
     public int CurrentPhase { get; private set; }
     public bool IsBossPhase { get; private set; }
     private bool bossBlocked;
+    private bool bossTargetElapsedLogged;
     private float mapStartedAt;
     private int mapStartLevel = 1;
 
@@ -82,6 +83,7 @@ public class WaveManager : MonoBehaviour
         }
 
         if (mapManager != null) mapManager.ApplyCurrentMap();
+        enemySpawner.BindGameManager(gameManager);
         mapStartedAt = Time.time;
         mapStartLevel = CurrentLevel();
         if (useMapPhases) ConfigureMapPhase();
@@ -128,6 +130,19 @@ public class WaveManager : MonoBehaviour
             return;
         }
 
+        if (IsBossPhase && bossBlocked)
+        {
+            RemainingTime = Mathf.Max(0f, RemainingTime - Time.deltaTime);
+            if (RemainingTime <= 0f && !bossTargetElapsedLogged)
+            {
+                bossTargetElapsedLogged = true;
+                enemySpawner.StopSpawning();
+                Debug.LogWarning($"[MapFlow] BLOCKED: {mapManager.CurrentSettings.biomeName} Boss target window elapsed; " +
+                                 "support spawning stopped, map remains uncleared.", this);
+            }
+            return;
+        }
+
         if (!gameManager.IsPlaying || bossBlocked) return;
         RemainingTime = Mathf.Max(0f, RemainingTime - Time.deltaTime);
         if (RemainingTime > 0f) return;
@@ -155,6 +170,7 @@ public class WaveManager : MonoBehaviour
 
         IsBossPhase = false;
         bossBlocked = false;
+        bossTargetElapsedLogged = false;
         MapSpawnPhase phase = map.phases[Mathf.Clamp(CurrentPhase, 0, map.phases.Length - 1)];
         var settings = new WaveSettings(phase.duration, phase.maxEnemiesAlive, phase.enemyHealth,
             phase.spawnInterval, phase.enemySpeed)
@@ -210,7 +226,15 @@ public class WaveManager : MonoBehaviour
         MapBossPhase boss = map.bossPhase;
         IsBossPhase = true;
         RemainingTime = Mathf.Max(1f, boss.targetDuration);
-        enemySpawner.StopSpawning();
+        bossTargetElapsedLogged = false;
+        var supportSettings = new WaveSettings(boss.targetDuration, boss.supportMaxAlive,
+            boss.supportHealth, boss.supportSpawnInterval, boss.supportSpeed)
+        {
+            enemyDamage = boss.supportDamage,
+            spawnBatch = 1,
+            experienceReward = boss.supportExperienceReward
+        };
+        enemySpawner.ConfigureForPhase(supportSettings, boss.supportPrefab);
 
         // Boss art prefabs currently lack EnemyHealth/AI combat components. Never
         // treat this design target duration as a kill or a cleared map.
