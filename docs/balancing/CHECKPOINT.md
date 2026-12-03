@@ -315,3 +315,11 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Unity Console filtered to the result showed zero errors; one overall warning was present and not attributed to this smoke. Unity returned to Edit Mode without saving the scene.
 - This closes the isolated input-event route check for Mage/Hỏa, not physical keyboard delivery, effects, cooldown completion, other Mage elements, Gun/Melee branches, or sustained combat. Editor-only runner changes only; no runtime code or serialized gameplay value changed.
 - Verified referenced commits `8d819e24` (480-second farm run) and `1db6aaa6` (farm evidence); reuse them, do not rerun while timer logic is unchanged. Current branch remains `codex/task-04-05-exp-map-integration`. Teammate dirty files remain untouched and unstaged.
+
+## TASK-04/05 scope audit checkpoint (2026-12-03)
+
+- Latest owned commit: `460d8750 test(balance): verify Mage QER input events`.
+- No in-scope implementation blocker is known. Progression, three class paths, live spawn XP, upgrade gates/queue/pause, map retention/restart, four-map farm configuration, ordinary spawn telemetry, and related regression each have focused evidence. Do not rerun the 480-second timer test unless timer logic changes.
+- Known evidence limits: no uninterrupted eight-minute combat run; kill-earned level-50 pacing is unknown; selected-class natural 120-second Forest handoff was not combined into one run; physical keyboard delivery and all non-Mage/Hỏa skill branches/effects remain Needs verification. These limitations do not make Boss work a blocker.
+- Boss AI/combat/skills/stats/prefab and missing Elite prefab remain OUT OF SCOPE / EXTERNAL DEPENDENCY. Keep Forest without Boss and Moon/Inferno/Tundra final-phase connection points. No gameplay scene/prefab/stat or teammate-owned change was edited or committed.
+- Unity MCP unavailable; Unity Editor Play Mode evidence was used. Unity is in Edit Mode, and teammate dirty files remain unstaged.
