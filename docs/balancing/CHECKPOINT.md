@@ -245,3 +245,13 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - This confirms the existing live damage/lifesteal method path only. The hit was invoked by the isolated harness; ordinary key input, animation/hitbox synchronization, and sustained survivability remain **Needs verification**.
 - Test harness/evidence committed as `c52d5d28` (`test(balance): verify live melee lifesteal`).
 - Next: verify the current progression instance retains Level/EXP/class/branch/skills across map transition, resets on restart, and pauses farm timer while the choice UI is open. Do not repeat the existing 480s farm unless timer logic changes.
+
+### TASK-04/05 continuation — map handoff and upgrade timer pause (2026-12-03)
+
+- Boss AI/combat/skills/stats/prefab are **OUT OF SCOPE / EXTERNAL DEPENDENCY**, owned by another teammate. This does not block XP/Level, class integration, upgrades, ordinary enemy spawn, four-map farm, or restart work. Preserve only the existing Boss-phase connection point; never infer a Boss kill or victory.
+- BalancingTest Play Mode PASS: selected Mage/Hỏa remained Level 4 with 0 current EXP and 1.2 XP multiplier after existing WaveManager phase advancement moved Forest→Moon; actor moved X=0→Moon center X=35. Level-4 setup XP was synthetic, and the test directly invoked the existing phase-advance method, so natural phase timing is not verified.
+- BalancingTest Play Mode PASS: while upgrade choice was open, `Time.timeScale=0`, the choice remained open, and `WaveManager.RemainingTime` stayed `32.459` over 1.25 seconds of Editor real time. XP to open the choice was synthetic; mouse selection/manual resume were not exercised.
+- Selected-actor binding through MapManager and integrated Melee position synchronization on relocation are committed with Editor-only hooks/evidence as `559408b2` (`fix(balance): persist selected actor across maps`). Mage relocation was directly tested; Melee relocation remains Needs verification.
+- Evidence: `evidence/Task04-05_MapAndTimerPauseSmoke.txt`. Compile PASS (`Tundra build success`, Editor.log 60302); result log lines 60103 and 60563. No scene/prefab saved.
+- Rerun GameScene CombatRegression because shared MapManager/progression scripts changed. Reuse the verified 480-second farm run; timer/spawn logic did not change. Keep teammate-owned dirty files unstaged.
+- Next: verify remaining isolated UI/lifecycle paths and related regressions; do not integrate test classes into GameScene or expand into Boss work.
