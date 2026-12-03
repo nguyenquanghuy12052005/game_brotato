@@ -282,4 +282,41 @@ Như vậy cần khoảng **256 kill/376 lượt spawn farm**; khoảng **120 qu
 - `CombatBalance_{baseline,proposed}_gun_r_cooldown.csv` và `CombatBalance_{baseline,proposed}_gun_turret_cooldown.csv`: **PASS về cooldown R** ở cấp 40, ba nhánh × hai lượt/cấu hình/chiêu. Lốc lửa nạp 12 giây; Pháo đài cơ động 7 giây trong cả hai cấu hình. Phép đo ép cùng lựa chọn R khi so sánh; ma trận kỹ năng rộng trước đó có Rocket nhận lựa chọn R khác nhau do hệ chỉ đưa ba trong bốn thẻ Ultimate và phép thử chọn thẻ đầu nếu thiếu choice 0. Vì vậy không so trực tiếp damage R Rocket giữa hai CSV rộng.
 - `CombatBalance_{baseline,proposed}_gun_other_ultimates.csv`: **PASS về cooldown R còn thiếu**; Mưa thiên thạch và Lồng đạn Hexcore đều 5 giây, mỗi chiêu 6/6 cast hợp lệ/cấu hình. Bộ đo đọc `CooldownLeft` (các chiêu dùng `readyAt`) và `TornadoRechargeLeft` (Lốc lửa dùng lượt tích trữ), lấy giá trị lớn hơn ngay sau cast. 12 giây của Lốc lửa là **thời gian hồi một lượt**, không phải khoảng cách tối thiểu giữa hai lần cast khi còn lượt; mã đặt `nextTornadoCast` 0,18 giây. Cả bốn lựa chọn đã được đo riêng với cùng chiêu trong hai cấu hình. Console 0 lỗi; Editor phát cảnh báo `Game object with animator is inactive` lặp lại khi dọn/tạo bia, cần xem riêng animation.
 - `docs/balancing/evidence/MageRegression_Task03.txt`: **PASS** hồi quy Mage trong `Magical.unity` sau khi cập nhật test harness cũ: truyền đối số vào `UseStarter`/`LightPulse` và tắt `EnemyGrowth` trên bia để kiểm damage Gravity. Heal, Shockwave, Gravity kéo/chậm, Hỏa, Băng đóng băng, Quang, Ám nguyền, dừng thời gian, Orb, StarFall và miễn khống chế Boss giả đều qua; `ALL CHECKS PASSED`, không có runtime error. `Magical.unity` không sửa.
-- **Needs verification:** Q/E/R, cooldown thực, AoE, hút máu, khống chế, HP sống sót, animation/hitbox và toàn bộ đối chiếu trước/sau. Chưa kết luận cân bằng hoặc chuyển TASK-04.
+- `docs/balancing/evidence/CombatRegression_Task03.txt`: **PASS 120 kiểm tra, ALL CHECKS PASSED** trong GameScene hiện tại: 4 map × 1 wave, spawn/cap, va chạm, chuyển map, Victory, Game Over, restart; không có runtime error. Test harness cũ giả định 3 wave và lấy nhầm prefab, đã sửa riêng harness. GameScene không được sửa.
+
+### Kết quả đo trước/sau trên CombatBalanceTest
+
+Hai cấu hình cùng bia 50/100 HP, đứng yên/di chuyển, cấp 1/4/15/28/40/50 theo mốc áp dụng. Bảng là **trung vị TTK 100 HP đứng yên từ lúc bắt đầu trial**, giây, baseline → đề xuất, mỗi ô 2 lượt. `—` là cấp chưa có nhánh. CSV gốc có DPS (`damage/elapsed_s`), hit/contact, crit, HP và speed của từng mẫu; DPS của đòn hạ ngay frame đầu bị phóng đại bởi mẫu số rất nhỏ, không dùng làm DPS duy trì.
+
+| Hệ / nhánh | Cấp 4 | 15 | 28 | 40 | 50 | Kill toàn bộ điều kiện trước → sau |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gun Pistol (cấp 1) | — | — | — | — | — | 8/8 → 8/8; TTK cấp 1: 4,61→4,62 s, 10 hit |
+| Gun Shotgun | 1,31→1,31 | 0,06→0,06 | 0,07→0,06 | 0,06→0,05 | 0,06→0,06 | 48/48 → 48/48 |
+| Gun SMG | 2,88→3,06 | 1,04→2,56 | 0,71→1,20 | 0,71→1,04 | 0,39→0,72 | 48/48 → 48/48 |
+| Gun Rocket | 6,20→6,20 | 3,58→5,33 | 1,80→3,57 | 0,93→1,82 | 1,81→1,81 | 48/48 → 48/48 |
+| Melee Assassin | 2,89→2,87 | 1,97→1,97 | 1,06→1,36 | 0,76→1,06 | 0,76→0,76 | 40/40 → 40/40 |
+| Melee DaoWarrior | 4,62→4,62 | 3,16→3,16 | 1,69→2,18 | 1,21→1,69 | 1,21→1,21 | 40/40 → 40/40 |
+| Melee QiSwordsman | 4,36→4,36 | 3,00→3,00 | 1,64→2,09 | 1,19→1,64 | 1,19→1,19 | **20/40 → 20/40**; di chuyển 0/20 cả hai |
+| Mage Fire | 2,46→3,05 | 0,86→1,80 | 0,86→0,86 | 0,05→0,85 | 0,05→0,86 | 40/40 → 40/40 |
+| Mage Ice | 4,04→5,04 | 3,03→4,03 | 2,03→3,04 | 1,02→2,03 | 1,02→2,02 | 40/40 → 40/40 |
+| Mage Light | 4,29→5,28 | 0,39→1,77 | 0,14→0,39 | 0,14→0,14 | 0,05→0,13 | **38/40 → 36/40**; di chuyển 18/20→16/20 |
+| Mage Dark | 4,67→4,57 | 3,66→4,08 | 2,06→3,66 | 1,56→2,87 | 1,06→2,06 | 40/40 → 40/40 |
+
+Ví dụ hit/contact tại cấp 50, bia 100 HP đứng yên: Shotgun 2→2,5; SMG 2→3; Rocket 2→2; Assassin/Dao/Qi cùng 3→3; Fire 1→5; Ice 2→3; Light 3,5→6; Dark 7→13. Shotgun, Light và Rocket chịu hiệu ứng nhiều đạn/đòn cùng frame nên TTK gần 0 không thể ngoại suy ra DPS theo giây. Hai lần lặp chỉ là kiểm tra nhất quán sơ bộ, không đủ ước lượng độ biến thiên trận thật.
+
+| Chỉ số thực đo | Baseline cấp 4 → 50 | Đề xuất cấp 4 → 50 | Nhận định |
+| --- | --- | --- | --- |
+| Gun HP / speed | 130→480 / 5,375→9,75 | 115→290 / 5,15→6,9 | Gun giữ base, nhưng bonus stat giảm mạnh |
+| Melee HP / speed | 130→480 / 3,87→7,02 | 126→319 / 4,326→5,796 | Tăng base bù một phần ở đầu game, cuối vẫn giảm |
+| Mage HP / speed | 130→480 / 5,375→9,75 | 104→261 / 5,15→6,9 | Rủi ro sống sót lớn nhất; chưa đo dưới áp lực quái |
+
+**Kỹ năng tại cấp mở khóa 15/28/40 và cấp 50:** 81/81 cast Melee và 189/189 cast Gun/Mage được chấp nhận **trong mỗi cấu hình**. Assassin Q/E trúng bia chính 4/9 cả hai cấu hình; DaoWarrior 9/9; QiSwordsman 5/9→8/9 Q, 5/9→9/9 E. R Melee 9/9 mọi nhánh. Hút máu có hồi HP ở R Melee, chi tiết `hp_before/hp_after` trong CSV; không suy ra tỷ lệ hồi trong trận từ bia bị giới hạn HP. Gun Q/R gây damage vùng; E Shotgun/SMG là buff, Rocket E gây damage. Mage Q hồi 25 HP khi thiếu 25 HP; Mage E gây damage vùng (trung bình trên ba bia 47,1→31,6); Mage R TimeStop đưa `move_min` về 0. Mage Regression kiểm đóng băng, kéo/chậm, đốt/nguyền và miễn khống chế Boss giả: **PASS**, log riêng. Đây là phép đo trên bố trí ba bia, không phải bán kính AoE thực trong mọi hướng.
+
+**Cooldown R Gun đã sửa cách đọc:** `CooldownLeft` cho Pháo đài cơ động 7 s, Mưa thiên thạch 5 s, Lồng đạn Hexcore 5 s; `TornadoRechargeLeft` cho Lốc lửa nạp 1 lượt trong 12 s, giữa hai cast khi còn lượt là 0,18 s. Mỗi Ultimate có 3 nhánh × 2 lần × 2 cấu hình, cast hợp lệ; cooldown không thay đổi giữa baseline và đề xuất. Các số **0** ở cột `cooldown_s` R Gun của hai CSV `*_ranged_skills.csv` cũ (trừ Lốc lửa) là **lỗi đọc bộ đo**, không phải cooldown thực. So sánh damage R Rocket giữa hai CSV rộng cũng không hợp lệ vì lựa chọn thẻ R khác nhau; dùng CSV focused cùng lựa chọn. Không chạy lại ma trận rộng đã hợp lệ về cast/damage.
+
+### Kết luận TASK-03 và giới hạn
+
+- **PASS (đo được):** compile Editor 6000.3.25f1 không lỗi, các ma trận đòn thường và Q/E/R chạy Play Mode; cooldown bốn Ultimate Gun được xác minh; Mage Regression `ALL CHECKS PASSED`; Combat Regression GameScene `ALL CHECKS PASSED`. Cả hai test chạy trên scene đã lưu nhưng không ghi sửa scene. Unity MCP không khả dụng, dùng Editor trực tiếp.
+- **FAIL mục tiêu combat:** QiSwordsman đòn thường không hạ được bia di chuyển trong 20/20 mẫu mỗi cấu hình; giảm stat không chữa được hitbox/hướng. **Needs verification:** Mage Light di chuyển hụt thêm 2 mẫu; cần nhiều hướng/vị trí trước khi quy lỗi cụ thể. Rocket cấp 4 chậm nhất trên bia đơn, cần đánh giá ưu thế AoE. Tăng trưởng stat đề xuất làm nhiều nhánh giảm tốc hạ quái ở cấp 15–50, đặc biệt SMG, Fire, Ice, Dark; không thể chấp nhận đồng loạt chỉ vì giảm chênh lệch cuối game.
+- **Giữ để thử tiếp:** base Gun, công thức EXP và mốc mở khóa, cooldown kỹ năng. **Chưa chốt áp dụng:** Melee base 110/4,2/9, Mage 90/5/16 mỗi 0,8 s và bonus +5% HP/+1% speed/+5% damage; cần thử survival và wave pressure trước khi giữ hay tăng riêng nhánh. Không áp dụng chỉ số thử nghiệm vào gameplay chính.
+- **Needs verification:** HP còn lại dưới sát thương quái, tỷ lệ thắng, DPS duy trì khi nhiều quái, hiệu quả AoE thật, tầm/hitbox QiSwordsman, đạn trượt/hướng bia, animation cảnh báo `Game object with animator is inactive` khi dọn bia, crit ổn định và hút máu dài hạn. Đo tấn công đã tắt Player damage; GameScene chưa tích hợp ba hệ/EXP nên không thể suy ra cân bằng lượt bốn map hay tiến trình cấp 50. Elite/Boss nằm ngoài TASK-03. **Unknown:** hiệu quả ba hệ khi tích hợp sau này. TASK-03 kết thúc ở bằng chứng và khuyến nghị, dừng trước TASK-04.
