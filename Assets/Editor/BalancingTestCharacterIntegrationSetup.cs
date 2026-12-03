@@ -94,6 +94,86 @@ public static class BalancingTestCharacterIntegrationSetup
                   "XP was synthetic, not kill-earned.");
     }
 
+    [MenuItem("Tools/Brotato/Run Balancing Test Mage XP Bonus Smoke (Play Mode)")]
+    private static void RunMageXpBonusSmoke()
+    {
+        if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
+        {
+            Debug.LogError("Lệnh này chỉ dùng trong BalancingTest Play Mode.");
+            return;
+        }
+
+        CharacterProgressionTest progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
+        MageExperience experience = progression != null ? progression.GetComponent<MageExperience>() : null;
+        if (progression == null || experience == null)
+        {
+            Debug.LogError("Không tìm thấy CharacterProgressionTest/MageExperience dùng chung trong BalancingTest.");
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo choosingField = typeof(CharacterProgressionTest).GetField("choosing", flags);
+        FieldInfo levelField = typeof(CharacterProgressionTest).GetField("activeChoiceLevel", flags);
+        FieldInfo stageField = typeof(CharacterProgressionTest).GetField("stage", flags);
+        FieldInfo cardsField = typeof(CharacterProgressionTest).GetField("cards", flags);
+        MethodInfo chooseMethod = typeof(CharacterProgressionTest).GetMethod("Choose", flags);
+        FieldInfo pathField = typeof(CharacterProgressionTest).GetField("chosenPath", flags);
+        if (choosingField == null || levelField == null || stageField == null || cardsField == null ||
+            chooseMethod == null || pathField == null)
+        {
+            Debug.LogError("Mage XP smoke không tìm thấy API progression hiện có.");
+            return;
+        }
+
+        int awards = 0;
+        while (experience.Level < 4 && awards < 1000 && !(bool)choosingField.GetValue(progression))
+        {
+            experience.AddExperience(1);
+            awards++;
+        }
+
+        IList classCards = cardsField.GetValue(progression) as IList;
+        if (experience.Level != 4 || !(bool)choosingField.GetValue(progression) ||
+            (int)levelField.GetValue(progression) != 4 || stageField.GetValue(progression).ToString() != "Branch" ||
+            classCards == null)
+        {
+            Debug.LogError("[Mage XP Bonus Smoke] FAIL: Level 4 class choice did not open.");
+            return;
+        }
+
+        object mageCard = null;
+        foreach (object card in classCards)
+        {
+            int choice = (int)card.GetType().GetField("Choice", flags).GetValue(card);
+            if (choice == 2) { mageCard = card; break; }
+        }
+        if (mageCard == null)
+        {
+            Debug.LogError("[Mage XP Bonus Smoke] FAIL: Mage class card missing.");
+            return;
+        }
+        chooseMethod.Invoke(progression, new[] { mageCard });
+
+        IList branchCards = cardsField.GetValue(progression) as IList;
+        if (branchCards == null || branchCards.Count == 0 || stageField.GetValue(progression).ToString() != "Branch")
+        {
+            Debug.LogError("[Mage XP Bonus Smoke] FAIL: Mage element choice did not open.");
+            return;
+        }
+        string branchName = (string)branchCards[0].GetType().GetField("Name", flags).GetValue(branchCards[0]);
+        chooseMethod.Invoke(progression, new[] { branchCards[0] });
+
+        float actual = experience.ExperienceMultiplier;
+        System.Type rulesType = typeof(CharacterProgressionTest).Assembly.GetType("GameplayProgressionRules");
+        FieldInfo bonusField = rulesType?.GetField("MageBonusXpAtSelection", BindingFlags.Static | BindingFlags.NonPublic);
+        float expected = bonusField != null ? 1f + (float)bonusField.GetRawConstantValue() : float.NaN;
+        bool passed = actual == expected && pathField.GetValue(progression).ToString() == "Mage" &&
+                      !(bool)choosingField.GetValue(progression) && Time.timeScale > 0f;
+        Debug.Log($"[Mage XP Bonus Smoke] {(passed ? "PASS" : "FAIL")}; level={experience.Level}; " +
+                  $"mageMultiplier={actual:0.###}; expected={expected:0.###}; " +
+                  $"branch={branchName}; XP was synthetic, not kill-earned.");
+    }
+
     private static void AdvanceProgression(int targetLevel)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
