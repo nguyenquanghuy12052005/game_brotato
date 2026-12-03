@@ -581,3 +581,10 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 ### Regression verification status — map handoff change (2026-12-03)
 
 The post-change GameScene regression is **Needs verification**. Unity was on GameScene in Edit Mode; UI automation selected a BalancingTest-only XP smoke command, which correctly rejected the wrong scene. The subsequent menu navigation timed out before the `Run Combat Regression` command was launched. This is a test-tool invocation issue, not a regression result. Prior 120/120 evidence predates `559408b2` and remains historical only. No scene was saved. Reuse the 480-second farm result because timer/spawn logic was unchanged.
+
+### TASK-04/05 regression after selected-player map handoff — verified (2026-12-03)
+
+- Re-ran `Tools > Brotato > Run Combat Regression` with `GameScene.unity` active after commit `559408b2`; this supersedes the failed menu-invocation note above.
+- Result: **120/120 checks PASS**, `ALL CHECKS PASSED`; 0 failed checks and 0 runtime errors. Coverage includes saved-scene wiring, physics damage, enemy cap/spawn/replenishment, all four map timers/intermissions, Game Over and restart. Full output: `evidence/Task04-05_GameScene_Regression_PostMapHandoff.txt`.
+- Unity automatically returned to Edit Mode. No scene or prefab was saved. This regression covers GameScene's legacy Player/combat flow, not the BalancingTest class-selection/progression path.
+- Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**; this test's map-4 Victory is the existing GameScene MVP behavior and says nothing about the separate four-map Boss design.

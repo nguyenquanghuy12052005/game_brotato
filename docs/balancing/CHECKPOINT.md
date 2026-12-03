@@ -262,3 +262,10 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - The first UI selection landed on the BalancingTest XP smoke command instead; its guard rejected the invocation because the active scene was GameScene. This is an invalid test invocation, not a gameplay failure. No fresh CombatRegression result was produced.
 - The Unity menu item is clipped below the current display bounds. Keyboard navigation through the Editor automation connector then timed out; the runner did not report a completed test. Keep the prior 120/120 result as historical evidence only, and mark regression after commit `559408b2` **Needs verification**.
 - Existing 480-second farm evidence remains reusable because farm timer/spawn logic did not change. No scene was saved and no additional test hook was triggered successfully.
+
+## TASK-04/05 checkpoint — post-handoff GameScene regression (2026-12-03)
+
+- Re-ran the exact `Tools > Brotato > Run Combat Regression` command with GameScene active after the MapManager/selected-player handoff change. Result: **120/120 PASS**, `ALL CHECKS PASSED`, zero runtime errors. Evidence: `evidence/Task04-05_GameScene_Regression_PostMapHandoff.txt`.
+- This supersedes the earlier failed menu-invocation attempt. It validates the unchanged GameScene legacy combat/map loop, not selected Gun/Melee/Mage integration.
+- Unity returned to Edit Mode; no saved scene/prefab changed. Reused the 480-second phase run because timer/spawn code is unchanged.
+- Boss remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Next focused gap: verify the selected Melee actor follows the map relocation event and retains progression, then update status.
