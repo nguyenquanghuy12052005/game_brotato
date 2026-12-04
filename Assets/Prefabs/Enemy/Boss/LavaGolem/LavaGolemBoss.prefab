@@ -12,6 +12,11 @@ GameObject:
   - component: {fileID: 8683182785625930665}
   - component: {fileID: 3508824311912682907}
   - component: {fileID: 8958799036963665938}
+  - component: {fileID: 9197653223318595965}
+  - component: {fileID: 5748144836098676058}
+  - component: {fileID: 6616164157267998329}
+  - component: {fileID: 2458141554739253540}
+  - component: {fileID: 3489677897318623556}
   m_Layer: 0
   m_Name: LavaGolemBoss
   m_TagString: Untagged
@@ -29,7 +34,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2, y: 2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -154,6 +159,104 @@ CapsuleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0.78}
-  m_Size: {x: 1, y: 1.55}
+  m_Offset: {x: 0, y: 0.6}
+  m_Size: {x: 0.7, y: 1.2}
   m_Direction: 0
+--- !u!95 &9197653223318595965
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 1cec9fc4fbb6c194d997a4fc5824051b, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5748144836098676058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
+  maxHealth: 30
+  maxLives: 1
+  deathDelay: 1.2
+--- !u!114 &6616164157267998329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18e7bd69ebdaec44daa2658a812f5bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyController
+  target: {fileID: 0}
+  moveSpeed: 3.25
+  stopDistance: 0
+  avoidRadius: 0.45
+--- !u!114 &2458141554739253540
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae984b1d00f96d04484013e6674cb4fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAttack
+  attackRange: 1.2
+  windupTime: 0.35
+  cooldown: 1.5
+  damage: 10
+--- !u!114 &3489677897318623556
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9ad292f21141f744bdecf70c60144ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LavaGolemBossAI
+  chaseRange: 14
+  coneLength: 8
+  coneCooldown: 4
+  throwRange: 14
+  throwCooldown: 6
+  coneDamage: 40
+  throwDamage: 25
+  healCooldown: 15
+  healThreshold: 0.6
+  healAmount: 0.3
+  coneVfx: {fileID: 21300000, guid: fc3c632f835589a419845fe583bba9ae, type: 3}
+  healVfx: {fileID: 21300000, guid: 48a0f69be5ff253468ed9f56ac8de47f, type: 3}
+  fireballVfx: {fileID: 21300000, guid: 433c38a38b2e54d47890fe33c171d8b1, type: 3}
+  smallBallSprite: {fileID: 21300000, guid: 433c38a38b2e54d47890fe33c171d8b1, type: 3}
+  lavaPoolSprite: {fileID: 21300000, guid: eec5411bb1af19e4483cc616bb81b166, type: 3}
+  vfxDuration: 1
+  mouthOffset: {x: 0.45, y: 1.45}

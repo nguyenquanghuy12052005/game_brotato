@@ -17,7 +17,8 @@ public class EnemyController : MonoBehaviour
     {
         if (target == null)
         {
-            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+            PlayerHealth found = FindFirstObjectByType<PlayerHealth>();
+            GameObject playerObj = found != null ? found.gameObject : null;
             if (playerObj != null)
             {
                 target = playerObj.transform;

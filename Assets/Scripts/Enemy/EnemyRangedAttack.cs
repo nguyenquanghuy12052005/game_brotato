@@ -40,7 +40,8 @@ public class EnemyRangedAttack : MonoBehaviour
         animator = GetComponent<Animator>();
         health = GetComponent<EnemyHealth>();
 
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        PlayerHealth found = FindFirstObjectByType<PlayerHealth>();
+        GameObject playerObject = found != null ? found.gameObject : null;
         if (playerObject != null)
         {
             player = playerObject.transform;

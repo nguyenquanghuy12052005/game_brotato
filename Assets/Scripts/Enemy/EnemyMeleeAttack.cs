@@ -44,7 +44,8 @@ public class EnemyMeleeAttack : MonoBehaviour
         // Dừng đúng ở tầm đánh, nếu không quái lao qua Player rồi quay lại.
         movement.SetStopDistance(attackRange);
 
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        PlayerHealth found = FindFirstObjectByType<PlayerHealth>();
+        GameObject playerObject = found != null ? found.gameObject : null;
         if (playerObject != null)
         {
             player = playerObject.transform;

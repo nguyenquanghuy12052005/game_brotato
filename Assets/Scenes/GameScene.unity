@@ -56085,9 +56085,9 @@ MonoBehaviour:
       count: 6
       maxAlive: 6
       spawnDelay: 15
-    bossPrefab: {fileID: 0}
-    bossLives: 2
-    bossHealth: 300
+    bossPrefab: {fileID: 7668070656183893105, guid: 98adf545cc4eb2645b92e5443e01f73f, type: 3}
+    bossLives: 3
+    bossHealth: 400
   - biomeName: Tundra
     centerX: 126
     enemies:

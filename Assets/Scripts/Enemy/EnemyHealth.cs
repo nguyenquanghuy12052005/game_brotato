@@ -84,6 +84,13 @@ public class EnemyHealth : MonoBehaviour
         currentLives = maxLives;
     }
 
+    // Hồi máu, không vượt quá tối đa. Dùng cho chiêu hồi máu của trùm.
+    public void HealBy(int amount)
+    {
+        if (amount <= 0 || currentHealth <= 0) return;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+    }
+
     // Dùng cho EnemyGrowth: nâng máu tối đa và cộng phần chênh vào máu hiện tại,
     // để quái đang bị thương không tự hồi đầy khi mạnh lên.
     public void GrowHealth(int newMaxHealth)

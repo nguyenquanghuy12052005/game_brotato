@@ -107,6 +107,17 @@ public class WaveManager : MonoBehaviour
                     enemySpawner.SkipRemainingSpawns();
                     enemySpawner.ClearEnemies();
                 }
+                // B = sinh trùm của map hiện tại ngay (để thử/chỉnh chiêu).
+                if (keyboard.bKey.wasPressedThisFrame && mapManager != null
+                    && mapManager.CurrentSettings != null
+                    && mapManager.CurrentSettings.bossPrefab != null)
+                {
+                    bossSpawned = true;
+                    enemySpawner.SpawnBoss(
+                        mapManager.CurrentSettings.bossPrefab,
+                        mapManager.CurrentSettings.bossLives,
+                        mapManager.CurrentSettings.bossHealth);
+                }
                 if (keyboard.mKey.wasPressedThisFrame && mapManager != null && !mapManager.IsLastMap)
                 {
                     mapManager.AdvanceToNextMap();

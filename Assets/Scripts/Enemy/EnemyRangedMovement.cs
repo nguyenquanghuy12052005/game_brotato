@@ -41,7 +41,8 @@ public class EnemyRangedMovement : MonoBehaviour
     {
         if (target == null)
         {
-            GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+            PlayerHealth found = FindFirstObjectByType<PlayerHealth>();
+        GameObject playerObject = found != null ? found.gameObject : null;
             if (playerObject != null)
             {
                 target = playerObject.transform;

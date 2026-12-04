@@ -91,7 +91,8 @@ public class SkeletonBossAI : MonoBehaviour
         EnemyMeleeAttack oldMelee = GetComponent<EnemyMeleeAttack>();
         if (oldMelee != null) oldMelee.enabled = false;
 
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        PlayerHealth found = FindFirstObjectByType<PlayerHealth>();
+        GameObject playerObject = found != null ? found.gameObject : null;
         if (playerObject != null)
         {
             player = playerObject.transform;
