@@ -245,6 +245,17 @@ public static class BossSetup
             if (animator == null) animator = root.AddComponent<Animator>();
             animator.runtimeAnimatorController = controller;
 
+            // SpriteRenderer phải dùng sprite đầu của SHEET ANIMATION, không phải
+            // ảnh tĩnh yeti.png / skeleton.png (pivot và khung khác nhau nên
+            // nhân vật bị lệch và trông như bị cắt xén).
+            SpriteRenderer view = root.GetComponent<SpriteRenderer>();
+            if (view == null) view = root.GetComponentInChildren<SpriteRenderer>();
+            if (view != null)
+            {
+                Sprite first = FirstSheetSprite(def);
+                if (first != null) view.sprite = first;
+            }
+
             // Trigger để đạn bắn trúng và Player đẩy được.
             CapsuleCollider2D col = root.GetComponent<CapsuleCollider2D>();
             if (col == null) col = root.AddComponent<CapsuleCollider2D>();
@@ -287,6 +298,21 @@ public static class BossSetup
     /// Gán sprite hiệu ứng vào các field trùng tên trong script AI.
     /// Mỗi trùm dùng bộ VFX khác nhau nên tra theo tên file có sẵn.
     /// </summary>
+    /// <summary>Lấy sprite đầu tiên của sheet animation (frame Idle đầu).</summary>
+    private static Sprite FirstSheetSprite(BossDef def)
+    {
+        string sheetPath = $"{def.Folder}/Animations/{def.SheetName}.png";
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(sheetPath);
+
+        var sprites = new List<Sprite>();
+        foreach (Object a in assets)
+            if (a is Sprite s) sprites.Add(s);
+
+        if (sprites.Count == 0) return null;
+        sprites.Sort((a, b) => NameIndex(a.name).CompareTo(NameIndex(b.name)));
+        return sprites[0];
+    }
+
     private static void AssignVfx(BossDef def, MonoBehaviour ai)
     {
         var so = new SerializedObject(ai);
@@ -296,11 +322,19 @@ public static class BossSetup
         // nên phải map tường minh. Đoán theo tên file sẽ gán hụt.
         // Tiền tố file = tên sheet bỏ "_Animations": LavaGolem_Animations -> LavaGolem.
         string prefix = def.SheetName.Replace("_Animations", "");
+
+        // Golem
         SetSpriteIfExists(so, "coneVfx", $"{vfxFolder}/{prefix}_ConeFire.png");
         SetSpriteIfExists(so, "healVfx", $"{vfxFolder}/{prefix}_HealAura.png");
         SetSpriteIfExists(so, "fireballVfx", $"{vfxFolder}/{prefix}_Fireball.png");
         SetSpriteIfExists(so, "smallBallSprite", $"{vfxFolder}/{prefix}_Fireball.png");
         SetSpriteIfExists(so, "lavaPoolSprite", $"{vfxFolder}/{prefix}_LavaPool.png");
+
+        // Yeti
+        SetSpriteIfExists(so, "snowballVfx", $"{vfxFolder}/{prefix}_Snowball.png");
+        SetSpriteIfExists(so, "freezeWarningVfx", $"{vfxFolder}/{prefix}_FreezeWarning.png");
+        SetSpriteIfExists(so, "icePrisonVfx", $"{vfxFolder}/{prefix}_IcePrison.png");
+        SetSpriteIfExists(so, "snowflakeVfx", $"{vfxFolder}/{prefix}_Snowflake.png");
 
         so.ApplyModifiedProperties();
 

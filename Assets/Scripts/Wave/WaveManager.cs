@@ -107,16 +107,18 @@ public class WaveManager : MonoBehaviour
                     enemySpawner.SkipRemainingSpawns();
                     enemySpawner.ClearEnemies();
                 }
-                // B = sinh trùm của map hiện tại ngay (để thử/chỉnh chiêu).
+                // B = dọn sạch quái rồi gọi trùm ngay (công cụ thử nhanh).
+                // Vẫn gọi qua đúng đường CompleteWave -> trùm ra cuối như bình thường.
                 if (keyboard.bKey.wasPressedThisFrame && mapManager != null
                     && mapManager.CurrentSettings != null
                     && mapManager.CurrentSettings.bossPrefab != null)
                 {
-                    bossSpawned = true;
-                    enemySpawner.SpawnBoss(
-                        mapManager.CurrentSettings.bossPrefab,
-                        mapManager.CurrentSettings.bossLives,
-                        mapManager.CurrentSettings.bossHealth);
+                    if (!bossSpawned)
+                    {
+                        // Xoá hết quái thường để đúng điều kiện "sạch sân mới gọi trùm".
+                        enemySpawner.SkipRemainingSpawns();
+                        enemySpawner.ClearEnemies();
+                    }
                 }
                 if (keyboard.mKey.wasPressedThisFrame && mapManager != null && !mapManager.IsLastMap)
                 {

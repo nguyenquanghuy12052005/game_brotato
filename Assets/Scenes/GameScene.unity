@@ -56103,9 +56103,9 @@ MonoBehaviour:
       count: 7
       maxAlive: 7
       spawnDelay: 15
-    bossPrefab: {fileID: 0}
-    bossLives: 2
-    bossHealth: 300
+    bossPrefab: {fileID: 7668070656183893105, guid: a413c77eab28ca14590466e200d38c93, type: 3}
+    bossLives: 4
+    bossHealth: 600
   mapHalfWidth: 17
   mapHalfHeight: 10
 --- !u!4 &1197364666

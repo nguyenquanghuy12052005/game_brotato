@@ -16,6 +16,35 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D playerRigidbody;
     private Vector2 movementInput;
 
+    // Hiệu ứng từ trùm: làm chậm và đông cứng.
+    private float slowMultiplier = 1f;
+    private float slowUntil;
+    private float frozenUntil;
+    private GameObject frozenVisual;
+
+    /// <summary>Giảm tốc độ di chuyển trong một khoảng thời gian (bão tuyết Yeti).</summary>
+    public void ApplySlow(float multiplier, float duration)
+    {
+        slowMultiplier = Mathf.Clamp(multiplier, 0.05f, 1f);
+        slowUntil = Time.time + Mathf.Max(0f, duration);
+    }
+
+    /// <summary>Khoá di chuyển hoàn toàn trong một khoảng thời gian (đông cứng).</summary>
+    public void Freeze(float duration)
+    {
+        frozenUntil = Time.time + Mathf.Max(0f, duration);
+        if (frozenVisual != null) frozenVisual.SetActive(true);
+    }
+
+    public bool IsFrozen => Time.time < frozenUntil;
+
+    // Gắn object hình lồng băng vào Player để hiện khi bị đông cứng.
+    public void SetFrozenVisual(GameObject visual)
+    {
+        frozenVisual = visual;
+        if (frozenVisual != null) frozenVisual.SetActive(false);
+    }
+
     private void Awake()
     {
         playerRigidbody = GetComponent<Rigidbody2D>();
@@ -31,6 +60,12 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        // Hết đông cứng thì tắt hình lồng băng.
+        if (frozenVisual != null && frozenVisual.activeSelf && !IsFrozen)
+        {
+            frozenVisual.SetActive(false);
+        }
+
         Keyboard keyboard = Keyboard.current;
 
         if (keyboard == null)
@@ -79,8 +114,19 @@ private void UpdateFacingDirection()
 
     private void FixedUpdate()
     {
+        // Đông cứng: không di chuyển, giữ nguyên vị trí.
+        if (IsFrozen)
+        {
+            return;
+        }
+
+        // Bão tuyết: giảm tốc, hết hạn thì trả lại bình thường.
+        float speed = moveSpeed;
+        if (Time.time < slowUntil) speed *= slowMultiplier;
+        else slowMultiplier = 1f;
+
         Vector2 nextPosition = playerRigidbody.position
-            + movementInput * moveSpeed * Time.fixedDeltaTime;
+            + movementInput * speed * Time.fixedDeltaTime;
 
         // Không cho đi sang vùng map khác: giữ trong biên của map hiện tại.
         nextPosition.x = Mathf.Clamp(nextPosition.x, centerX - halfWidth, centerX + halfWidth);

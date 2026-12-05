@@ -12,6 +12,11 @@ GameObject:
   - component: {fileID: 8683182785625930665}
   - component: {fileID: 3508824311912682907}
   - component: {fileID: 8958799036963665938}
+  - component: {fileID: 6760413471423721126}
+  - component: {fileID: 3894624655638871600}
+  - component: {fileID: 1105191265332309515}
+  - component: {fileID: 9206836196038464971}
+  - component: {fileID: 3896277464431637514}
   m_Layer: 0
   m_Name: YetiBoss
   m_TagString: Untagged
@@ -29,7 +34,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.85, y: 1.85, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -83,7 +88,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 5b5b4699494539543828d040b338fc83, type: 3}
+  m_Sprite: {fileID: 5006830118760295971, guid: 9354d8d36d9aca342a1bedee988fe9ce, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -154,6 +159,106 @@ CapsuleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: -0.034324527, y: 0.8608285}
-  m_Size: {x: 1.4062877, y: 1.6516571}
+  m_Offset: {x: 0, y: 0.6}
+  m_Size: {x: 0.65, y: 1.2}
   m_Direction: 0
+--- !u!95 &6760413471423721126
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: eaaa8be8e879b3544aaeeb418944f926, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &3894624655638871600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
+  maxHealth: 30
+  maxLives: 1
+  deathDelay: 1.2
+--- !u!114 &1105191265332309515
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18e7bd69ebdaec44daa2658a812f5bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyController
+  target: {fileID: 0}
+  moveSpeed: 4.2
+  stopDistance: 0
+  avoidRadius: 0.45
+--- !u!114 &9206836196038464971
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae984b1d00f96d04484013e6674cb4fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAttack
+  attackRange: 1.2
+  windupTime: 0.35
+  cooldown: 1.5
+  damage: 10
+--- !u!114 &3896277464431637514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7668070656183893105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7cb87d6d1340368e01487fd931df20, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YetiBossAI
+  throwRange: 9
+  snowballDamage: 20
+  throwCooldown: 6
+  farThrowCooldown: 4
+  freezeCooldown: 12
+  blizzardCooldown: 20
+  freezeRadius: 2.2
+  freezeWarning: 1
+  freezeDuration: 2
+  slowMultiplier: 0.5
+  slowDuration: 3
+  chargeTime: 1
+  blizzardVisualTime: 3.5
+  attackBuff: 0.5
+  snowballVfx: {fileID: 21300000, guid: d36d2aac71695b44b91ef55b0ccab538, type: 3}
+  freezeWarningVfx: {fileID: 21300000, guid: fc56d931de668994bade5000438eb002, type: 3}
+  icePrisonVfx: {fileID: 21300000, guid: d06a44381d044b84ea9ac2fa4db691e8, type: 3}
+  snowflakeVfx: {fileID: 21300000, guid: 7d2779b41adf75e4c89c90b0df50643c, type: 3}
+  vfxDuration: 0.6
