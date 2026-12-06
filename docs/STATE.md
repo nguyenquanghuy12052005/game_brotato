@@ -1,5 +1,38 @@
 # Current project state
 
+## Terrain interactions / wider camera — 2026-12-06
+
+- CameraFollow sets orthographic size 6 at Awake (was camera scene size 5), retains map clamping. ViewSize is a new Inspector tunable; scene was not regenerated.
+- Yeti stop distance and Walk threshold now both 3 units (was 9), so it pursues further between casts. Snowball priority, 3s throw cooldown and casting pauses unchanged.
+- MapManager installs MapTerrainEffects at runtime. Caches existing Decor child sprite physics outlines: Moon oil_* red holes, Inferno lava/lava2/lava3/lava4, Tundra snowpile3 white patches. No map or mountain placement changes.
+- Regular spawner tries Moon holes on 50% of spawn choices, otherwise perimeter; keeps quota/cap, player minimum distance, bounds and solid-obstacle checks. Boss spawn path unchanged.
+- Lava: entering union of patches attempts 2HP damage once; remaining on lava does not tick. Leaving/re-entering can hit again, subject to existing Player immunity.
+- White snow: 50% terrain movement only while occupied. Combined with boss slow using Min (not multiplicative 25%); leaving snow does not cancel ongoing storm slow.
+- Runtime/editor compilation passes; Tests/check_terrain_rules.py and check_yeti_priority.py pass (static/math checks). **Needs verification in Play Mode:** actual imported physics outlines match pictured terrain, patch entry HP, camera framing, Yeti pacing, spawn visibility. Terrain sampling is at FixedUpdate, not pixel-perfect swept collision. Research: [terrain notes](RESEARCH_TERRAIN_EFFECTS.md).
+
+
+## Golem flowing fire — 2026-12-06
+
+Replaced three shaken sprite layers in FireConeVfx with a 24x4 dynamic mesh sampling the existing fire sprite. Waves travel along the cone; left edge is fixed at mouth, initial growth 0.1s and final fade 0.15s. Removed caller-side pivot subtraction (mesh defines its own left-center origin). Existing mouth offsets, aim calculation, damage, cooldowns, movement and cast timing unchanged. Runtime/editor Roslyn compile passes; Python geometry check passes. Added Tools > Brotato > Check Golem Fire VFX for an actual Unity edit-mode geometry check, not executed here. **Needs Play Mode verification:** Sprites/Default material under URP2D, mouth alignment and visual quality; no claim of rendered success. Skill pose clips are only ~0.317s versus 1–1.2s casts; retiming deferred rather than silently moving damage timing. Research: [GOLEM VFX](RESEARCH_GOLEM_VFX.md).
+
+Yeti follow-up tuning: throwCooldown and farThrowCooldown now both 3s in code and prefab (supersedes 6s/4s below).
+
+
+## Yeti skill priority — 2026-12-06
+
+User confirmed ready-skill priority: snowball > freeze > blizzard, not a forced cycle. Reordered only the checks in YetiBossAI.Update; cooldowns remain throw 6s (far 4s), freeze 12s, blizzard 20s. All initially ready, so first cast is now snowball; other ready skills can follow once it is cooling down. Static regression `python Tests/check_yeti_priority.py` passes; runtime Roslyn compilation passes with existing obsolete Physics2D warning. Play Mode not executed for this change.
+
+
+## Yeti VFX revision — 2026-12-06
+
+- Research: [primary-source notes](RESEARCH_YETI_VFX.md), Unity Trail Renderer and Riot clarity guidance; recommendations are not visual verification.
+- Snowball: one solid sprite on a child transform, diameter 1.9 units; rolling no longer rotates the root/trail. Short tapered world-space trail replaces orbiting mini snowballs. Straight flight, damage and lifetime unchanged.
+- Freeze: fixed outer warning boundary matching the existing radius, separate countdown ring, ice prison rises over 0.14s then fades over final 0.2s of the existing 2s freeze. No change to 1s dodge window.
+- Blizzard: procedural only, no downloaded sheet; retains 830 flakes, wraps both map edges to avoid empty respawn regions, shared wind gust and 0.3s entry/exit fade.
+- Checks: runtime Roslyn compilation passes (existing obsolete Physics2D warning); editor compilation passes. Added `Tools > Brotato > Check Yeti VFX` structural check. **Not executed in Unity**; does not certify rendered appearance. Play Mode still needs review for trail material under URP2D, ice alignment and readability over snow.
+- No map regeneration, prefab rewiring, enemy balance or spawn-rule edits in this revision. Earlier uncommitted Golem/Skeleton work preserved.
+
+
 ## GĐ 5 — Sửa luật đợt: giết hết quái, không tính giờ (2026-11-26)
 
 Nhánh `feature/bot-play`, chưa commit. **User chỉ ra mình làm sai luật** ở [KE_HOACH §5](KE_HOACH_BOT_4_MAP.md#L65): đợt *không tính theo giây*, đợt 1 chỉ lính thường, đợt 2 mới thêm cung thủ, và **phải giết hết quái mới được sang map khác**. Trước đó mình cho cung thủ ra ngay từ đầu và chuyển map theo đồng hồ 30 giây.

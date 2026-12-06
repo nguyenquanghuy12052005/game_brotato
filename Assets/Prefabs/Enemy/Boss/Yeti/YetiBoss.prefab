@@ -245,8 +245,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YetiBossAI
   throwRange: 9
   snowballDamage: 20
-  throwCooldown: 6
-  farThrowCooldown: 4
+  throwCooldown: 3
+  farThrowCooldown: 3
   freezeCooldown: 12
   blizzardCooldown: 20
   freezeRadius: 2.2

@@ -119,12 +119,11 @@ public class LavaGolemBossAI : MonoBehaviour
 
         float distance = Vector2.Distance(transform.position, player.position);
 
-        // Xa hơn tầm ném thì lao tới (EnemyController tự chạy, dừng ở stopDistance).
-        if (distance > throwRange)
-        {
-            Play(WalkState);
-            return;
-        }
+        // stopDistance đặt = coneLength*0.8, nên Yeti/Golem chỉ dừng khi đã vào
+        // tầm khạc. Ngoài khoảng đó mà phát Idle thì EnemyController vẫn đẩy tới
+        // -> nhân vật trượt. Vì vậy: còn phải đi thì Walk, dừng hẳn mới Idle.
+        float stopAt = coneLength * 0.8f;
+        bool stillWalking = distance > stopAt;
 
         // Thứ tự ưu tiên:
         //   - máu thấp -> hồi (mỗi mạng 1 lần)
@@ -150,9 +149,8 @@ public class LavaGolemBossAI : MonoBehaviour
             return;
         }
 
-        // Đang hồi cả hai chiêu: đứng yên chờ (không chạy về phía Player,
-        // vì đã trong tầm rồi).
-        Play(IdleState);
+        // Chưa tới nơi thì phải phát Walk cho khớp chuyển động.
+        Play(stillWalking ? WalkState : IdleState);
     }
 
     // ---- Chiêu 1: phun lửa hình nón ----
@@ -279,11 +277,8 @@ public class LavaGolemBossAI : MonoBehaviour
             go.transform.rotation = Quaternion.Euler(0f, 0f, angle);
         }
 
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.sortingOrder = 100;
-
-        Destroy(go, vfxDuration);
+        // Nở ra + mờ dần thay vì bật/tắt tĩnh.
+        go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.3f);
     }
 
     /// <summary>
@@ -314,25 +309,11 @@ public class LavaGolemBossAI : MonoBehaviour
 
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
 
-        var go = new GameObject("VFX_Cone");
-        go.transform.rotation = Quaternion.Euler(0f, 0f, angle);
-        go.transform.localScale = Vector3.one * scale;
-
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = coneVfx;
-        sr.sortingOrder = 100;
-
-        // Điểm đuôi tia trong local sprite space = mép trái, giữa chiều cao.
-        float ppu = coneVfx.pixelsPerUnit;
-        Rect r = coneVfx.rect;
-        float tailX = -coneVfx.pivot.x / ppu;
-        float tailY = (-coneVfx.pivot.y + r.height * 0.5f) / ppu;
-
-        // Dịch object sao cho điểm đuôi rơi đúng vào miệng.
-        Vector3 tailWorld = go.transform.TransformVector(new Vector3(tailX, tailY, 0f));
-        go.transform.position = mouth - tailWorld;
-
-        Destroy(go, vfxDuration);
+        // Lưới lửa tự đặt mép trái giữa ở miệng, không phụ thuộc pivot import.
+        var vfx = new GameObject("VFX_Cone");
+        vfx.AddComponent<FireConeVfx>().Setup(
+            coneVfx, vfxDuration, mouth,
+            Quaternion.Euler(0f, 0f, angle), scale);
     }
 
     // Vị trí miệng trong world space.

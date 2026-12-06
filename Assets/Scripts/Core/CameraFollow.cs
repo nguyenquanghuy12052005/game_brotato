@@ -4,6 +4,7 @@ using UnityEngine;
 public class CameraFollow : MonoBehaviour
 {
     [SerializeField] private Transform target;
+    [SerializeField, Min(1f)] private float viewSize = 6f;
     private float cameraZ;
 
     // Biên map hiện tại. Camera không được nhìn ra ngoài.
@@ -17,6 +18,7 @@ public class CameraFollow : MonoBehaviour
     {
         cameraZ = transform.position.z;
         cam = GetComponent<Camera>();
+        cam.orthographicSize = viewSize;
     }
 
     private void Start()

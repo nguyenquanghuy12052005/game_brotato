@@ -22,9 +22,9 @@ public class YetiBossAI : MonoBehaviour
     [SerializeField, Min(1)] private int snowballDamage = 20;
 
     [Header("Hồi chiêu (giây)")]
-    [SerializeField, Min(0.1f)] private float throwCooldown = 6f;
-    [Tooltip("Hồi khi Player ở ngoài tầm gần — ném dồn hơn vì khó trúng.")]
-    [SerializeField, Min(0.1f)] private float farThrowCooldown = 4f;
+    [SerializeField, Min(0.1f)] private float throwCooldown = 3f;
+    [Tooltip("Hồi ném tuyết khi Player ở xa.")]
+    [SerializeField, Min(0.1f)] private float farThrowCooldown = 3f;
     [SerializeField, Min(0.1f)] private float freezeCooldown = 12f;
     [SerializeField, Min(0.1f)] private float blizzardCooldown = 20f;
 
@@ -94,10 +94,8 @@ public class YetiBossAI : MonoBehaviour
             playerController = playerHealth.GetComponent<PlayerController>();
         }
 
-        // Dừng ĐÚNG ở tầm ném. Trước đây đặt 0,6×throwRange nên Yeti còn cách
-        // Player một quãng vẫn bị EnemyController đẩy tới, trong khi AI đã phát
-        // animation Idle -> trông như trượt trên map.
-        if (movement != null) movement.SetStopDistance(throwRange);
+        // Tiến gần hơn giữa các lần ra chiêu; không đứng ném từ cách 9 unit.
+        if (movement != null) movement.SetStopDistance(3f);
         health.LifeLost += OnLifeLost;
     }
 
@@ -121,10 +119,18 @@ public class YetiBossAI : MonoBehaviour
 
         float distance = Vector2.Distance(transform.position, player.position);
 
-        // Bão hồi lâu nhất nên ưu tiên cao nhất.
-        if (Time.time >= nextBlizzard)
+        // Animation phải khớp chuyển động: còn xa stopDistance thì Walk,
+        // tới rồi mới Idle. Nếu lệch, EnemyController vẫn đẩy mà AI phát Idle
+        // -> nhân vật trượt trên map.
+        float stopAt = 3f;
+        bool stillWalking = distance > stopAt;
+
+        // Ưu tiên giữa các chiêu đã hồi: ném tuyết -> đóng băng -> bão tuyết.
+        // Không ép vòng lặp; ném tuyết vẫn là đòn chủ lực ở mọi khoảng cách.
+        if (Time.time >= nextThrow)
         {
-            StartCoroutine(Blizzard());
+            float cooldown = distance > throwRange ? farThrowCooldown : throwCooldown;
+            StartCoroutine(ThrowSnowball(cooldown));
             return;
         }
 
@@ -134,24 +140,13 @@ public class YetiBossAI : MonoBehaviour
             return;
         }
 
-        // Ném tuyết bắn xa TOÀN MAP. Player ở xa thì hồi ngắn hơn (ném dồn hơn).
-        if (Time.time >= nextThrow)
+        if (Time.time >= nextBlizzard)
         {
-            float cooldown = distance > throwRange ? farThrowCooldown : throwCooldown;
-            StartCoroutine(ThrowSnowball(cooldown));
+            StartCoroutine(Blizzard());
             return;
         }
 
-        // Ngoài tầm ném thì vừa đi vừa phát Walk; trong tầm thì đứng Idle.
-        // stopDistance đặt = throwRange nên Yeti dừng đúng lúc vào tầm,
-        // animation và chuyển động khớp nhau.
-        if (distance > throwRange)
-        {
-            Play(WalkState);
-            return;
-        }
-
-        Play(IdleState);
+        Play(stillWalking ? WalkState : IdleState);
     }
 
     // ---- Chiêu 1: ném một viên tuyết ----
@@ -167,17 +162,19 @@ public class YetiBossAI : MonoBehaviour
         if (player != null)
         {
             Vector3 from = MouthPosition();
-            ShowVfx(from, snowballVfx, 0.5f);
 
+            // Một quả cầu đặc; hình lăn riêng, vệt đuôi giữ theo đường bay.
             var go = new GameObject("YetiSnowball");
             go.transform.position = from;
+            go.transform.localScale = Vector3.one;
 
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = snowballVfx;
-            sr.sortingOrder = 20;
+            // Quả cầu tuyết: 1 sprite duy nhất, đường kính 1,9 unit.
+            Transform roll = go.AddComponent<SnowballVfx>()
+                .Setup(snowballVfx, 1.9f, 120);
 
-            go.AddComponent<YetiSnowball>().Launch(
-                from, player.position, snowballDamage + damageBonus);
+            var ball = go.AddComponent<YetiSnowball>();
+            ball.Launch(from, player.position, snowballDamage + damageBonus);
+            ball.SetRollVisual(roll, 0.95f);   // lăn theo quãng đường
         }
 
         yield return new WaitForSeconds(0.4f);
@@ -308,9 +305,7 @@ public class YetiBossAI : MonoBehaviour
         var go = new GameObject("VFX_" + sprite.name);
         go.transform.position = position;
         go.transform.localScale = Vector3.one * scale;
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.sortingOrder = 100;
-        Destroy(go, vfxDuration);
+        // Nở ra + mờ dần cho mượt, không bật/tắt tĩnh.
+        go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.35f);
     }
 }

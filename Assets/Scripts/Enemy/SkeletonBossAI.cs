@@ -289,8 +289,8 @@ public class SkeletonBossAI : MonoBehaviour
         if (movement != null) movement.enabled = on;
     }
 
-    // Hiện hiệu ứng tại vị trí trùm rồi tự tắt. Tạo object con nên đi theo
-    // trùm nếu nó di chuyển, và tự mất khi trùm chết.
+    // Hiện hiệu ứng tại vị trí trùm. Tạo object con nên đi theo trùm nếu nó
+    // di chuyển, và tự mất khi trùm chết. Nở ra + mờ dần cho mượt.
     private void ShowVfx(Sprite sprite, float scale = 1f)
     {
         if (sprite == null) return;
@@ -300,11 +300,7 @@ public class SkeletonBossAI : MonoBehaviour
         go.transform.localPosition = Vector3.zero;
         go.transform.localScale = Vector3.one * scale;
 
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.sortingOrder = 100;   // vẽ đè lên quái và nền
-
-        Destroy(go, vfxDuration);
+        go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.35f);
     }
 
     // Chỉ gọi Play khi đổi state, gọi mỗi frame sẽ reset animation về frame 0.

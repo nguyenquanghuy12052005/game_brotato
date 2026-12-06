@@ -17,7 +17,14 @@ public class PlayerController : MonoBehaviour
     private Vector2 movementInput;
 
     // Hiệu ứng từ trùm: làm chậm và đông cứng.
+    private float terrainMultiplier = 1f;
     private float slowMultiplier = 1f;
+
+    // Tuyết địa hình không ghi đè thời hạn bão tuyết; lấy slow mạnh nhất, không nhân chồng.
+    public void SetTerrainSlow(float multiplier)
+    {
+        terrainMultiplier = Mathf.Clamp(multiplier, 0.05f, 1f);
+    }
     private float slowUntil;
     private float frozenUntil;
     private GameObject frozenVisual;
@@ -122,8 +129,8 @@ private void UpdateFacingDirection()
 
         // Bão tuyết: giảm tốc, hết hạn thì trả lại bình thường.
         float speed = moveSpeed;
-        if (Time.time < slowUntil) speed *= slowMultiplier;
-        else slowMultiplier = 1f;
+        if (Time.time >= slowUntil) slowMultiplier = 1f;
+        speed *= Mathf.Min(slowMultiplier, terrainMultiplier);
 
         Vector2 nextPosition = playerRigidbody.position
             + movementInput * speed * Time.fixedDeltaTime;

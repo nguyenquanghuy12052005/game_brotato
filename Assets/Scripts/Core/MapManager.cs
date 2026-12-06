@@ -53,6 +53,10 @@ public class MapManager : MonoBehaviour
             return;
         }
 
+        // Dùng các mảng trang trí đã có; không dựng lại map trong Editor.
+        MapTerrainEffects terrain = GetComponent<MapTerrainEffects>();
+        if (terrain == null) terrain = gameObject.AddComponent<MapTerrainEffects>();
+
         if (enemySpawner != null)
         {
             enemySpawner.SetEnemyTypes(CurrentSettings.enemies);

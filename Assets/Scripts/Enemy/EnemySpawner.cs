@@ -35,6 +35,7 @@ public class EnemySpawner : MonoBehaviour
     private float mapHalfWidth = 17f;
     private float mapHalfHeight = 10f;
 
+    private MapTerrainEffects terrainEffects;
     private WaveSettings settings;
     private float nextSpawnTime;
     private float waveStartTime;
@@ -346,6 +347,15 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     private Vector3 GetSpawnPosition()
     {
+        // Moon: thử hố đỏ ở một nửa lượt sinh, còn lại vẫn từ biên.
+        if (terrainEffects == null) terrainEffects = FindFirstObjectByType<MapTerrainEffects>();
+        Vector3 crater;
+        if (terrainEffects != null && player != null && UnityEngine.Random.value < 0.5f &&
+            terrainEffects.TryGetMoonSpawn(player.position, minimumPlayerDistance, out crater) &&
+            Mathf.Abs(crater.x - mapCenterX) <= mapHalfWidth - 0.5f &&
+            Mathf.Abs(crater.y) <= mapHalfHeight - 0.5f)
+            return crater;
+
         float margin = Mathf.Max(0.1f, spawnMargin);
 
         // Viền trong của map (chừa margin để thân quái không lòi ra ngoài).
