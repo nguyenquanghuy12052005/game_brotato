@@ -159,26 +159,31 @@ public sealed partial class AudioPreviewController
     private void DrawStage()
     {
         Box(new Rect(542,121,704,496));
-        PaintText(new Rect(558,133,659,27),"Sân minh họa",headingStyle);
+        string stageTitle = string.IsNullOrEmpty(Variant.biome) ? "Sân minh họa" : "Sân minh họa · "+Variant.biome;
+        PaintText(new Rect(558,133,659,27),stageTitle,headingStyle);
         Rect screen=new(554,170,680,382);
         Fill(screen,new Color(.048f,.082f,.10f));
         if(stage.Background!=null)
         {
-            GUI.color=new Color(1,1,1,.64f);
             GUI.DrawTexture(screen,stage.Background,ScaleMode.ScaleAndCrop);
-            GUI.color=Color.white;
         }
         else if(stage.SourceImage!=null) GUI.DrawTexture(screen,stage.SourceImage,ScaleMode.ScaleToFit);
         else if(stage.Image!=null) GUI.DrawTexture(screen,stage.Image,ScaleMode.ScaleToFit);
         if(current.category=="Menu và UI") DrawUiSample(screen);
-        if(Track || current.category=="Môi trường")
+        if(current.id is 7 or 11 or 12 or 141 && (sound.Playing || reachedEnd))
+        {
+            bool victory = current.id==11 || current.id==141 && Variant.name.Contains("Chiến thắng");
+            Fill(new Rect(screen.x+185,screen.y+124,310,58),Panel);
+            PaintText(new Rect(screen.x+211,screen.y+137,270,32),victory ? "Chiến thắng" : "Thất bại",headingStyle);
+        }
+        if(Track || current.category=="Môi trường" || current.id==10)
         {
             if(stage.Background==null && Track)
                 PaintText(new Rect(screen.x+25,screen.y+140,screen.width-50,48),Variant.name,titleStyle);
             Fill(new Rect(screen.x+17,screen.y+screen.height-57,screen.width-34,40),Panel);
-            PaintText(new Rect(screen.x+29,screen.y+screen.height-50,screen.width-55,26),$"{Status}  ·  {Variant.name}",normalStyle);
+            PaintText(new Rect(screen.x+29,screen.y+screen.height-50,screen.width-55,26),Variant.name,normalStyle);
         }
-        float expected=LoopLayer ? Variant.layers[mode-3].seconds : Variant.seconds;
+        float expected=IndependentLayer ? Variant.layers[mode-3].seconds : Variant.seconds;
         float length=Mathf.Max(.01f,(sound.Playing || reachedEnd) && sound.Length>0 ? sound.Length : expected);
         float progress=Mathf.Clamp01(sound.Position/length);
         Fill(new Rect(557,565,674,5),Border);
@@ -188,8 +193,8 @@ public sealed partial class AudioPreviewController
                 foreach (float mark in layer.marks ?? Array.Empty<float>())
                     Fill(new Rect(557+674*Mathf.Clamp01(mark/length),563,1,9),
                         layer.label.StartsWith("Va chạm") ? Gold : Mint);
-        PaintText(new Rect(558,579,240,25),$"{Status}   {sound.Position:0.00} / {length:0.00} s",accentStyle);
-        PaintText(new Rect(807,579,420,24),ReferenceAudio ? "Bản đối chiếu nghe độc lập" : LoopLayer ? "Loop rời · nghe độc lập" : stage.IsMelee ?
+        PaintText(new Rect(558,579,240,25),Variant.silent && mode==0 ? Status : $"{Status}   {sound.Position:0.00} / {length:0.00} s",accentStyle);
+        PaintText(new Rect(807,579,420,24),ReferenceAudio ? "Bản đối chiếu nghe độc lập" : IndependentLayer ? "Lớp âm · nghe độc lập" : stage.Phase!=null ?
             "Pha: " + stage.Phase : Variant.loop ? "Chế độ nghe lặp" : "Một lượt",smallStyle);
     }
 
@@ -220,18 +225,29 @@ public sealed partial class AudioPreviewController
 
     private void DrawUiSample(Rect screen)
     {
-        var labels=new[] {"Di chuột","Nhấn","Xác nhận"};
+        string[] labels=current.id switch
+        {
+            126 => new[] {"Di chuột", "Focus bàn phím"},
+            128 => new[] {"Bắt đầu", "Chọn nhân vật"},
+            129 => new[] {"Chơi tiếp", "Đang khóa"},
+            130 => new[] {"Chọn màn", "Duyệt thẻ"},
+            131 => new[] {"Hướng dẫn", "Chuyển tab", "Lọc quái"},
+            132 => new[] {"Cài đặt", "Bật / tắt nhạc", "Khôi phục"},
+            133 => new[] {"Thoát", "Xác nhận", "Quay lại"},
+            146 => new[] {"×", "Quay lại"},
+            _ => new[] {"Nhấn", "Xác nhận", "Hủy"},
+        };
         int hovered=-1;
         for(int i=0;i<labels.Length;i++)
         {
             Rect rect=new(screen.x+64+i*185,screen.y+160,172,44);
             if(rect.Contains(Event.current.mousePosition)) hovered=i;
-            if(Click(rect,labels[i],i==2 ? playStyle : buttonStyle)) PlayCue();
+            if(Click(rect,labels[i],i==2 ? playStyle : buttonStyle) && !(current.id==129 && i==1)) PlayCue();
         }
         if(Event.current.type!=EventType.Layout && hovered!=hoverButton)
         {
             hoverButton=hovered;
-            if(hovered==0) PlayCue();
+            if(current.id==126 && hovered==0 && !Variant.silent) PlayCue();
         }
     }
 
@@ -292,10 +308,10 @@ public sealed partial class AudioPreviewController
         }
         if(Variant.layers==null || Variant.layers.Length==0)
         {
-            PaintText(new Rect(0,y,267,20),"Cue đơn",smallStyle);
+            PaintText(new Rect(0,y,267,20),Variant.silent ? "Im lặng theo quyết định đã duyệt" : "Cue đơn",smallStyle);
             y+=26;
         }
-        PaintText(new Rect(0,y,267,19),"Tệp  ·  "+Path.GetFileName(FileReference()),smallStyle); y+=22;
+        PaintText(new Rect(0,y,267,19),"Tệp  ·  "+(Variant.silent ? "—" : Path.GetFileName(FileReference())),smallStyle); y+=22;
         PaintText(new Rect(0,y,267,23),"Nhóm  ·  Preview / "+(Track ? "Music" : "SFX"),smallStyle); y+=23;
         string integration=current.branch.Contains("[A/P]") || current.branch.Contains("[P]") ? "Đề xuất cơ chế" : "Cue mới trong Studio";
         PaintText(new Rect(0,y,267,22),$"{integration}  ·  {current.priority}",smallStyle); y+=24;
@@ -318,8 +334,9 @@ public sealed partial class AudioPreviewController
         y+=34;
         PaintText(new Rect(0,y,267,61),stage.VisualNote,smallStyle); y+=67;
         PaintText(new Rect(0,y,267,80),current.timing,smallStyle); y+=83;
-        string sources=current.sources?.Length>0 ? "Kenney CC0 · "+string.Join(", ",current.sources) : "Âm thanh nguyên bản.";
-        if(current.projectLayers?.Length>0) sources+="\nWAV dự án · "+string.Join(", ",current.projectLayers);
+        string sources=Variant.Approved ? "Xem nguồn và quyết định trong bảng rà soát âm thanh." :
+            current.sources?.Length>0 ? "Kenney CC0 · "+string.Join(", ",current.sources) : "Bản phối thử.";
+        if(!Variant.Approved && current.projectLayers?.Length>0) sources+="\nWAV dự án · "+string.Join(", ",current.projectLayers);
         PaintText(new Rect(0,y,267,105),sources,smallStyle);
         GUI.EndScrollView();
     }

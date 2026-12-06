@@ -36,6 +36,8 @@ Trạng thái đối chiếu tại commit c77117a. Đã hoàn tất lượt duy�
 
 ## Tiến độ triển khai
 
+- Cập nhật 2026-12-06. Studio ưu tiên quyết định đã duyệt cho 51 ID. Bổ sung định tuyến dùng chung cho 012, 139–142 và 145, cùng trạng thái im lặng cho 005 và 126. Sân dùng nền đúng biome, mốc của các phối Cận chiến 066/069/071/073 và pha mở khóa ở 3,00 s của 105.
+
 - Studio Unity có 43 ID ưu tiên phương án đã duyệt, gồm 001–004, 006–011, 013–019, 032, 034, 038, 066, 067, 069, 071, 073, 078, 080, 091, 096, 105, 127–138 và 146. Biến thể cũ vẫn có thể nghe để đối chiếu. ID 014 đang dùng nguồn đầy đủ để chọn đoạn cảnh báo. ID 069 dựng lại bản vùng trống, tiếng quái trúng vẫn cần gắn theo sự kiện.
 - Scene thử nghiệm Gameplay nạp đè ba clip trong `Assets/Resources/GameplayAudioRevision`. ID 071 phát một lần khi đại kiếm bắt đầu rơi. ID 105 dùng 2,90 s đầu cho lúc khởi động và giữ âm, phần sau phát tại mốc kết thúc 3 s. Bản ghép ở Studio tái hiện mốc này.
 - Tệp Mixkit, bản nghe Freesound và các bản dựng lại đang dùng cục bộ ở `demos/brotato-audio/local-approved`. Phải phục hồi đúng nguồn theo bảng nếu dùng một bản checkout khác. Studio tự chọn bản đối chiếu có sẵn nếu tệp duyệt cục bộ thiếu.

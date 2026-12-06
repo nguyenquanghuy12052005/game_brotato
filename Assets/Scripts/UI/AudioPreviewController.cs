@@ -10,7 +10,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     [SerializeField] private AudioPreviewAudioDriver sound;
     private AudioPreviewEntry[] entries;
     private AudioPreviewEntry current;
-    private readonly HashSet<int> available = new();
+    private readonly Dictionary<int,int> available = new();
     private int category, version, mode;
     private float master=.68f, music=.75f, sfx=.82f, pitch, zoom=1;
     private bool half, animate=true, vfx=true, dummy=true, muteMusic, muteSfx, automatic;
@@ -28,28 +28,34 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     private static readonly string[] CategoryLabels = {"Nhân vật","Hệ Súng","Hệ Cận chiến","Hệ Pháp sư","Quái vật / Boss",
         "HEXCORE & tiến trình","Gameplay & sự kiện","UI","Môi trường","Nhạc nền"};
     private AudioPreviewVariant Variant => current.variants[version];
-    private bool Track => current.category=="Nhạc nền" || current.id is >= 134 and <= 137;
+    private bool Track => current.id != 141 &&
+        (current.category=="Nhạc nền" || current.id is >= 134 and <= 137 or 145);
     private bool Miss => mode==1;
     private bool ReferenceAudio => mode is 2 or -1;
     private bool LoopLayer => mode>=3 && Variant.layers[mode-3].loop;
-    private bool AnimatedTake => !ReferenceAudio && !LoopLayer;
+    private bool IndependentLayer => LoopLayer || mode>=3 && current.id==105 && Variant.Approved;
+    private bool AnimatedTake => !ReferenceAudio && !IndependentLayer;
     private bool Loop => LoopLayer || Variant.loop && !ReferenceAudio;
     private string ReviewKey => KeyFor(current,version);
     private string CommentKey => ReviewKey+".comment";
     private static string KeyFor(AudioPreviewEntry entry,int index) =>
         $"Brotato.AudioStudio.{entry.id}.{index}"+(string.IsNullOrEmpty(entry.revision)?"":"."+entry.revision);
     private static string BranchName(AudioPreviewEntry entry) => entry.branch.Split('[')[0].TrimEnd();
-    private string Status => sound.Problem ?? (pendingSource ? "Đang mở take nguồn" : sound.Loading ? "Đang đọc âm thanh" : sound.Playing ? (Loop ? "Đang lặp" : "Đang phát") : reachedEnd ? "Đã phát hết" : "Sẵn sàng");
+    private string Status => Variant.silent && mode == 0 ? "Không có tiếng riêng" :
+        sound.Problem ?? (pendingSource ? "Đang mở take nguồn" : sound.Loading ? "Đang đọc âm thanh" : sound.Playing ? (Loop ? "Đang lặp" : "Đang phát") : reachedEnd ? "Đã phát hết" : "Sẵn sàng");
 
     private IEnumerator Start()
     {
         entries=AudioPreviewCatalog.Load()?.entries;
         if (entries == null || entries.Length==0) yield break;
         foreach (var item in entries)
-            if (item.variants != null && Array.Exists(item.variants, HasMixFile))
-                available.Add(item.id);
+        {
+            if (item.variants == null) continue;
+            int first = Array.FindIndex(item.variants, HasMixFile);
+            if (first>=0) available.Add(item.id, first);
+        }
         yield return new WaitUntil(() => stage.Ready);
-        Select(Array.Find(entries, row=>row.id==74) ?? entries[0], false);
+        Select(Array.Find(entries, row=>row.id==71) ?? entries[0], false);
     }
 
     private void Update()
@@ -84,7 +90,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         if(nextCategory!=category) branchFilter="";
         category=nextCategory;
         mode=0;
-        version=Mathf.Max(0, Array.FindIndex(item.variants, HasMixFile));
+        version=available.TryGetValue(item.id, out int first) ? first : 0;
         reachedEnd=false;
         infoScroll=Vector2.zero;
         reviewNote=PlayerPrefs.GetString(CommentKey);
@@ -93,7 +99,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     }
 
     private static bool HasMixFile(AudioPreviewVariant variant) =>
-        File.Exists(AudioPreviewCatalog.Resolve(variant.mix));
+        variant.silent || File.Exists(AudioPreviewCatalog.Resolve(variant.mix));
 
     private void SwitchCategory(int index)
     {
@@ -121,6 +127,12 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     {
         reachedEnd=false;
         sound.StopClip();
+        pendingSource=false;
+        if (Variant.silent && mode==0)
+        {
+            PrepareStage();
+            return;
+        }
         PrepareStage(true);
         pendingSource=AnimatedTake && animate && vfx && dummy && stage.WaitingForSource;
         sourceDeadline=Time.unscaledTime+3;
@@ -155,7 +167,14 @@ public sealed partial class AudioPreviewController : MonoBehaviour
 
     private void StepVariant(int delta)
     {
-        version=(version+delta+current.variants.Length)%current.variants.Length;
+        int count = current.variants.Length;
+        for (int offset = 1; offset < count; offset++)
+        {
+            int next = (version + delta * offset + count) % count;
+            if (!HasMixFile(current.variants[next])) continue;
+            version = next;
+            break;
+        }
         reviewNote=PlayerPrefs.GetString(CommentKey);
         mode=0;
         PlayCue();
@@ -172,13 +191,16 @@ public sealed partial class AudioPreviewController : MonoBehaviour
 
     private string ReviewStatus(AudioPreviewEntry item)
     {
-        if (!available.Contains(item.id)) return "Thiếu audio";
-        int index = item==current ? version : 0;
+        if (!available.TryGetValue(item.id, out int first)) return "Thiếu audio";
+        int index = item==current ? version : first;
+        if (item.variants[index].Approved) return item.variants[index].silent ? "Đã duyệt · Im lặng" : "Đã duyệt";
+        if (first>0 && item.variants[0].Approved)
+            return "Thiếu bản duyệt · Đang xem bản thử";
         return PlayerPrefs.GetInt(KeyFor(item,index)) switch
         {
             1 => "Đạt",
             2 => "Cần chỉnh sửa",
-            _ => "Có audio · Cần duyệt",
+            _ => "Bản thử",
         };
     }
 

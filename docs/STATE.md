@@ -1,5 +1,18 @@
 # Current project state
 
+## Hiển thị nhân vật và kỹ năng trong Audio Preview (2026-12-06)
+
+- Audio Preview dùng sheet Pháp sư gốc để lấy pose quay phải, vì slot sprite trong prefab được gán lúc chạy. Sân dùng vật liệu unlit cho sprite, chỉnh kích cỡ diễn viên và khung camera Cận chiến để dễ thấy nhân vật.
+- Khi không dùng video, các chiêu cuối tiếp tục hiển thị atlas từ dự án. Sân giữ hình lốc băng, trụ năng lượng và lồng giam suốt phần duy trì. ID 046 dùng atlas thiên thạch. ID 109 và 112 lấy animation đòn chém và bắn của quái.
+- Quái và Boss lấy sprite đơn từ prefab. Mũi tên dùng sprite đơn từ asset Arrow.png. Rà hình Yeti trực tiếp xác nhận một Boss đối diện một mục tiêu.
+- Khôi phục Unity 6000.3.22f1 qua đóng và mở lại sau khi phiên cũ nhả khóa. Unity biên dịch thành công. Play Mode xác nhận 26 mục đại diện, đo pixel render của nhân vật và VFX ở các ca có hiệu ứng, kiểm tra rig Cận chiến ID 071. Các mục ngoài tập mẫu chưa kiểm tra khung hình.
+
+## Đồng bộ Audio Preview Scene (2026-12-06)
+
+- Catalog Unity có 51 ID ưu tiên quyết định đã duyệt trong 146 mục. ID 005 và 126 mặc định im lặng. ID 012/141 dùng cue kết quả đã chốt, ID 139/140/145 dùng nhạc 134–137 theo map, ID 142 dùng bước chân của 001. ID 010 cho chọn bốn map và dùng chung một cue.
+- Sân minh họa dùng ảnh biome của dự án. Bản 066, 069, 071 và 073 bám mốc của sân Cận chiến. ID 105 dùng VFX Pháp sư với mốc mở khóa 3,00 s. Hai phần bản thu có thể nghe độc lập.
+- Đối chiếu 146 mục và đường dẫn WAV/MP3 của 51 ID. Play Mode 6000.3.22f1 kiểm tra 18 mục, gồm phát/im lặng, rig Cận chiến, pha khóa/mở khóa của 105 và tuyến Music/nền của bốn map. Các bản còn thiếu trong kho âm thanh đã triển khai vẫn ghi bản thử trong Studio. [Bảng rà soát](BROTATO_AUDIO_REVISION_PLAN.md#tiến-độ-triển-khai)
+
 ## Nhạc nền bốn biome 134–137 (2026-12-02)
 
 - Tải đúng bốn bản MP3 Pixabay qua trình duyệt, xác nhận SHA-256 nguyên vẹn và thêm vào Audio Preview Studio. Play Mode Studio đã kiểm tra cả bốn bản phát và quay vòng.

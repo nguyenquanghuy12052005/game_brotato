@@ -14,10 +14,11 @@ public sealed class AudioPreviewEntry
 [Serializable]
 public sealed class AudioPreviewVariant
 {
-    public string name, mix, miss, prior;
+    public string name, mix, miss, prior, biome;
     public float seconds;
-    public bool loop;
+    public bool loop, silent;
     public AudioPreviewLayer[] layers;
+    public bool Approved => name?.StartsWith("Đã duyệt", StringComparison.Ordinal) == true;
 }
 
 [Serializable]

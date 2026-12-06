@@ -5155,8 +5155,19 @@ MonoBehaviour:
   bullet: {fileID: 21300000, guid: 8fbaaf907fe34038a2b7ef7bd146e110, type: 3}
   dummySprite: {fileID: 2931661829077144855, guid: fd3efb0a3e778df48bd6f09f94a81ec6, type: 3}
   playerSprite: {fileID: 21300000, guid: 02bd0eb89f380704faeb829ccb0b6141, type: 3}
-  mageSprite: {fileID: 0}
   staff: {fileID: 21300000, guid: 624ce5069b501f446ba6f51efc35e3e3, type: 3}
+  enemySlash: {fileID: 7400000, guid: 9cb78bef945c40278eb4a8a53cbd95e0, type: 2}
+  enemyBow: {fileID: 7400000, guid: a5d063bc886f333c722d9246498b0666, type: 2}
+  arrow: {fileID: 21300000, guid: 39bd2a54952448d9942879c65640973d, type: 3}
+  bowActor: {fileID: 22572752833980992, guid: 6ad3c4bba50c090523c051225d002e2b, type: 3}
+  redActor: {fileID: 7501387830980884940, guid: 2e3de54700745244bb79ea20bc83016b, type: 3}
+  bossActors:
+  - {fileID: 21300000, guid: c0d0c36b26dfd19459d48b20cd3619ac, type: 3}
+  - {fileID: 21300000, guid: 310690b621a41a142b52b96a20d6db0e, type: 3}
+  - {fileID: 21300000, guid: 5b5b4699494539543828d040b338fc83, type: 3}
+  mageSheet: {fileID: 2800000, guid: fe6c604245806634caa55446aed0a082, type: 3}
+  meteorAtlas: {fileID: 2800000, guid: 76abe00f97df4f0ca4d3d7ca721eec05, type: 3}
+  stageMaterial: {fileID: 2100000, guid: b672de8286489be42ae317d350a2bb06, type: 2}
   bossEffects:
   - {fileID: 21300000, guid: f68e07a1694b76747ad028f3f82a6e5e, type: 3}
   - {fileID: 21300000, guid: 9b6593e7c20f5bf40b36cda10255fefe, type: 3}

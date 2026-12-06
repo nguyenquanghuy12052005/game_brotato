@@ -71,13 +71,26 @@ public static class AudioPreviewSceneSetup
         Set(stageData,"run",AssetDatabase.LoadAssetAtPath<AnimationClip>(Frames+"Clips/Run_Right.anim"));
         Set(stageData,"death",AssetDatabase.LoadAssetAtPath<AnimationClip>(Frames+"Clips/Death_Right.anim"));
         Set(stageData,"playerSprite",AssetDatabase.LoadAssetAtPath<Sprite>(Frames+"Frames/Idle/Right/Idle_Right_00.png"));
+        Set(stageData,"enemySlash",AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown_Attack.anim"));
+        Set(stageData,"enemyBow",AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Prefabs/Enemy/Bow/Snow/Enemy_Bow_Snow_Attack.anim"));
+        Set(stageData,"arrow",AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Enemy/Bow/Arrow.png"));
+        Set(stageData,"bowActor",EnemySprite("Bow/Snow/Enemy_Bow_Snow"));
+        Set(stageData,"redActor",EnemySprite("Normal/Red/Enemy_Normal_Red"));
+        string[] bossPrefabs = {"Boss/Skeleton/SkeletonBoss", "Boss/LavaGolem/LavaGolemBoss", "Boss/Yeti/YetiBoss"};
+        var actors = stageData.FindProperty("bossActors");
+        actors.arraySize = bossPrefabs.Length;
+        for (int i=0; i<bossPrefabs.Length; i++)
+            actors.GetArrayElementAtIndex(i).objectReferenceValue = EnemySprite(bossPrefabs[i]);
         var magePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Mage.prefab");
         var mageSource = magePrefab.GetComponent<MageEffectLibrary>();
         var mageData = new SerializedObject(mage);
         ArrayFrom(new SerializedObject(mageSource).FindProperty("atlases"),mageData.FindProperty("atlases"));
         mageData.ApplyModifiedPropertiesWithoutUndo();
         Set(stageData,"mageEffects",mage);
-        Set(stageData,"mageSprite",magePrefab.transform.Find("Visual").GetComponent<SpriteRenderer>().sprite);
+        var mageVisual = new SerializedObject(magePrefab.GetComponentInChildren<MageVisual>());
+        Set(stageData,"mageSheet",mageVisual.FindProperty("characterSheet").objectReferenceValue);
+        Set(stageData,"stageMaterial",AssetDatabase.LoadAssetAtPath<Material>("Assets/Prefabs/Player/PlayerUnlit.mat"));
+        Set(stageData,"meteorAtlas",AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/GunSkills/HexcoreUltimate/meteor.png"));
         Set(stageData,"staff",magePrefab.transform.Find("Staff").GetComponent<SpriteRenderer>().sprite);
         SerializedProperty bossArt=stageData.FindProperty("bossEffects");
         bossArt.arraySize=BossArt.Length;
@@ -106,6 +119,10 @@ public static class AudioPreviewSceneSetup
         AssetDatabase.SaveAssets();
         Debug.Log("AUDIO STUDIO BUILT · 146 ENTRIES");
     }
+
+    private static Sprite EnemySprite(string prefab) =>
+        AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/"+prefab+".prefab")
+            .GetComponentInChildren<SpriteRenderer>().sprite;
 
     private static T FindInScene<T>(Scene scene) where T : Component =>
         scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<T>(true)).First();

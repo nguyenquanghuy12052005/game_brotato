@@ -2,6 +2,8 @@
 
 ## Audio Preview Studio
 
+- Mặc định chọn bản đã duyệt có thể phát hoặc quyết định im lặng. Các bản dự phòng mang nhãn bản thử. Nhạc nền, bước chân theo vùng và âm kết quả được dùng chung trực tiếp từ cue đã duyệt. Sân minh họa lấy mốc theo biến thể.
+
 - Bản duyệt Unity được giữ khi dựng lại catalog từ demo web. Studio chọn bản đối chiếu có sẵn nếu WAV chỉ dùng cục bộ chưa được phục hồi. Các clip thay trong scene Gameplay thử nghiệm được nạp đè theo ID và pha để giữ nguyên tệp âm gốc.
 
 - Dùng chung catalog và WAV của bản web để kiểm tra âm trong Unity mà không nhân bản thư viện WAV vào Assets. Giữ scene ngoài cấu hình startup và build game.
