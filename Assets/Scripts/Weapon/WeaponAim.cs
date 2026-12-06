@@ -52,9 +52,13 @@ public class WeaponAim : MonoBehaviour
                 )
             );
 
-        // Tính hướng từ súng đến chuột
-        Vector2 aimDirection =
-            mouseWorldPosition - transform.position;
+        RotateTowards(mouseWorldPosition);
+    }
+
+    internal void RotateTowards(Vector3 worldPosition)
+    {
+        Vector2 aimDirection = worldPosition - transform.position;
+        if (aimDirection.sqrMagnitude < .000001f) return;
 
         // Tính góc xoay
         float angle =

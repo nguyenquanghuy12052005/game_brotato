@@ -22,6 +22,11 @@ public sealed class MageAim : MonoBehaviour
         gameplayCamera = Camera.main;
     }
 
+    internal void BindGameplayCamera(Camera camera)
+    {
+        if (camera != null) gameplayCamera = camera;
+    }
+
     private void Update()
     {
         if (gameplayCamera == null || Mouse.current == null || staff == null) return;

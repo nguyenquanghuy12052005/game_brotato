@@ -407,7 +407,7 @@ public sealed partial class MeleeController
         Vector3 start = freeMode ? castOrigin : new Vector3(-1.4f, .667f);
         Preview mode = freeMode ? Preview.Q1 : selection;
         if (previewV2 && skillIndex < 3 && mode is Preview.Q1 or Preview.Chain) mode = Preview.Basic;
-        swordsman.transform.position = start;
+        swordsman.transform.position = ClampFreePosition(start);
         dummy.enabled = false;
         if (mode == Preview.Idle || mode == Preview.Run)
         {

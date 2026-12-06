@@ -9,6 +9,20 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private int currentHealth;
 
     private float nextDamageTime;
+    private float combatSlowUntil, combatFreezeUntil;
+    private float combatSlow = 1f;
+
+    internal float CombatMoveMultiplier => Time.time < combatFreezeUntil ? 0f
+        : Time.time < combatSlowUntil ? combatSlow : 1f;
+
+    internal void ApplyCombatSlow(float multiplier, float duration)
+    {
+        combatSlow = Mathf.Min(Time.time < combatSlowUntil ? combatSlow : 1f, Mathf.Clamp01(multiplier));
+        combatSlowUntil = Mathf.Max(combatSlowUntil, Time.time + duration);
+    }
+
+    internal void FreezeCombatMovement(float duration) =>
+        combatFreezeUntil = Mathf.Max(combatFreezeUntil, Time.time + duration);
     private bool isDead;
     private bool canTakeDamage = true;
     public int CurrentHealth => currentHealth;
@@ -80,6 +94,8 @@ public class PlayerHealth : MonoBehaviour
         isDead = false;
         canTakeDamage = true;
         nextDamageTime = 0f;
+        combatSlowUntil = combatFreezeUntil = 0f;
+        combatSlow = 1f;
     }
 
     public bool Heal(int amount)

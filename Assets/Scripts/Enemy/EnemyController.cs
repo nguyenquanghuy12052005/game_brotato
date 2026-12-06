@@ -41,6 +41,7 @@ public class EnemyController : MonoBehaviour
     }
 
     public float MoveSpeed => moveSpeed;
+    internal bool UseBotSteering { get; set; }
     public bool IsTrainingDummy => trainingDummy;
 
     public void SetMoveSpeed(float speed)
@@ -69,6 +70,8 @@ public class EnemyController : MonoBehaviour
             }
         }
         if (status != null) step += status.GravityVelocity * Time.fixedDeltaTime;
-        if (step.sqrMagnitude > 0f) enemyRigidbody.MovePosition(enemyRigidbody.position + step);
+        if (step.sqrMagnitude <= 0f) return;
+        if (UseBotSteering) BalancingTestEnemies.EnemySteering.MoveAvoiding(enemyRigidbody, step, .35f, GetInstanceID());
+        else enemyRigidbody.MovePosition(enemyRigidbody.position + step);
     }
 }

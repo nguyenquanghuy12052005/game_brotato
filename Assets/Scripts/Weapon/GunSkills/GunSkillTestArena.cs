@@ -208,6 +208,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
     internal bool UseIntegratedSkill(int slot, int choice)
     {
         if (!PlayerStanding || branch == GunBranch.Basic) return false;
+        UpdateMouseAim();
         if (slot == 2) return ultimate.Cast((HexcoreUltimate)(choice + 1), lastAimPoint);
         EnemyHealth target = null;
         float best = 5f * 5f;
@@ -305,15 +306,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         }
 
         FrameCamera();
-        if (weaponAim.isActiveAndEnabled && Mouse.current != null)
-        {
-            Vector2 pointer = Mouse.current.position.ReadValue();
-            if (labCamera.pixelRect.Contains(pointer))
-            {
-                weaponAim.RotateTowardsMouse();
-                lastAimPoint = labCamera.ScreenToWorldPoint(new Vector3(pointer.x, pointer.y, -labCamera.transform.position.z));
-            }
-        }
+        UpdateMouseAim();
 
         if (playerRetryAt.HasValue) return;
         RespawnWhenCleared();
@@ -365,6 +358,18 @@ public sealed class GunSkillTestArena : MonoBehaviour
         return new Rect(Screen.width - width, 0f, width, Screen.height);
     }
 
+    private void UpdateMouseAim()
+    {
+        if (!weaponAim.isActiveAndEnabled || Mouse.current == null) return;
+        Vector2 pointer = Mouse.current.position.ReadValue();
+        if (!labCamera.pixelRect.Contains(pointer)) return;
+
+        float depth = weaponAim.transform.position.z - labCamera.transform.position.z;
+        Vector3 worldPoint = labCamera.ScreenToWorldPoint(new Vector3(pointer.x, pointer.y, depth));
+        lastAimPoint = worldPoint;
+        weaponAim.RotateTowards(worldPoint);
+    }
+
     private void FrameCamera()
     {
         Vector3 center = player.transform.position;
@@ -374,6 +379,7 @@ public sealed class GunSkillTestArena : MonoBehaviour
         labCamera.rect = Integrated ? new Rect(0f, 0f, 1f, 1f) : new Rect(0f, 0f, playWidth / Mathf.Max(1f, Screen.width), 1f);
         float playAspect = playWidth / Mathf.Max(1f, Screen.height);
         labCamera.orthographicSize = Mathf.Max(5f, 6.5f / Mathf.Max(0.1f, playAspect));
+        if (labCamera.TryGetComponent(out BalancingMapBoundary boundary)) boundary.KeepCameraInside();
     }
 
     private void ResetTargets()

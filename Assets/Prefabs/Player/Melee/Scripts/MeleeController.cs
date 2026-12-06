@@ -82,7 +82,15 @@ public sealed partial class MeleeController : MonoBehaviour
 
     internal void SetIntegratedPassive(int choice) => integratedPassive = choice;
 
-    private Vector3 FreeCharacterPosition => freeCasting ? castOrigin + SkillDisplacement(clock) : freePosition;
+    private Vector3 FreeCharacterPosition => freeCasting ? ClampFreePosition(castOrigin + SkillDisplacement(clock)) : freePosition;
+
+    private Vector3 ClampFreePosition(Vector3 position)
+    {
+        if (!Integrated || swordsman == null ||
+            !swordsman.TryGetComponent(out BalancingMapBoundary boundary)) return position;
+        Vector2 inside = boundary.ClampActor(position);
+        return new Vector3(inside.x, inside.y, position.z);
+    }
     internal Vector3 IntegratedGround => (actor != null ? FreeCharacterPosition : FreeSpawn) + TrainingFloor;
     internal Transform IntegratedPlayerTransform => swordsman != null ? swordsman.transform : transform;
     internal Camera IntegratedCamera => previewCamera;
@@ -547,7 +555,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private void CommitCastPosition()
     {
-        freePosition = castOrigin + SkillDisplacement(Mathf.Min(clock, CurrentSkillDuration));
+        freePosition = ClampFreePosition(castOrigin + SkillDisplacement(Mathf.Min(clock, CurrentSkillDuration)));
         if (previewV2 && skillIndex == 3 && ambushFacing >= 0) aim = ambushFacing;
         freeCasting = false;
     }
@@ -640,9 +648,9 @@ public sealed partial class MeleeController : MonoBehaviour
                     {
                         float moveSpeed = freeMoveSpeed * (Integrated && integratedCoreStats != null
                             ? integratedCoreStats.MoveSpeedMultiplier : 1f);
-                        freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed,
+                        freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed * (integratedPlayerHealth != null ? integratedPlayerHealth.CombatMoveMultiplier : 1f),
                             delta * moveSpeed * 12);
-                        castOrigin += freeVelocity * delta;
+                        castOrigin = ClampFreePosition(castOrigin + freeVelocity * delta);
                     }
                     if (hold > 0) hold -= delta;
                     else clock = Mathf.Min(CurrentSkillDuration, clock + delta * (halfSpeed ? .5f : 1f));
@@ -659,8 +667,8 @@ public sealed partial class MeleeController : MonoBehaviour
                 bool wasMoving = freeVelocity.sqrMagnitude > .025f;
                 float moveSpeed = freeMoveSpeed * (Integrated && integratedCoreStats != null
                     ? integratedCoreStats.MoveSpeedMultiplier : 1f);
-                freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed, delta * moveSpeed * 12);
-                freePosition += freeVelocity * delta;
+                freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed * (integratedPlayerHealth != null ? integratedPlayerHealth.CombatMoveMultiplier : 1f), delta * moveSpeed * 12);
+                freePosition = ClampFreePosition(freePosition + freeVelocity * delta);
                 if (previewV2 && wasMoving != (freeVelocity.sqrMagnitude > .025f)) locomotionTime = 0;
                 else locomotionTime += delta;
                 freeTurn = Mathf.Max(0, freeTurn - delta);

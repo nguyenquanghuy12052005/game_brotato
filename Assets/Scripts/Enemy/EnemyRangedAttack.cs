@@ -51,9 +51,12 @@ public class EnemyRangedAttack : MonoBehaviour
         }
     }
 
+    private bool StunnedInLiveRun => TryGetComponent<GunSkillTargetEffects>(out var status) &&
+        status.LiveRun && status.IsStunned;
+
     private void Update()
     {
-        if (firing || health == null || health.CurrentHealth <= 0)
+        if (firing || health == null || health.CurrentHealth <= 0 || StunnedInLiveRun)
         {
             return;
         }
@@ -100,7 +103,7 @@ public class EnemyRangedAttack : MonoBehaviour
         yield return new WaitForSeconds(windupTime);
 
         // Player có thể đã chết hoặc chạy khỏi tầm trong lúc giơ cung.
-        if (player != null && health != null && health.CurrentHealth > 0)
+        if (player != null && health != null && health.CurrentHealth > 0 && !StunnedInLiveRun)
         {
             Vector2 toPlayer = (Vector2)player.position - (Vector2)transform.position;
             if (toPlayer.magnitude <= fireRange)

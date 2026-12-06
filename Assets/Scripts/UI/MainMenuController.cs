@@ -9,7 +9,7 @@ using UnityEngine.UI;
 public sealed partial class MainMenuController : MonoBehaviour
 {
     private const string Root = "BrotatoMenu/";
-    private const string GameplayScene = "Assets/Scenes/GameScene.unity";
+    [SerializeField] private string gameplayScene = "Assets/Scenes/BalancingTest.unity";
     private const string Preferences = "Brotato.MainMenu.";
     private static readonly Color Gold = ColorOf("#FFD575");
     private static readonly Color Ink = ColorOf("#FFF2DF");
@@ -155,7 +155,7 @@ public sealed partial class MainMenuController : MonoBehaviour
     {
         OpenWindow("Bắt đầu", 680, 285);
         Label(window, "Forest · Hành trình mới", 30, 70, 114, 540, 50, Ink);
-        WindowAction("Vào Forest", 422, 205, 215, LoadGame);
+        WindowAction("Vào game", 422, 205, 215, LoadGame);
     }
 
     private void OpenStages(int index)
@@ -222,17 +222,17 @@ public sealed partial class MainMenuController : MonoBehaviour
     private void LoadGame()
     {
         if (loading) return;
-        if (!Application.CanStreamedLevelBeLoaded(GameplayScene))
+        if (!Application.CanStreamedLevelBeLoaded(gameplayScene))
         {
             OpenWindow("Chưa mở được Forest", 780, 305);
-            Label(window, "GameScene cần có trong Scene List của Build Profiles.", 24, 45, 116, 685, 74, Ink);
+            Label(window, "Scene đích cần có trong Scene List của Build Profiles.", 24, 45, 116, 685, 74, Ink);
             return;
         }
         OpenWindow("Đang vào Forest", 685, 250);
         Label(window, "Bắt đầu hành trình", 27, 45, 115, 590, 55, Ink);
         loading = true;
         Time.timeScale = 1f;
-        SceneManager.LoadSceneAsync(GameplayScene);
+        SceneManager.LoadSceneAsync(gameplayScene);
     }
 
     private void OpenWindow(string heading, float width, float height)

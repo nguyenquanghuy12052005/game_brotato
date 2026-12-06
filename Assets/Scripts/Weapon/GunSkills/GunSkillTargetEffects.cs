@@ -13,6 +13,7 @@ public sealed class GunSkillTargetEffects : MonoBehaviour
     private float stunUntil;
 
     internal bool IsStunned => Time.time < stunUntil;
+    internal float MoveMultiplier => IsStunned ? 0f : 1f - Mathf.Max(slowFraction, poisonSlow);
 
     private void Awake()
     {
@@ -61,7 +62,7 @@ public sealed class GunSkillTargetEffects : MonoBehaviour
     private void RefreshSpeed()
     {
         if (movement != null)
-            movement.SetMoveSpeed(IsStunned ? 0f : normalSpeed * (1f - Mathf.Max(slowFraction, poisonSlow)));
+            movement.SetMoveSpeed(normalSpeed * MoveMultiplier);
     }
 
     private void Update()
@@ -95,7 +96,8 @@ public sealed class GunSkillTargetEffects : MonoBehaviour
     {
         if (LiveRun)
         {
-            body.position = position;
+            body.position = TryGetComponent(out BalancingMapBoundary boundary)
+                ? boundary.ClampActor(position) : position;
             return;
         }
 

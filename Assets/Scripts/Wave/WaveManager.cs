@@ -30,6 +30,7 @@ public class WaveManager : MonoBehaviour
     [SerializeField] private MapManager mapManager;
     [SerializeField, Min(0.1f)] private float intermissionDuration = 2f;
     [SerializeField] private bool useMapPhases;
+    [SerializeField] private bool usePlayableBosses;
 
     // Mỗi wave = một loại quái MỚI xuất hiện thêm. Wave sau giữ loại của wave trước.
     // Hiện mới có lính thường nên mỗi map chỉ 1 wave. Có cung thủ thì thêm wave thứ 2,
@@ -51,11 +52,20 @@ public class WaveManager : MonoBehaviour
     public int CurrentPhase { get; private set; }
     public bool IsBossPhase { get; private set; }
     private bool bossBlocked;
+    private EnemyHealth activeBoss;
+    private BalancingRunPickups pickups;
+    private BalancingRunMusic runMusic;
+    internal EnemyHealth ActiveBoss => activeBoss;
+    internal bool BossDefeated => bossDefeated;
+    private GameObject bossEncounter;
+    private bool bossDefeated;
     private bool bossTargetElapsedLogged;
     private float mapStartedAt;
     private int mapStartLevel = 1;
 
     public bool UsesMapPhases => useMapPhases;
+    internal bool UsesMapClearScreen => runMusic != null;
+    internal string ClearedMapName => mapManager?.CurrentSettings?.biomeName;
     public string StageLabel
     {
         get
@@ -83,6 +93,13 @@ public class WaveManager : MonoBehaviour
         }
 
         if (mapManager != null) mapManager.ApplyCurrentMap();
+        if (usePlayableBosses && mapManager != null)
+        {
+            pickups = gameObject.AddComponent<BalancingRunPickups>();
+            pickups.Initialize(enemySpawner, mapManager, this, gameManager);
+            runMusic = gameObject.AddComponent<BalancingRunMusic>();
+            runMusic.Initialize(gameManager, mapManager.CurrentMap);
+        }
         enemySpawner.BindGameManager(gameManager);
         mapStartedAt = Time.time;
         mapStartLevel = CurrentLevel();
@@ -92,7 +109,7 @@ public class WaveManager : MonoBehaviour
 
     private void Update()
     {
-        if (gameManager == null) return;
+        if (gameManager == null || (runMusic != null && gameManager.IsPlaying && Time.timeScale <= 0f)) return;
 
         // Phím tắt để thử nhanh, không ảnh hưởng lúc chơi bình thường.
         // N = bỏ qua wave hiện tại, M = sang map kế ngay.
@@ -107,7 +124,9 @@ public class WaveManager : MonoBehaviour
                 }
                 if (keyboard.mKey.wasPressedThisFrame && mapManager != null && !mapManager.IsLastMap)
                 {
+                    ClearBossEncounter();
                     mapManager.AdvanceToNextMap();
+                    runMusic?.PlayMap(mapManager.CurrentMap);
                     CurrentWave = 1;
                     CurrentPhase = 0;
                     mapStartLevel = CurrentLevel();
@@ -127,6 +146,25 @@ public class WaveManager : MonoBehaviour
             // Gameplay đã dừng; thời gian nghỉ vẫn chạy bằng unscaledDeltaTime.
             IntermissionRemaining = Mathf.Max(0f, IntermissionRemaining - Time.unscaledDeltaTime);
             if (IntermissionRemaining <= 0f) AdvanceWave();
+            return;
+        }
+
+        if (IsBossPhase && usePlayableBosses && !bossBlocked)
+        {
+            if (!gameManager.IsPlaying) return;
+            RemainingTime = Mathf.Max(0f, RemainingTime - Time.deltaTime);
+            if (RemainingTime <= 0f && !bossTargetElapsedLogged)
+            {
+                bossTargetElapsedLogged = true;
+                enemySpawner.StopSpawning();
+            }
+
+            // EnemyHealth keeps the defeated boss alive only long enough to display its death clip.
+            if (bossDefeated && activeBoss == null && (pickups == null || pickups.StarCollected))
+            {
+                ClearBossEncounter();
+                AdvanceMapPhase();
+            }
             return;
         }
 
@@ -179,7 +217,7 @@ public class WaveManager : MonoBehaviour
             spawnBatch = phase.spawnBatch,
             experienceReward = phase.experienceReward
         };
-        enemySpawner.ConfigureForPhase(settings, phase.enemyPrefab);
+        enemySpawner.ConfigureForPhase(settings, map.useEnemyMix ? null : phase.enemyPrefab);
         RemainingTime = Mathf.Max(1f, phase.duration);
         Debug.Log($"[MapFlow] {map.biomeName} · {phase.phaseName} bắt đầu; " +
                   $"duration={phase.duration:0}s cap={phase.maxEnemiesAlive} interval={phase.spawnInterval:0.##}s.", this);
@@ -204,13 +242,30 @@ public class WaveManager : MonoBehaviour
 
         if (mapManager == null || mapManager.IsLastMap)
         {
+            runMusic?.PlayClear();
             gameManager.CompleteLastMap();
             return;
         }
 
-        // Forest has no Boss: directly continue the same run on the next map.
-        LogPhaseTelemetry(map);
+        if (runMusic != null)
+        {
+            if (gameManager.ShowMapClear()) runMusic.PlayClear();
+            return;
+        }
+        MoveToNextMap();
+    }
+
+    internal void ContinueAfterMapClear()
+    {
+        if (!gameManager.ResumeFromMapClear()) return;
+        MoveToNextMap();
+    }
+
+    private void MoveToNextMap()
+    {
+        LogPhaseTelemetry(mapManager.CurrentSettings);
         mapManager.AdvanceToNextMap();
+        runMusic?.PlayMap(mapManager.CurrentMap);
         CurrentWave = 1;
         CurrentPhase = 0;
         mapStartedAt = Time.time;
@@ -219,6 +274,28 @@ public class WaveManager : MonoBehaviour
         mapManager.ApplyCurrentMap();
         ConfigureMapPhase();
     }
+
+#if UNITY_EDITOR
+    internal void JumpToBossForTest(int mapIndex)
+    {
+        if (!useMapPhases || !usePlayableBosses || gameManager == null || !gameManager.IsPlaying ||
+            mapManager == null || enemySpawner == null) return;
+
+        MapSettings map = mapManager.SettingsAt(mapIndex);
+        if (map?.bossPhase?.bossPrefab == null) return;
+
+        ClearBossEncounter();
+        enemySpawner.StopSpawning();
+        enemySpawner.ResetMapTelemetry();
+        mapManager.MoveToMap(mapIndex);
+        CurrentWave = 1;
+        CurrentPhase = Mathf.Max(0, map.phases.Length - 1);
+        mapStartedAt = Time.time;
+        mapStartLevel = CurrentLevel();
+        bossBlocked = false;
+        BeginBossPhase(map);
+    }
+#endif
 
     private void BeginBossPhase(MapSettings map)
     {
@@ -236,8 +313,18 @@ public class WaveManager : MonoBehaviour
         };
         enemySpawner.ConfigureForPhase(supportSettings, boss.supportPrefab);
 
-        // Boss art prefabs currently lack EnemyHealth/AI combat components. Never
-        // treat this design target duration as a kill or a cleared map.
+        if (usePlayableBosses && boss.bossPrefab.TryGetComponent<EnemyHealth>(out _))
+        {
+            activeBoss = enemySpawner.SpawnPhaseBoss(boss.bossPrefab, new Vector2(map.centerX + 5f, 0f));
+            if (activeBoss != null)
+            {
+                bossEncounter = activeBoss.transform.parent.gameObject;
+                activeBoss.Died += OnBossDefeated;
+                runMusic?.PlayBoss(mapManager.CurrentMap);
+                return;
+            }
+        }
+
         if (boss.bossPrefab == null || boss.bossPrefab.GetComponent<EnemyHealth>() == null)
         {
             bossBlocked = true;
@@ -248,6 +335,27 @@ public class WaveManager : MonoBehaviour
 
         bossBlocked = true;
         Debug.LogWarning($"[MapFlow] BLOCKED: boss combat lifecycle is not implemented for {map.biomeName}.", this);
+    }
+
+    private void OnBossDefeated(EnemyHealth boss)
+    {
+        bossDefeated = true;
+        enemySpawner.StopSpawning();
+        runMusic?.PlayClear();
+        pickups?.DropBossStar(boss.transform.position);
+    }
+
+    private void ClearBossEncounter()
+    {
+        if (activeBoss != null) activeBoss.Died -= OnBossDefeated;
+        bossDefeated = false;
+        if (bossEncounter != null)
+        {
+            bossEncounter.SetActive(false);
+            Destroy(bossEncounter);
+        }
+        activeBoss = null;
+        bossEncounter = null;
     }
 
     private void LogPhaseTelemetry(MapSettings map)

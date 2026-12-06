@@ -8,7 +8,8 @@ public class GameManager : MonoBehaviour
         Playing,
         WaveComplete,
         GameOver,
-        Victory
+        Victory,
+        MapClear
     }
 
     [SerializeField] private PlayerHealth playerHealth;
@@ -17,6 +18,10 @@ public class GameManager : MonoBehaviour
 
     public GameState State { get; private set; } = GameState.Playing;
     public bool IsPlaying => State == GameState.Playing;
+    internal bool UseProgressionHud { get; set; }
+    internal string RunStatusText => waveManager != null
+        ? $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps} · {waveManager.StageLabel} · {Mathf.CeilToInt(waveManager.RemainingTime)}s"
+        : "";
     private PlayerController movement;
     private bool movementWasEnabled;
     private WeaponAim[] weapons;
@@ -90,6 +95,22 @@ public class GameManager : MonoBehaviour
         if (!IsPlaying && State != GameState.WaveComplete) return;
         State = GameState.Playing;
         EndRound(GameState.Victory);
+    }
+
+    internal bool ShowMapClear()
+    {
+        if (!IsPlaying || Time.timeScale <= 0f) return false;
+        State = GameState.MapClear;
+        Time.timeScale = 0f;
+        return true;
+    }
+
+    internal bool ResumeFromMapClear()
+    {
+        if (State != GameState.MapClear) return false;
+        State = GameState.Playing;
+        Time.timeScale = 1f;
+        return true;
     }
 
     public void BeginNextWave()
@@ -180,6 +201,34 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(scenePath);
     }
 
+    private void DrawMapResult()
+    {
+        bool victory = State == GameState.Victory;
+        Color previous = GUI.color;
+        GUI.color = new Color(.07f, .045f, .10f, .86f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = previous;
+
+        float width = Mathf.Min(430f, Screen.width - 24f);
+        var panel = new Rect((Screen.width - width) / 2f, (Screen.height - 186f) / 2f, width, 186f);
+        GUI.Box(panel, GUIContent.none);
+        var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 25, fontStyle = FontStyle.Bold };
+        title.normal.textColor = new Color(1f, .84f, .46f);
+        var detail = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14 };
+        GUI.Label(new Rect(panel.x, panel.y + 20f, width, 38f), victory ? "CHIẾN THẮNG" : "QUA MÀN", title);
+        GUI.Label(new Rect(panel.x, panel.y + 70f, width, 28f),
+            victory ? $"Đã hoàn thành {waveManager.TotalMaps} map" : waveManager.ClearedMapName, detail);
+        if (GUI.Button(new Rect(panel.center.x - 90f, panel.y + 120f, 180f, 34f), victory ? "Về sảnh" : "Tiếp tục"))
+        {
+            if (victory)
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("Assets/Scenes/MainMenu.unity");
+            }
+            else waveManager.ContinueAfterMapClear();
+        }
+    }
+
     private void OnGUI()
     {
         if (playerHealth == null || waveManager == null)
@@ -187,12 +236,21 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        if (State == GameState.MapClear || (State == GameState.Victory && waveManager.UsesMapClearScreen))
+        {
+            DrawMapResult();
+            return;
+        }
+
         // UI tối giản cho prototype; sẽ thay bằng Canvas khi hoàn thiện UI.
-        GUI.Box(new Rect(15f, 15f, 210f, 100f),
-            $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps}\n" +
-            $"{waveManager.StageLabel}\n" +
-            $"HP: {playerHealth.CurrentHealth}/{playerHealth.MaxHealth}\n" +
-            $"Time: {Mathf.CeilToInt(waveManager.RemainingTime)}s");
+        if (!UseProgressionHud)
+        {
+            GUI.Box(new Rect(15f, 15f, 210f, 100f),
+                $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps}\n" +
+                $"{waveManager.StageLabel}\n" +
+                $"HP: {playerHealth.CurrentHealth}/{playerHealth.MaxHealth}\n" +
+                $"Time: {Mathf.CeilToInt(waveManager.RemainingTime)}s");
+        }
 
         if (IsPlaying)
         {

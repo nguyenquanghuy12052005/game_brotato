@@ -19,8 +19,11 @@ public class PlayerController : MonoBehaviour
     public float ExternalSpeedMultiplier { get; set; } = 1f;
     public float LevelUpSpeedMultiplier { get; set; } = 1f;
 
+    private PlayerHealth combatHealth;
+
     private void Awake()
     {
+        combatHealth = GetComponent<PlayerHealth>();
         playerRigidbody = GetComponent<Rigidbody2D>();
     }
 
@@ -83,13 +86,15 @@ private void UpdateFacingDirection()
     private void FixedUpdate()
     {
         Vector2 nextPosition = playerRigidbody.position
-            + movementInput * moveSpeed * Mathf.Max(0f, ExternalSpeedMultiplier)
+            + movementInput * moveSpeed * (combatHealth != null ? combatHealth.CombatMoveMultiplier : 1f) * Mathf.Max(0f, ExternalSpeedMultiplier)
                 * Mathf.Max(0f, LevelUpSpeedMultiplier) * Time.fixedDeltaTime;
 
         // Không cho đi sang vùng map khác: giữ trong biên của map hiện tại.
         nextPosition.x = Mathf.Clamp(nextPosition.x, centerX - halfWidth, centerX + halfWidth);
         nextPosition.y = Mathf.Clamp(nextPosition.y, -halfHeight, halfHeight);
 
+        if (TryGetComponent(out BalancingMapBoundary boundary))
+            nextPosition = boundary.ClampActor(nextPosition);
         playerRigidbody.MovePosition(nextPosition);
     }
 }

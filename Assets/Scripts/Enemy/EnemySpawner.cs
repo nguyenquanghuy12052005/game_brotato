@@ -7,6 +7,8 @@ public class EnemySpawnEntry
 {
     public GameObject prefab;
     [Min(0f)] public float weight = 1f;
+    [Min(0f)] public float availableAfter;
+    public bool isElite;
 }
 
 public class EnemySpawner : MonoBehaviour
@@ -23,9 +25,15 @@ public class EnemySpawner : MonoBehaviour
     private WaveSettings settings;
     private float nextSpawnTime;
     private GameObject phasePrefab;
+    private bool liveMapSpawn;
+    private Rect liveMapArea;
+    private float liveMapStartedAt;
+    private readonly Collider2D[] spawnObstacles = new Collider2D[16];
+    private EnemyHealth phaseBoss;
     private GameManager gameManager;
     private int spawnAttempts, spawnSuccesses, capBlocked, defeatedCount;
 
+    internal PlayerHealth ActivePlayerHealth => player != null ? player.GetComponentInParent<PlayerHealth>() : null;
     public int SpawnAttempts => spawnAttempts;
     public int SpawnSuccesses => spawnSuccesses;
     public int CapBlocked => capBlocked;
@@ -74,6 +82,13 @@ public class EnemySpawner : MonoBehaviour
         // Quái còn sống giữ nguyên HP/sát thương/tốc độ pha đã spawn; không hồi đầy HP.
     }
 
+    internal void ConfigureLiveMap(Rect area)
+    {
+        if (!liveMapSpawn || liveMapArea != area) liveMapStartedAt = Time.time;
+        liveMapSpawn = true;
+        liveMapArea = area;
+    }
+
     public void BindGameManager(GameManager manager) => gameManager = manager;
 
     // Character selection in the isolated BalancingTest may switch actors during a run.
@@ -94,6 +109,26 @@ public class EnemySpawner : MonoBehaviour
             if (enemy != null) enemy.SetPlayerActor(player, selectedHealth);
         foreach (EnemyRangedAttack enemy in enemiesParent.GetComponentsInChildren<EnemyRangedAttack>())
             if (enemy != null) enemy.SetPlayerActor(player);
+    }
+
+    internal EnemyHealth SpawnPhaseBoss(GameObject prefab, Vector2 position)
+    {
+        if (prefab == null || enemiesParent == null || player == null) return null;
+        if (Vector2.Distance(position, player.position) < minimumPlayerDistance)
+            position.x -= 10f;
+        var encounter = new GameObject($"{prefab.name} encounter");
+        encounter.transform.SetParent(enemiesParent, false);
+        GameObject boss = Instantiate(prefab, position, Quaternion.identity, encounter.transform);
+        phaseBoss = boss.GetComponent<EnemyHealth>();
+        if (liveMapSpawn) BalancingMapBoundary.Bind(boss, liveMapArea);
+        boss.AddComponent<MageBossMarker>();
+        if (boss.TryGetComponent<EnemyController>(out var controller))
+        {
+            controller.UseBotSteering = liveMapSpawn;
+            controller.SetTarget(player);
+        }
+        spawnSuccesses++;
+        return phaseBoss;
     }
 
     public void StopSpawning() => settings = null;
@@ -136,7 +171,8 @@ public class EnemySpawner : MonoBehaviour
 
         nextSpawnTime = Time.time + Mathf.Max(0.05f, settings.spawnInterval);
         int batch = Mathf.Max(1, settings.spawnBatch);
-        int room = Mathf.Max(0, settings.maxEnemiesAlive - AliveCount);
+        int bossCount = phaseBoss != null && phaseBoss.CurrentHealth > 0 ? 1 : 0;
+        int room = Mathf.Max(0, settings.maxEnemiesAlive - (AliveCount - bossCount));
         if (room <= 0)
         {
             capBlocked += batch;
@@ -152,6 +188,9 @@ public class EnemySpawner : MonoBehaviour
         if (batch > count) capBlocked += batch - count;
     }
 
+    private bool IsAvailable(EnemySpawnEntry entry) => entry != null && entry.prefab != null &&
+        entry.weight > 0f && (!liveMapSpawn || Time.time - liveMapStartedAt >= entry.availableAfter);
+
     // Chọn loại quái theo trọng số. Danh sách rỗng thì dùng enemyPrefab cũ.
     private GameObject PickPrefab()
     {
@@ -164,7 +203,7 @@ public class EnemySpawner : MonoBehaviour
         float total = 0f;
         foreach (EnemySpawnEntry entry in enemies)
         {
-            if (entry != null && entry.prefab != null) total += Mathf.Max(0f, entry.weight);
+            if (IsAvailable(entry)) total += entry.weight;
         }
         if (total <= 0f)
         {
@@ -174,8 +213,8 @@ public class EnemySpawner : MonoBehaviour
         float roll = UnityEngine.Random.Range(0f, total);
         foreach (EnemySpawnEntry entry in enemies)
         {
-            if (entry == null || entry.prefab == null) continue;
-            roll -= Mathf.Max(0f, entry.weight);
+            if (!IsAvailable(entry)) continue;
+            roll -= entry.weight;
             if (roll <= 0f) return entry.prefab;
         }
         return enemyPrefab;
@@ -193,9 +232,15 @@ public class EnemySpawner : MonoBehaviour
         for (int attempt = 0; attempt < 16; attempt++)
         {
             Vector3 position = GetSpawnPosition();
-            if (Vector2.Distance(position, player.position) < minimumPlayerDistance) continue;
+            if (Vector2.Distance(position, player.position) < minimumPlayerDistance ||
+                (liveMapSpawn && IsBlockedSpawn(position))) continue;
             GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
+            if (liveMapSpawn) BalancingMapBoundary.Bind(enemy, liveMapArea);
             ConfigureEnemy(enemy);
+            if (liveMapSpawn && enemies != null && enemy.TryGetComponent<EnemyHealth>(out var health))
+                health.IsElite = Array.Exists(enemies, entry => entry != null && entry.prefab == prefab && entry.isElite);
+            if (liveMapSpawn && !enemy.TryGetComponent<BalancingTestEnemies.EnemySeparation>(out _))
+                enemy.AddComponent<BalancingTestEnemies.EnemySeparation>();
             Debug.Log($"[Spawner] Sinh quái: {prefab.name}");
             return true;
         }
@@ -208,6 +253,7 @@ public class EnemySpawner : MonoBehaviour
         if (controller != null)
         {
             controller.SetTarget(player);
+            controller.UseBotSteering = liveMapSpawn;
             controller.SetMoveSpeed(settings.enemySpeed);
         }
 
@@ -216,13 +262,14 @@ public class EnemySpawner : MonoBehaviour
         if (ranged != null)
         {
             ranged.SetTarget(player);
+            ranged.UseBotSteering = liveMapSpawn;
             ranged.SetMoveSpeed(settings.enemySpeed);
         }
 
         EnemyHealth health = enemy.GetComponent<EnemyHealth>();
         if (health != null)
         {
-            int healthValue = ranged != null
+            int healthValue = ranged != null && !liveMapSpawn
                 ? Mathf.Max(1, Mathf.RoundToInt(settings.enemyHealth * 0.8f))
                 : settings.enemyHealth;
             health.InitializeHealth(healthValue, settings.experienceReward);
@@ -253,16 +300,31 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
+    private bool IsBlockedSpawn(Vector2 position)
+    {
+        var filter = new ContactFilter2D { useTriggers = false };
+        int count = Physics2D.OverlapCircle(position, .4f, filter, spawnObstacles);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D obstacle = spawnObstacles[i];
+            if (!(obstacle is BoxCollider2D)) continue;
+            Rigidbody2D body = obstacle.attachedRigidbody;
+            if ((body == null || body.bodyType == RigidbodyType2D.Static) &&
+                obstacle.GetComponentInParent<EnemyHealth>() == null) return true;
+        }
+        return false;
+    }
+
     private Vector3 GetSpawnPosition()
     {
         float halfHeight = gameplayCamera.orthographicSize;
         float halfWidth = halfHeight * gameplayCamera.aspect;
         Vector3 center = gameplayCamera.transform.position;
         float margin = Mathf.Max(0.1f, spawnMargin);
-        float left = center.x - halfWidth - margin;
-        float right = center.x + halfWidth + margin;
-        float bottom = center.y - halfHeight - margin;
-        float top = center.y + halfHeight + margin;
+        float left = liveMapSpawn ? liveMapArea.xMin + margin : center.x - halfWidth - margin;
+        float right = liveMapSpawn ? liveMapArea.xMax - margin : center.x + halfWidth + margin;
+        float bottom = liveMapSpawn ? liveMapArea.yMin + margin : center.y - halfHeight - margin;
+        float top = liveMapSpawn ? liveMapArea.yMax - margin : center.y + halfHeight + margin;
         switch (UnityEngine.Random.Range(0, 4))
         {
             case 0: return new Vector3(left, UnityEngine.Random.Range(bottom, top), player.position.z);

@@ -686,3 +686,41 @@ No owned implementation blocker is currently known. Remaining verification is bo
 - **Cận chiến**: Q/E dùng bộ va chạm theo form Sát thủ, Đao sĩ, Kiếm khí. Bất Diệt Chiến Ý cường hóa đòn thường. Ba chiêu cuối dùng vùng trúng đòn theo các nhịp hoạt ảnh. Bị động Phản Kiếm Quyết giảm sát thương và phản đòn khi nhận đòn thật.
 - **Pháp sư**: Hồi phục chỉ hồi máu. Sóng xung kích gây sát thương và đẩy. Trọng lực gây sát thương theo thời gian và hút. Ngưng Đọng Thời Gian khống chế, không tự gây sát thương. Thiên Tinh Giáng Lâm và Thiên Cầu Ma Lực gây sát thương khi thiên thạch hoặc đạn trúng.
 - Đã biên dịch runtime và Editor. Đối chiếu GUID các bộ ảnh Súng, Cận chiến và Pháp sư giữa hai scene. Kiểm thử cô lập xác nhận chặn đòn, giảm sát thương, khoảng miễn đòn sau khi trúng và đường sát thương thường. Needs verification: hình ảnh, sát thương thực tế và thời lượng từng lần tung trong Play Mode.
+
+
+## Tích hợp quái và boss từ bot-play · 2026-12-06
+
+- BalancingTest dùng bản sao riêng của bốn lính thường Brown, Green, Red và Snow. Chỉ đổi sprite và Animator Controller của prefab. Giữ nguyên AI, collider, tốc độ, HP, sát thương, EXP, số lượng và lịch spawn từ BalancingTest.
+- Ba boss ở Moon, Inferno và Tundra dùng prefab, AI và VFX lấy từ `feature/bot-play` (`a5ece500`). Các mức HP mỗi mạng và số mạng lần lượt là 300 × 2, 400 × 3 và 600 × 4. Forest giữ luồng không boss. Boss không tính vào giới hạn quái hỗ trợ. Hết thời gian mục tiêu chỉ dừng spawn quái hỗ trợ. Chờ boss mất mạng cuối và phát xong animation chết mới qua map.
+- Asset riêng nằm trong `Assets/Prefabs/BalancingTestEnemies/`. Script boss nằm trong `Assets/Scripts/Enemy/BalancingTest/`.
+
+Đã biên dịch runtime và Editor. Đã so sánh cấu hình pha/quái trước và sau, kiểm tra GUID tham chiếu và đối chiếu các tên state animation với Animator Controller của ba boss. Needs verification: Play Mode đấu boss và chuyển map vì dự án đang được mở trong Unity.
+
+
+## Thay map và đội hình bằng bản bot-play
+
+- BalancingTest dùng hierarchy `RobodenMaps` của bot-play, tâm map 0/42/84/126, nửa kích thước 17 × 10, cùng vật cản và điểm xuất hiện dọc trong viền. Vị trí sinh tránh collider đá và người chơi.
+- Mỗi biome lấy tỷ lệ lính thường, cung thủ và tinh nhuệ từ số lượng gốc bot-play. Tinh nhuệ mở sau 15 giây của map. Tổng giới hạn sống, batch, thời gian pha, khoảng cách giữa lượt sinh, HP, sát thương, tốc độ và EXP giữ nguyên theo từng pha BalancingTest. Quái hỗ trợ khi đánh boss dùng thiết lập cũ.
+- Đối chiếu tĩnh: thông số đủ 12 pha farm và hỗ trợ giữ nguyên, 1.701 đối tượng map được nhập và không tạo tham chiếu scene bị thiếu. Cần kiểm tra Play Mode từ Forest đến hết boss cuối vì Unity hiện giữ khóa của dự án.
+
+
+## Vật phẩm và thanh máu boss
+
+- `BalancingRunPickups` chỉ được gắn cho lượt chơi có boss thật. Nguồn sprite nằm ở `public/item` và bản nhập runtime ở `Assets/Resources/BalancingTestItems`.
+- Tinh nhuệ có 35% rơi chìa, tối đa 3 chìa rơi mỗi map. Trái tim có 8% và vàng có 24%, giới hạn đồng thời 4 trái tim và 10 vàng. Cả hai hồi 10% HP tối đa khi nhặt, làm tròn lên vì HP là số nguyên.
+- Boss rơi sao ở mạng cuối. Phải nhặt sao và chờ hoạt ảnh chết hoàn tất mới chuyển map. Thanh boss vẽ theo tổng HP và số mạng còn lại, có vạch chia và hiệu ứng tụt máu lấy cảm hứng từ `health-bar-hit.png`.
+- Runtime/Editor build thành công. Kiểm tra cô lập xác nhận trần vật phẩm, tỷ lệ vàng gấp ba, sao boss rơi, HP qua nhiều mạng và toàn bộ khung sprite cắt hợp lệ. Cần xác nhận giao diện và nhặt vật phẩm trong Play Mode.
+
+
+## Khóa biên map và tinh chỉnh HUD
+
+- BalancingTest dùng vùng chơi 34 × 20 đơn vị bên trong nền 36 × 22. Cả ba camera theo nhân vật và giới hạn toàn bộ khung hình theo map. Player và quái dùng biên theo collider, gồm cả di chuyển trong kỹ năng, cú lao và đẩy lùi. Các vị trí sinh wave nằm dọc viền trong map.
+- Vật phẩm hiển thị gấp đôi, vàng cộng vào bộ đếm của lượt chơi và được giữ khi chuyển map. Thanh boss thu gọn và cố định ở mép trên.
+- Đã kiểm tra biên của bốn Tilemap, thử toán học vị trí actor/camera ở năm tỷ lệ màn hình và biên dịch runtime/Editor. Cần xác nhận trong Play Mode.
+
+
+## Sảnh 138 và màn qua màn 141
+
+- `MainMenu` dùng ảnh sảnh của mục Audio 138 và bản nhạc `138-1`. Nút Bắt đầu → Vào game dẫn đến `BalancingTest` theo Build Settings.
+- Hạ boss phát nhạc chiến thắng `141-1` và hiện lời nhắc nhặt sao. Sau khi nhặt sao và hoạt ảnh chết kết thúc, hiện màn Qua màn. Forest mở màn này khi hết pha cuối. Bấm Tiếp tục mới chuyển map và phát nhạc map mới. Map cuối dùng màn Chiến thắng có nút Về sảnh.
+- Đã so sánh nội dung hai WAV với nguồn Audio, biên dịch runtime và Editor, kiểm thử logic tạm dừng/tiếp tục. Chưa xác nhận giao diện hoặc nghe nhạc trực tiếp trong Play Mode.

@@ -56,6 +56,8 @@ public class EnemyRangedMovement : MonoBehaviour
         moveSpeed = Mathf.Max(0f, speed);
     }
 
+    internal bool UseBotSteering { get; set; }
+
     private void FixedUpdate()
     {
         if (target == null)
@@ -73,8 +75,8 @@ public class EnemyRangedMovement : MonoBehaviour
         }
 
         // Trong khoảng [retreatDistance, approachDistance] thì đứng yên bắn.
-        Vector2 direction;
-        float travel;
+        Vector2 direction = Vector2.zero;
+        float travel = 0f;
         if (distance > approachDistance)
         {
             direction = toTarget / distance;
@@ -85,13 +87,17 @@ public class EnemyRangedMovement : MonoBehaviour
             direction = -toTarget / distance;
             travel = retreatDistance - distance;
         }
-        else
-        {
-            return;
-        }
+        else if (!UseBotSteering) return;
 
-        float step = Mathf.Min(moveSpeed * Time.fixedDeltaTime, travel);
-        enemyRigidbody.MovePosition(enemyRigidbody.position + direction * step);
+        var status = UseBotSteering ? GetComponent<MageEnemyStatus>() : null;
+        var gunStatus = UseBotSteering ? GetComponent<GunSkillTargetEffects>() : null;
+        float speed = moveSpeed * (status != null ? status.MoveMultiplier : 1f) *
+            (gunStatus != null ? gunStatus.MoveMultiplier : 1f);
+        Vector2 step = direction * Mathf.Min(speed * Time.fixedDeltaTime, travel);
+        if (status != null) step += status.GravityVelocity * Time.fixedDeltaTime;
+        if (step.sqrMagnitude <= 0f) return;
+        if (UseBotSteering) BalancingTestEnemies.EnemySteering.MoveAvoiding(enemyRigidbody, step, .35f, GetInstanceID());
+        else enemyRigidbody.MovePosition(enemyRigidbody.position + step);
     }
 
     // Chỉ có một hướng nhìn nên đi sang trái thì lật hình.

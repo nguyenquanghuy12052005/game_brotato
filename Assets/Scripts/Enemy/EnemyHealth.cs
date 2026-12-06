@@ -11,13 +11,25 @@ public class EnemyHealth : MonoBehaviour
     [Header("Chết")]
     [SerializeField, Min(0f)] private float deathDelay = 1.2f;
 
+    [SerializeField, Min(1)] private int maxLives = 1;
+    private int currentLives;
     private int currentHealth;
+    internal event Action<int> LifeLost;
+
+    internal void HealBy(int amount)
+    {
+        if (amount > 0 && currentHealth > 0)
+            currentHealth += Mathf.Min(amount, maxHealth - currentHealth);
+    }
     private bool dying;
     private Animator animator;
     private Collider2D hitbox;
 
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
+    internal bool IsElite { get; set; }
+    internal int TotalEncounterHealth => maxHealth * Mathf.Max(1, maxLives);
+    internal int RemainingEncounterHealth => currentHealth > 0 ? currentHealth + (currentLives - 1) * maxHealth : 0;
     public int ExperienceReward => experienceReward;
     public event Action<EnemyHealth> Died;
     internal static event Action<EnemyHealth, int, bool> DamageApplied;
@@ -28,6 +40,7 @@ public class EnemyHealth : MonoBehaviour
     private void Awake()
     {
         currentHealth = maxHealth;
+        currentLives = Mathf.Max(1, maxLives);
         animator = GetComponent<Animator>();
         hitbox = GetComponent<Collider2D>();
     }
@@ -47,7 +60,13 @@ public class EnemyHealth : MonoBehaviour
 
         if (currentHealth <= 0)
         {
-            Die();
+            if (currentLives > 1)
+            {
+                currentLives--;
+                currentHealth = maxHealth;
+                LifeLost?.Invoke(currentLives);
+            }
+            else Die();
         }
     }
 

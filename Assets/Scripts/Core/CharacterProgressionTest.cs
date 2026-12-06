@@ -158,6 +158,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         mage.SetIntegratedCoreStats(this);
         if (liveRunMode)
         {
+            if (liveGameManager != null) liveGameManager.UseProgressionHud = true;
             BindSelectedActor();
             BindLiveEnemies(true);
         }
@@ -186,7 +187,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private void Update()
     {
         if (gameOver) return;
-        if (choosing) return;
+        if (choosing || (liveRunMode && liveGameManager != null && !liveGameManager.IsPlaying)) return;
         if (PracticeHealth <= 0)
         {
             if (liveRunMode && liveGameManager != null) return;
@@ -478,6 +479,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 health = mageHealth;
                 camera = mageRoot.GetComponentInChildren<Camera>(true);
                 if (camera == null) camera = Camera.main;
+                if (mage.TryGetComponent(out MageAim mageAim)) mageAim.BindGameplayCamera(camera);
                 break;
             default:
                 actor = gun.IntegratedPlayerTransform;
@@ -504,7 +506,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         {
             liveMapManager.PlayerRelocated -= OnLivePlayerRelocated;
             liveMapManager.PlayerRelocated += OnLivePlayerRelocated;
-            liveMapManager.BindPlayerActor(actor, health);
+            liveMapManager.BindPlayerActor(actor, health, camera);
         }
         liveGameManager.BindPlayerHealth(health);
         liveEnemySpawner.BindPlayerActor(actor, camera);
@@ -515,6 +517,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         if (chosenPath == Path.Melee && melee != null)
             melee.SetIntegratedMapPosition(position);
+        BindLiveEnemies(true);
     }
 
     private void BindLiveEnemies(bool force)
@@ -532,6 +535,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             if (!enemy.TryGetComponent<GunSkillTargetEffects>(out var status))
                 status = enemy.gameObject.AddComponent<GunSkillTargetEffects>();
             status.LiveRun = true;
+            status.IgnorePush = enemy.TryGetComponent<MageBossMarker>(out _);
         }
 
         if (chosenPath == Path.Melee) melee.BindIntegratedTargets(spawnedEnemies, preserveCombat: true);
@@ -895,6 +899,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void OnGUI()
     {
+        if (liveRunMode && liveGameManager != null &&
+            liveGameManager.State is GameManager.GameState.MapClear or GameManager.GameState.Victory) return;
         title ??= Style(GUI.skin.label, 24, FontStyle.Bold);
         label ??= Style(GUI.skin.label, 15, FontStyle.Normal);
         button ??= Style(GUI.skin.button, 14, FontStyle.Bold);
@@ -928,10 +934,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             ? $"Cấp {experience.Level} · Tối đa"
             : $"Cấp {experience.Level} · EXP {experience.CurrentExperience}/{experience.ExperienceToNextLevel}" +
               (experience.ExperienceMultiplier > 1f ? $" · ×{experience.ExperienceMultiplier:0.##}" : "");
-        GUI.Box(new Rect(10, 10, Mathf.Min(Screen.width - 20, 360), 126),
-            $"{xp}\n{branchName}{health}{branchStat}\nBị động: {passiveName ?? "Chưa mở"}\nQ: {SkillStatus(0)}\nE: {SkillStatus(1)}\nR: {SkillStatus(2)}", small);
+        string runStatus = liveRunMode && liveGameManager != null ? liveGameManager.RunStatusText + "\n" : "";
+        float hudHeight = liveRunMode ? 142f : 126f;
+        var hud = new Rect(10, 10, Mathf.Min(Screen.width - 20, 340), hudHeight);
+        if (liveRunMode) Fill(hud, new Color(.06f, .08f, .13f, .92f));
+        GUI.Box(hud,
+            $"{runStatus}{xp}\n{branchName}{health}{branchStat}\nBị động: {passiveName ?? "Chưa mở"}\nQ: {SkillStatus(0)}\nE: {SkillStatus(1)}\nR: {SkillStatus(2)}", small);
         if (chosenPath == Path.Melee)
-            GUI.Label(new Rect(10, 138, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
+            GUI.Label(new Rect(10, hud.yMax + 2f, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
         if (!liveRunMode && GUI.Button(new Rect(Screen.width - 158, 49, 148, 34), "Chơi lại"))
         {
             ReloadGameplay();
@@ -939,11 +949,31 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
         if (!liveRunMode) DrawTargetMenu();
 #if UNITY_EDITOR
-        if (!DrawEditorResetButton()) DrawEditorExperienceControls();
+        if (!DrawEditorResetButton())
+        {
+            DrawEditorExperienceControls();
+            DrawEditorBossButtons();
+        }
 #endif
     }
 
 #if UNITY_EDITOR
+    private void DrawEditorBossButtons()
+    {
+        if (!liveRunMode || liveGameManager == null || !liveGameManager.IsPlaying) return;
+
+        float y = Screen.height - 70f;
+        if (GUI.Button(new Rect(10, y, 112, 28), "Skeleton")) JumpToEditorBoss(1);
+        if (GUI.Button(new Rect(128, y, 112, 28), "Lava Golem")) JumpToEditorBoss(2);
+        if (GUI.Button(new Rect(246, y, 112, 28), "Yeti")) JumpToEditorBoss(3);
+    }
+
+    private void JumpToEditorBoss(int mapIndex)
+    {
+        var waves = Object.FindFirstObjectByType<WaveManager>();
+        if (waves != null && waves.gameObject.scene == gameObject.scene) waves.JumpToBossForTest(mapIndex);
+    }
+
     private bool DrawEditorResetButton()
     {
         if (!liveRunMode || !GUI.Button(new Rect(336, Screen.height - 36f, 82, 28), "Reset"))

@@ -11,6 +11,44 @@ using UnityEngine.UI;
 public static class MainMenuSceneSetup
 {
     public const string ScenePath = "Assets/Scenes/MainMenu.unity";
+    private const string BalancingScenePath = "Assets/Scenes/BalancingTest.unity";
+    private const string PreviousStartScene = "Brotato.MainMenu.PreviousPlayStart";
+
+    [InitializeOnLoadMethod]
+    private static void ConfigurePlayStart()
+    {
+        EditorSceneManager.activeSceneChangedInEditMode += (_, scene) => SetPlayStartFor(scene);
+        EditorApplication.delayCall += () => SetPlayStartFor(SceneManager.GetActiveScene());
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.EnteredEditMode) SetPlayStartFor(SceneManager.GetActiveScene());
+        };
+    }
+
+    private static void SetPlayStartFor(Scene scene)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var menu = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+        if (menu == null) return;
+
+        var current = EditorSceneManager.playModeStartScene;
+        const string unset = "<unset>";
+        if (scene.path == BalancingScenePath)
+        {
+            if (current == menu) return;
+            SessionState.SetString(PreviousStartScene, current != null ? AssetDatabase.GetAssetPath(current) : "");
+            EditorSceneManager.playModeStartScene = menu;
+            return;
+        }
+
+        string previous = SessionState.GetString(PreviousStartScene, unset);
+        if (previous == unset) return;
+        if (current == menu)
+            EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(previous)
+                ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous);
+        SessionState.EraseString(PreviousStartScene);
+    }
+
     private const string ArtRoot = "Assets/Resources/BrotatoMenu";
     private const string InputPath = "Assets/Settings/InputSystem_Actions.inputactions";
 

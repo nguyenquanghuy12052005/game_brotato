@@ -15,6 +15,7 @@ public class MapSettings
     public EnemySpawnEntry[] enemies;
     [Tooltip("Các pha farm nối tiếp trong một lượt map thử nghiệm.")]
     public MapSpawnPhase[] phases;
+    public bool useEnemyMix;
     [Min(0)] public int eliteBudget;
     public MapBossPhase bossPhase;
 }
@@ -58,6 +59,7 @@ public class MapManager : MonoBehaviour
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private PlayerController playerController;
     [SerializeField] private EnemySpawner enemySpawner;
+    private Camera playerCamera;
     [SerializeField] private MapSettings[] maps;
 
     [Header("Kích thước vùng chơi")]
@@ -84,11 +86,12 @@ public class MapManager : MonoBehaviour
     public MapSettings SettingsAt(int index) =>
         maps != null && index >= 0 && index < maps.Length ? maps[index] : null;
 
-    public void BindPlayerActor(Transform actor, PlayerHealth health)
+    public void BindPlayerActor(Transform actor, PlayerHealth health, Camera camera = null)
     {
         if (actor == null) return;
         player = actor;
         playerHealth = health;
+        playerCamera = camera;
         playerController = actor.GetComponent<PlayerController>();
         ApplyCurrentMap();
     }
@@ -104,6 +107,8 @@ public class MapManager : MonoBehaviour
         if (enemySpawner != null)
         {
             enemySpawner.SetEnemyTypes(CurrentSettings.enemies);
+            if (CurrentSettings.useEnemyMix)
+                enemySpawner.ConfigureLiveMap(PlayableArea);
         }
 
         if (playerController != null)
@@ -111,7 +116,14 @@ public class MapManager : MonoBehaviour
             playerController.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
         }
 
-        PlayMapMusic(CurrentSettings.biomeName);
+        if (!CurrentSettings.useEnemyMix)
+        {
+            PlayMapMusic(CurrentSettings.biomeName);
+            return;
+        }
+        Rect area = PlayableArea;
+        if (player != null) BalancingMapBoundary.Bind(player.gameObject, area);
+        if (playerCamera != null) BalancingMapBoundary.Bind(playerCamera.gameObject, area);
     }
 
     private void PlayMapMusic(string biome)
@@ -170,6 +182,9 @@ public class MapManager : MonoBehaviour
         musicSource.volume = target;
     }
 
+    internal Rect PlayableArea => new Rect(CurrentSettings.centerX - mapHalfWidth, -mapHalfHeight,
+        mapHalfWidth * 2f, mapHalfHeight * 2f);
+
     // Sang map kế: đổi bảng quái, dời Player về giữa vùng mới, hồi đầy máu.
     public void AdvanceToNextMap()
     {
@@ -178,7 +193,13 @@ public class MapManager : MonoBehaviour
             return;
         }
 
-        CurrentMap++;
+        MoveToMap(CurrentMap + 1);
+    }
+
+    internal void MoveToMap(int index)
+    {
+        if (SettingsAt(index) == null) return;
+        CurrentMap = index;
         ApplyCurrentMap();
 
         if (enemySpawner != null)
