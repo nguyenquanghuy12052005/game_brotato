@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -64,6 +65,15 @@ public class MapManager : MonoBehaviour
     [SerializeField, Min(1f)] private float mapHalfWidth = 14f;
     [SerializeField, Min(1f)] private float mapHalfHeight = 8f;
 
+    [Header("Nhạc nền")]
+    [SerializeField, Range(0f, 1f)] private float musicBedVolume = .36f;
+
+    private const string MusicPreferences = "Brotato.MainMenu.";
+    private const float MusicFadeSeconds = .45f;
+    private AudioSource musicSource;
+    private Coroutine musicTransition;
+    private string requestedBiome;
+
     public int CurrentMap { get; private set; } = 0;
     public event Action<Vector3> PlayerRelocated;
     public int TotalMaps => maps != null ? maps.Length : 0;
@@ -100,6 +110,64 @@ public class MapManager : MonoBehaviour
         {
             playerController.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
         }
+
+        PlayMapMusic(CurrentSettings.biomeName);
+    }
+
+    private void PlayMapMusic(string biome)
+    {
+        if (requestedBiome == biome) return;
+        requestedBiome = biome;
+        AudioClip clip = Resources.Load<AudioClip>($"BiomeMusic/{biome}");
+        if (musicSource == null)
+        {
+            if (clip == null) return;
+            musicSource = gameObject.AddComponent<AudioSource>();
+            musicSource.playOnAwake = false;
+            musicSource.spatialBlend = 0f;
+            musicSource.loop = true;
+            musicSource.volume = 0f;
+            musicSource.mute = PlayerPrefs.GetInt(MusicPreferences + "Music", 1) == 0;
+        }
+        ChangeMusic(clip);
+    }
+
+    internal void StopMusic()
+    {
+        if (musicSource == null) return;
+        requestedBiome = null;
+        ChangeMusic(null);
+    }
+
+    private void ChangeMusic(AudioClip clip)
+    {
+        if (musicTransition != null) StopCoroutine(musicTransition);
+        musicTransition = StartCoroutine(TransitionMusic(clip));
+    }
+
+    private IEnumerator TransitionMusic(AudioClip clip)
+    {
+        if (musicSource.isPlaying) yield return FadeMusic(0f);
+        musicSource.Stop();
+        musicSource.clip = clip;
+        if (clip != null)
+        {
+            musicSource.Play();
+            float setting = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicPreferences + "Volume", .58f));
+            yield return FadeMusic(musicBedVolume * setting);
+        }
+        musicTransition = null;
+    }
+
+    private IEnumerator FadeMusic(float target)
+    {
+        float start = musicSource.volume;
+        for (float elapsed = 0f; elapsed < MusicFadeSeconds; elapsed += Time.unscaledDeltaTime)
+        {
+            musicSource.volume = Mathf.Lerp(start, target, elapsed / MusicFadeSeconds);
+            yield return null;
+        }
+        musicSource.volume = target;
     }
 
     // Sang map kế: đổi bảng quái, dời Player về giữa vùng mới, hồi đầy máu.

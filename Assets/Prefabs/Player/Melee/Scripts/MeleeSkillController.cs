@@ -1698,7 +1698,7 @@ public sealed partial class MeleeController
         if (GameplayAudio.EnabledFor(this))
         {
             int id = CurrentGameplayMeleeCue;
-            if (id == 0 || cue is Cue.Impact or Cue.Finisher or Cue.Foot || paused || scrubbing) return;
+            if (id is 0 or 71 || cue is Cue.Impact or Cue.Finisher or Cue.Foot || paused || scrubbing) return;
             var phase = cue switch
             {
                 Cue.Charge => GameplayAudio.Phase.Windup,
@@ -2452,7 +2452,10 @@ public sealed partial class MeleeController
                 if (action is Action.Mark or Action.Aura)
                     DrawStyle("qi_seal", u, pin, Vector3.right, 1.5f, order: 0);
                 if (action == Action.Aura)
+                {
+                    if (first && !scrubbing && !paused) GameplayAudio.Play(this, 71, GameplayAudio.Phase.Travel);
                     DrawStyle("qi_sword", u * .75f, pin + Vector3.up * Mathf.Lerp(3.6f, 1.35f, u * u), Vector3.down, 3.3f);
+                }
                 if (action == Action.Burst && beat == 4 && first)
                 {
                     ApplyStyleContact(seekTarget, 45, Vector3.down);
@@ -3152,7 +3155,8 @@ public sealed partial class MeleeController
         if (Integrated && integratedCoreStats != null) appliedDamage = integratedCoreStats.ScaleCoreDamage(appliedDamage);
         if (target.LiveEnemy != null)
         {
-            GameplayAudio.Play(this, audioCue != 0 ? audioCue : CurrentGameplayMeleeCue, GameplayAudio.Phase.Hit);
+            int id = audioCue != 0 ? audioCue : CurrentGameplayMeleeCue;
+            if (id != 71) GameplayAudio.Play(this, id, GameplayAudio.Phase.Hit);
             int before = target.LiveEnemy.CurrentHealth;
             target.LiveEnemy.TakeDamage(appliedDamage);
             if (Integrated && integratedCoreStats != null && IntegratedHealth > 0 &&

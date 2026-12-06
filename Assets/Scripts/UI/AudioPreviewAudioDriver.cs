@@ -46,7 +46,7 @@ public sealed class AudioPreviewAudioDriver : MonoBehaviour
         selected = musicGroup ? music : sfx;
         if (path == null || !File.Exists(path))
         {
-            Problem = "Thiếu WAV. Kiểm tra thư mục demos/brotato-audio.";
+            Problem = "Thiếu tệp âm thanh. Kiểm tra đường dẫn trong catalog.";
             return;
         }
         if (path == loadedPath && loaded != null)
@@ -62,19 +62,21 @@ public sealed class AudioPreviewAudioDriver : MonoBehaviour
 
     private IEnumerator LoadClip(string path, bool loop, int token)
     {
-        using var get = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, AudioType.WAV);
+        var type = string.Equals(Path.GetExtension(path), ".mp3", StringComparison.OrdinalIgnoreCase)
+            ? AudioType.MPEG : AudioType.WAV;
+        using var get = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
         yield return get.SendWebRequest();
         if (request != token) yield break;
         loading = null;
         if (get.result != UnityWebRequest.Result.Success)
         {
-            Problem = "Unity không đọc được WAV · " + get.error;
+            Problem = "Unity không đọc được tệp âm thanh · " + get.error;
             yield break;
         }
         loaded = DownloadHandlerAudioClip.GetContent(get);
         if (loaded == null)
         {
-            Problem = "Unity không giải mã được WAV.";
+            Problem = "Unity không giải mã được tệp âm thanh.";
             yield break;
         }
         loadedPath = path;

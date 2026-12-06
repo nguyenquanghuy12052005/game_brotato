@@ -2,9 +2,15 @@
 
 ## Audio Preview Studio
 
+- Bản duyệt Unity được giữ khi dựng lại catalog từ demo web. Studio chọn bản đối chiếu có sẵn nếu WAV chỉ dùng cục bộ chưa được phục hồi. Các clip thay trong scene Gameplay thử nghiệm được nạp đè theo ID và pha để giữ nguyên tệp âm gốc.
+
 - Dùng chung catalog và WAV của bản web để kiểm tra âm trong Unity mà không nhân bản thư viện WAV vào Assets. Giữ scene ngoài cấu hình startup và build game.
 - Lấy thời gian hiển thị từ vị trí sample của AudioSource. Chỉ rig Cận chiến chạy timeline sân thử thực. Súng, Pháp sư, quái và Boss ghi rõ khi đang dựng hình theo mốc preview. [Chi tiết](HEXCORE_UNITY_AUDIO_PREVIEW.md)
 - Vòng Foley lưu WAV mới riêng để nghe A/B, giữ take Gun/Mage đọc từ ghi hình runtime và tách nhận xét theo phiên bản. Không dùng một take hit cho bản hụt hoặc số đạn khác. [Phạm vi xác minh](HEXCORE_AUDIO_QUALITY_REPORT.md)
+
+## Nhạc nền bốn biome
+
+- Dùng đúng một bản nhạc không lời đã duyệt cho mỗi map ở ID 134–137. Studio tham chiếu cùng MP3 mà game dùng. Mức nhạc map mặc định bằng 0,36 nhân mức âm lượng nhạc đã lưu trong menu. [Bốn nguồn](BROTATO_AUDIO_REVISION_PLAN.md#danh-sách-duyệt)
 
 ## MainMenu Unity · Concept B
 

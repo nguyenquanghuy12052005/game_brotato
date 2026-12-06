@@ -48,3 +48,6 @@ crashlytics-build.properties
 Thumbs.db
 Desktop.ini
 
+# Nguồn bên thứ ba dùng cho bản thử cục bộ
+/demos/brotato-audio/local-approved/
+

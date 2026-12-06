@@ -31,6 +31,13 @@ public static class AudioPreviewSceneSetup
         if (!script.StartsWith(prefix) || !script.EndsWith(";")) throw new InvalidDataException("Catalog web không hợp lệ.");
         var catalog = JsonUtility.FromJson<AudioPreviewCatalog>("{\"entries\":" + script[prefix.Length..^1] + "}");
         if (catalog?.entries == null || catalog.entries.Length != 146) throw new InvalidDataException("Catalog phải có đủ 146 mục.");
+        var approved = AudioPreviewCatalog.Load()?.entries
+            ?.Where(entry => entry.revision == "approved-audio-20261202")
+            .ToDictionary(entry => entry.id);
+        if (approved != null)
+            for (int i = 0; i < catalog.entries.Length; i++)
+                if (approved.TryGetValue(catalog.entries[i].id, out var entry))
+                    catalog.entries[i] = entry;
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CatalogPath));
         File.WriteAllText(CatalogPath, JsonUtility.ToJson(catalog));
         AssetDatabase.ImportAsset(CatalogPath, ImportAssetOptions.ForceSynchronousImport);

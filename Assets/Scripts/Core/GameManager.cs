@@ -118,6 +118,8 @@ public class GameManager : MonoBehaviour
         }
 
         State = result;
+        if (result is GameState.GameOver or GameState.Victory)
+            waveManager?.StopMapMusic();
 
         if (enemySpawner != null)
         {
