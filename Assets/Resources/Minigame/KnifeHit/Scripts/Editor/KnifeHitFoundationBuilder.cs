@@ -128,6 +128,170 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        [MenuItem("Tools/Minigame/Knife Hit/Setup Core Gameplay")]
+        private static void SetupCoreGameplay()
+        {
+            Scene scene = default;
+            bool wasLoaded = false;
+            try
+            {
+                if (!TryPrepareScene(out scene, out wasLoaded)) return;
+
+                GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
+                GameObject controllerObject = FindUniqueByName(scene, "KnifeHitController");
+                GameObject projectileRoot = FindUniqueByName(scene, "ProjectileRoot");
+                Transform preview = projectileRoot != null ? projectileRoot.transform.Find("KnifePreview") : null;
+                KnifeHitController controller = controllerObject != null
+                    ? controllerObject.GetComponent<KnifeHitController>() : null;
+                KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+                GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+
+                if (root == null || controller == null || preview == null || config == null || prefabAsset == null)
+                    throw new InvalidOperationException("Foundation KH-02 chưa đầy đủ. Chạy Validate Foundation và sửa lỗi trước.");
+                if (controller.Input != null && controller.Input.gameObject != controllerObject)
+                    throw new InvalidOperationException("Input reference hiện trỏ sang object khác; builder dừng để giữ nguyên cấu hình người dùng.");
+                if (controller.ProjectilePrefab != null &&
+                    AssetDatabase.GetAssetPath(controller.ProjectilePrefab.gameObject) != ProjectilePath)
+                    throw new InvalidOperationException("ProjectilePrefab hiện trỏ tới asset khác; builder dừng để không ghi đè reference.");
+                if (controller.KnifePreview != null && controller.KnifePreview != preview)
+                    throw new InvalidOperationException("KnifePreview reference không khớp hierarchy; builder không thay thế reference.");
+
+                KnifeHitInput[] inputs = controllerObject.GetComponents<KnifeHitInput>();
+                if (inputs.Length > 1)
+                    throw new InvalidOperationException("KnifeHitController có nhiều KnifeHitInput component.");
+
+                bool prefabNeedsChange = prefabAsset.GetComponent<KnifeHitProjectile>() == null;
+                if (prefabNeedsChange && !EditorUtility.DisplayDialog("Setup Knife Hit Core Gameplay",
+                        "Menu sẽ thêm KnifeHitProjectile vào prefab hiện có, giữ nguyên các component/visual và lưu prefab. Tiếp tục?",
+                        "Thêm component", "Hủy"))
+                {
+                    CloseIfOpenedHere(scene, wasLoaded);
+                    Debug.LogWarning("[KnifeHit] SETUP CORE GAMEPLAY: CANCELLED; không có thay đổi.");
+                    return;
+                }
+
+                KnifeHitProjectile projectileComponent = prefabAsset.GetComponent<KnifeHitProjectile>();
+                if (prefabNeedsChange)
+                {
+                    GameObject prefabContents = PrefabUtility.LoadPrefabContents(ProjectilePath);
+                    try
+                    {
+                        projectileComponent = prefabContents.GetComponent<KnifeHitProjectile>();
+                        if (projectileComponent == null)
+                            projectileComponent = Undo.AddComponent<KnifeHitProjectile>(prefabContents);
+                        PrefabUtility.SaveAsPrefabAsset(prefabContents, ProjectilePath);
+                    }
+                    finally
+                    {
+                        PrefabUtility.UnloadPrefabContents(prefabContents);
+                    }
+                    AssetDatabase.SaveAssets();
+                    prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+                    projectileComponent = prefabAsset != null ? prefabAsset.GetComponent<KnifeHitProjectile>() : null;
+                }
+                if (projectileComponent == null)
+                    throw new InvalidOperationException("Không thể thêm/đọc KnifeHitProjectile trên prefab.");
+
+                KnifeHitInput input = inputs.Length == 1 ? inputs[0] : Undo.AddComponent<KnifeHitInput>(controllerObject);
+                var serialized = new SerializedObject(controller);
+                AssignIfEmpty(serialized, "knifePreview", preview);
+                AssignIfEmpty(serialized, "input", input);
+                AssignIfEmpty(serialized, "projectilePrefab", projectileComponent);
+                serialized.ApplyModifiedProperties();
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new IOException("Không lưu được scene " + ScenePath);
+
+                string report = ValidateCoreGameplayScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                    Debug.Log("[KnifeHit] SETUP CORE GAMEPLAY: PASS\nScene: " + ScenePath +
+                              "\nInput: Mouse Left + Space; Projectile prefab and Inspector references configured.\n" + report);
+                else
+                    Debug.LogError("[KnifeHit] SETUP CORE GAMEPLAY: FAIL\n- " +
+                                   string.Join("\n- ", failures) + "\n" + report);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[KnifeHit] SETUP CORE GAMEPLAY: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        [MenuItem("Tools/Minigame/Knife Hit/Validate Core Gameplay")]
+        private static void ValidateCoreGameplay()
+        {
+            try
+            {
+                Scene scene = SceneManager.GetSceneByPath(ScenePath);
+                if (!scene.IsValid() || !scene.isLoaded)
+                {
+                    Scene active = SceneManager.GetActiveScene();
+                    if (active.IsValid() && active.isLoaded && active.isDirty &&
+                        !EditorUtility.DisplayDialog("Validate Knife Hit Core Gameplay",
+                            "KnifeHit sẽ mở Additive để kiểm tra; scene đang hoạt động không được lưu. Tiếp tục?",
+                            "Tiếp tục", "Hủy"))
+                    {
+                        Debug.LogWarning("[KnifeHit] VALIDATE CORE GAMEPLAY: CANCELLED.");
+                        return;
+                    }
+                    scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                }
+
+                string report = ValidateCoreGameplayScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                    Debug.Log("[KnifeHit] VALIDATE CORE GAMEPLAY: PASS\n" + report);
+                else
+                    Debug.LogError("[KnifeHit] VALIDATE CORE GAMEPLAY: FAIL\n- " +
+                                   string.Join("\n- ", failures) + "\n" + report);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[KnifeHit] VALIDATE CORE GAMEPLAY: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        private static void AssignIfEmpty(SerializedObject serialized, string propertyName, UnityEngine.Object value)
+        {
+            SerializedProperty property = serialized.FindProperty(propertyName);
+            if (property == null) throw new MissingFieldException("Serialized field not found: " + propertyName);
+            if (property.objectReferenceValue == null) property.objectReferenceValue = value;
+        }
+
+        private static string ValidateCoreGameplayScene(Scene scene, out List<string> failures)
+        {
+            string foundationReport = ValidateScene(scene, out failures);
+            GameObject controllerObject = FindUniqueByName(scene, "KnifeHitController", failures);
+            GameObject projectileRoot = FindUniqueByName(scene, "ProjectileRoot", failures);
+            KnifeHitController controller = controllerObject != null
+                ? controllerObject.GetComponent<KnifeHitController>() : null;
+            KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+            KnifeHitProjectile prefabLogic = prefab != null ? prefab.GetComponent<KnifeHitProjectile>() : null;
+
+            if (controller == null || !controller.IsCoreGameplayReady)
+                failures.Add("Controller/Input/Preview/Projectile prefab references are incomplete.");
+            else
+            {
+                if (controller.Input.gameObject != controllerObject)
+                    failures.Add("KnifeHitInput must be on the controller GameObject.");
+                if (controller.KnifePreview != projectileRoot.transform.Find("KnifePreview"))
+                    failures.Add("KnifePreview reference does not match ProjectileRoot/KnifePreview.");
+                if (controller.ProjectilePrefab != prefabLogic)
+                    failures.Add("Controller projectile prefab reference does not match module prefab.");
+                if (controller.Config != config || controller.Target.Config != config)
+                    failures.Add("Controller and target must reference the module config.");
+            }
+            if (controllerObject != null && controllerObject.GetComponents<KnifeHitInput>().Length != 1)
+                failures.Add("Controller object must contain exactly one KnifeHitInput.");
+            if (prefabLogic == null) failures.Add("Projectile prefab is missing KnifeHitProjectile.");
+            else if (prefab.GetComponents<KnifeHitProjectile>().Length != 1)
+                failures.Add("Projectile prefab must contain exactly one KnifeHitProjectile.");
+
+            return foundationReport + "\nCore gameplay references: " +
+                   (failures.Count == 0 ? "PASS" : "FAIL (" + failures.Count + " issues)");
+        }
+
         private static bool TryPrepareScene(out Scene scene, out bool wasLoaded)
         {
             scene = default;
@@ -784,8 +948,17 @@ namespace MiniGames.KnifeHit.Editor
             if (projectileRenderer == null || projectileRenderer.sprite == null)
                 failures.Add("Thiếu prefab projectile hoặc SpriteRenderer/Sprite: " + ProjectilePath);
             if (projectile != null && (projectile.GetComponent<Rigidbody2D>() != null ||
-                projectile.GetComponent<Collider2D>() != null || projectile.GetComponents<MonoBehaviour>().Length > 0))
-                failures.Add("Projectile prefab foundation chỉ nên có Transform và SpriteRenderer, chưa có physics/gameplay logic.");
+                projectile.GetComponent<Collider2D>() != null))
+                failures.Add("KH-03 projectile prefab không được có physics/collider; chuyển động hiện do script điều khiển.");
+            if (projectile != null)
+            {
+                foreach (MonoBehaviour behaviour in projectile.GetComponents<MonoBehaviour>())
+                    if (!(behaviour is KnifeHitProjectile))
+                        failures.Add("Projectile prefab có MonoBehaviour ngoài KnifeHitProjectile: " +
+                                     (behaviour != null ? behaviour.GetType().Name : "Missing Script"));
+                if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(projectile) > 0)
+                    failures.Add("Projectile prefab có Missing Script.");
+            }
 
             if (targetRoot != null && config != null)
             {

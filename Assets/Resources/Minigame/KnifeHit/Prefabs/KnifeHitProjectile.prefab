@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7880063827437370665}
   - component: {fileID: 1705469708622684644}
+  - component: {fileID: 7512835072240179219}
   m_Layer: 0
   m_Name: KnifeHitProjectile
   m_TagString: Untagged
@@ -91,3 +92,15 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &7512835072240179219
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6455614958897771813}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efe30742fdd947f5a53ecbbb37c46453, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.KnifeHit.KnifeHitProjectile

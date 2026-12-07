@@ -1298,6 +1298,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1970673076}
   - component: {fileID: 1970673077}
+  - component: {fileID: 1970673078}
   m_Layer: 0
   m_Name: KnifeHitController
   m_TagString: Untagged
@@ -1336,10 +1337,25 @@ MonoBehaviour:
   target: {fileID: 1039177126}
   throwOrigin: {fileID: 224452353}
   projectileRoot: {fileID: 872688025}
+  knifePreview: {fileID: 946228903}
+  input: {fileID: 1970673078}
+  projectilePrefab: {fileID: 7512835072240179219, guid: 6be19917363fd5543b9109be76ef797d, type: 3}
   knifeCounter: {fileID: 1525044923}
   instructionText: {fileID: 535668275}
   resultPanel: {fileID: 837963616}
   retryButton: {fileID: 742415907}
+--- !u!114 &1970673078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1970673075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77777bb3cfdc48de9290d1cf07ed0516, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.KnifeHit.KnifeHitInput
 --- !u!1 &1988920428
 GameObject:
   m_ObjectHideFlags: 0
