@@ -1,0 +1,989 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using MiniGames.KnifeHit;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace MiniGames.KnifeHit.Editor
+{
+    internal static class KnifeHitFoundationBuilder
+    {
+        private const string ScenePath = "Assets/Scenes/KnifeHit.unity";
+        private const string ModulePath = "Assets/Resources/Minigame/KnifeHit";
+        private const string SpritesPath = ModulePath + "/Sprites";
+        private const string ConfigsPath = ModulePath + "/Configs";
+        private const string PrefabsPath = ModulePath + "/Prefabs";
+        private const string ConfigPath = ConfigsPath + "/KnifeHitConfig.asset";
+        private const string ProjectilePath = PrefabsPath + "/KnifeHitProjectile.prefab";
+        private const string TargetSpritePath = SpritesPath + "/TargetPlaceholder.png";
+        private const string KnifeSpritePath = SpritesPath + "/KnifePlaceholder.png";
+        private const string BackgroundSpritePath = SpritesPath + "/BackgroundPlaceholder.png";
+
+        [MenuItem("Tools/Minigame/Knife Hit/Build Foundation")]
+        private static void BuildFoundation()
+        {
+            try
+            {
+                if (!TryPrepareScene(out Scene scene, out bool wasLoaded)) return;
+                if (!ConfirmRootAdoption(scene) || !ValidateExistingObjectPlacements(scene) ||
+                    !ConfirmCameraAdjustment(scene))
+                {
+                    CloseIfOpenedHere(scene, wasLoaded);
+                    Debug.LogWarning("[KnifeHit] Build Foundation đã hủy; không thay đổi scene hay asset.");
+                    return;
+                }
+
+                EnsureFolder(SpritesPath);
+                EnsureFolder(ConfigsPath);
+                EnsureFolder(PrefabsPath);
+                var createdAssets = new List<string>();
+                var reusedAssets = new List<string>();
+
+                Sprite targetSprite = LoadOrCreateSprite(TargetSpritePath, CreateTargetTexture,
+                    createdAssets, reusedAssets);
+                Sprite knifeSprite = LoadOrCreateSprite(KnifeSpritePath, CreateKnifeTexture,
+                    createdAssets, reusedAssets);
+                Sprite backgroundSprite = LoadOrCreateSprite(BackgroundSpritePath, CreateBackgroundTexture,
+                    createdAssets, reusedAssets);
+                KnifeHitConfig config = LoadOrCreateConfig(createdAssets, reusedAssets);
+                EnsureProjectilePrefab(knifeSprite, createdAssets, reusedAssets);
+
+                bool otherScenesLoaded = SceneManager.sceneCount > 1;
+                EditorSceneManager.SetActiveScene(scene);
+                var createdObjects = new List<string>();
+                var reusedObjects = new List<string>();
+                BuildSceneObjects(scene, targetSprite, knifeSprite, backgroundSprite, config,
+                    createdObjects, reusedObjects);
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new IOException($"Không lưu được scene {ScenePath}.");
+
+                EditorSceneManager.SetActiveScene(scene);
+                string validation = ValidateScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                {
+                    Debug.Log("[KnifeHit] BUILD FOUNDATION: PASS\n" +
+                              $"Scene: {ScenePath}\nTạo object/component: {JoinOrNone(createdObjects)}\n" +
+                              $"Dùng lại object: {JoinOrNone(reusedObjects)}\n" +
+                              $"Tạo asset: {JoinOrNone(createdAssets)}\n" +
+                              $"Giữ nguyên asset có sẵn: {JoinOrNone(reusedAssets)}\n" + validation);
+                }
+                else
+                {
+                    Debug.LogError("[KnifeHit] BUILD FOUNDATION: FAIL\n- " +
+                                   string.Join("\n- ", failures) + "\n" + validation);
+                }
+
+                Selection.activeGameObject = FindUniqueByName(scene, "KnifeHitRoot");
+                if (otherScenesLoaded)
+                    Debug.Log("[KnifeHit] Scene được mở Additive để giữ nguyên các scene đang mở. " +
+                              "Đóng scene khác trước khi vào Play Mode.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[KnifeHit] BUILD FOUNDATION: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        [MenuItem("Tools/Minigame/Knife Hit/Validate Foundation")]
+        private static void ValidateFoundation()
+        {
+            try
+            {
+                if (!File.Exists(ToFullPath(ScenePath)))
+                    throw new FileNotFoundException("Không tìm thấy scene KH-02.", ScenePath);
+
+                Scene scene = SceneManager.GetSceneByPath(ScenePath);
+                if (!scene.IsValid() || !scene.isLoaded)
+                {
+                    Scene active = SceneManager.GetActiveScene();
+                    if (active.IsValid() && active.isLoaded && active.isDirty &&
+                        !EditorUtility.DisplayDialog("Knife Hit validation",
+                            "Scene đang hoạt động có thay đổi chưa lưu. Validation sẽ mở KnifeHit Additive và không lưu scene đó. Tiếp tục?",
+                            "Tiếp tục", "Hủy"))
+                    {
+                        Debug.LogWarning("[KnifeHit] VALIDATE FOUNDATION: CANCELLED.");
+                        return;
+                    }
+                    scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                }
+
+                string report = ValidateScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                    Debug.Log("[KnifeHit] VALIDATE FOUNDATION: PASS\n" + report);
+                else
+                    Debug.LogError("[KnifeHit] VALIDATE FOUNDATION: FAIL\n- " + string.Join("\n- ", failures));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[KnifeHit] VALIDATE FOUNDATION: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        private static bool TryPrepareScene(out Scene scene, out bool wasLoaded)
+        {
+            scene = default;
+            wasLoaded = false;
+            if (!File.Exists(ToFullPath(ScenePath)))
+            {
+                Debug.LogError($"[KnifeHit] Không tìm thấy scene hiện có: {ScenePath}");
+                return false;
+            }
+
+            scene = SceneManager.GetSceneByPath(ScenePath);
+            wasLoaded = scene.IsValid() && scene.isLoaded;
+            if (!wasLoaded)
+            {
+                Scene active = SceneManager.GetActiveScene();
+                if (active.IsValid() && active.isLoaded && active.isDirty &&
+                    !EditorUtility.DisplayDialog("Build Knife Hit Foundation",
+                        "Scene đang hoạt động có thay đổi chưa lưu. KnifeHit sẽ mở Additive; builder không lưu scene đang hoạt động. Tiếp tục?",
+                        "Tiếp tục", "Hủy"))
+                    return false;
+
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            }
+
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[KnifeHit] Không mở được scene {ScenePath}.");
+                return false;
+            }
+
+            if (scene.isDirty && !EditorUtility.DisplayDialog("Build Knife Hit Foundation",
+                    "KnifeHit đang có thay đổi chưa lưu. Build sẽ thêm các thành phần còn thiếu và lưu scene. Tiếp tục?",
+                    "Lưu và tiếp tục", "Hủy"))
+                return false;
+
+            return true;
+        }
+
+        private static void CloseIfOpenedHere(Scene scene, bool wasLoaded)
+        {
+            if (!wasLoaded && scene.IsValid() && scene.isLoaded && !scene.isDirty)
+                EditorSceneManager.CloseScene(scene, true);
+        }
+
+        private static bool ConfirmRootAdoption(Scene scene)
+        {
+            List<GameObject> roots = FindAllByName(scene, "KnifeHitRoot");
+            if (roots.Count > 1)
+            {
+                Debug.LogError("[KnifeHit] Có nhiều GameObject tên KnifeHitRoot; hãy xử lý trùng tên rồi chạy lại.");
+                return false;
+            }
+            if (roots.Count == 1 && roots[0].transform.parent != null)
+            {
+                Debug.LogError("[KnifeHit] KnifeHitRoot phải là root của scene; builder không tự di chuyển object người dùng.");
+                return false;
+            }
+            if (roots.Count == 0 || roots[0].GetComponentInChildren<KnifeHitController>(true) != null)
+                return true;
+
+            return EditorUtility.DisplayDialog("Build Knife Hit Foundation",
+                "Scene đã có KnifeHitRoot nhưng chưa có KnifeHitController. Builder sẽ chỉ thêm các object/component còn thiếu; các object và component hiện có sẽ được giữ nguyên.",
+                "Thêm thành phần còn thiếu", "Hủy");
+        }
+
+        private static bool ConfirmCameraAdjustment(Scene scene)
+        {
+            List<GameObject> cameras = FindAllByName(scene, "Main Camera");
+            if (cameras.Count > 1)
+            {
+                Debug.LogError("[KnifeHit] Scene có nhiều GameObject tên Main Camera; builder dừng để tránh chọn nhầm.");
+                return false;
+            }
+            if (cameras.Count == 0) return true;
+
+            GameObject cameraObject = cameras[0];
+            Camera camera = cameraObject.GetComponent<Camera>();
+            GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
+            bool correctParent = root != null && cameraObject.transform.parent == root.transform;
+            Vector3 expectedPosition = root != null
+                ? root.transform.TransformPoint(new Vector3(0f, 0f, -10f))
+                : new Vector3(0f, 0f, -10f);
+            Quaternion expectedRotation = root != null ? root.transform.rotation : Quaternion.identity;
+            bool defaultPosition = Vector3.Distance(cameraObject.transform.position, expectedPosition) < 0.001f;
+            bool defaultRotation = Quaternion.Angle(cameraObject.transform.rotation, expectedRotation) < 0.01f;
+            if (camera != null && camera.orthographic && Mathf.Approximately(camera.orthographicSize, 5f) &&
+                correctParent && defaultPosition && defaultRotation && cameraObject.CompareTag("MainCamera") &&
+                camera.clearFlags == CameraClearFlags.SolidColor &&
+                camera.backgroundColor == new Color(0.08f, 0.1f, 0.16f, 1f))
+                return true;
+
+            return EditorUtility.DisplayDialog("Cấu hình camera Knife Hit",
+                "Main Camera hiện có vị trí, parent hoặc cấu hình khác bố cục prototype. Builder cần đặt lại camera Orthographic Size 5 dưới KnifeHitRoot.",
+                "Cập nhật camera", "Hủy");
+        }
+
+        private static bool ValidateExistingObjectPlacements(Scene scene)
+        {
+            string[,] relationships =
+            {
+                { "Background", "KnifeHitRoot" },
+                { "TargetRoot", "KnifeHitRoot" },
+                { "TargetVisual", "TargetRoot" },
+                { "EmbeddedKnives", "TargetRoot" },
+                { "ThrowOrigin", "KnifeHitRoot" },
+                { "ProjectileRoot", "KnifeHitRoot" },
+                { "KnifePreview", "ProjectileRoot" },
+                { "KnifeHitController", "KnifeHitRoot" },
+                { "UI", "KnifeHitRoot" },
+                { "KnifeCounter", "UI" },
+                { "InstructionText", "UI" },
+                { "ResultPanel", "UI" },
+                { "ResultText", "ResultPanel" },
+                { "RetryButton", "ResultPanel" },
+                { "RetryLabel", "RetryButton" },
+                { "Global Light 2D", "KnifeHitRoot" }
+            };
+
+            bool valid = true;
+            for (int i = 0; i < relationships.GetLength(0); i++)
+            {
+                string objectName = relationships[i, 0];
+                string parentName = relationships[i, 1];
+                List<GameObject> matches = FindAllByName(scene, objectName);
+                if (matches.Count > 1)
+                {
+                    Debug.LogError($"[KnifeHit] Có {matches.Count} object tên '{objectName}'; builder dừng để tránh tạo thêm bản trùng.");
+                    valid = false;
+                    continue;
+                }
+                if (matches.Count == 0) continue;
+
+                GameObject expectedParent = FindUniqueByName(scene, parentName);
+                if (expectedParent == null || matches[0].transform.parent != expectedParent.transform)
+                {
+                    Debug.LogError($"[KnifeHit] Object '{objectName}' có sẵn nhưng không nằm dưới '{parentName}'. " +
+                                   "Builder không tự di chuyển nội dung người dùng.");
+                    valid = false;
+                }
+            }
+
+            GameObject embeddedContainer = FindUniqueByName(scene, "EmbeddedKnives");
+            var seenEmbeddedNames = new HashSet<string>();
+            foreach (GameObject candidate in FindAllByPrefix(scene, "EmbeddedKnife_"))
+            {
+                if (seenEmbeddedNames.Add(candidate.name) && FindAllByName(scene, candidate.name).Count > 1)
+                {
+                    Debug.LogError($"[KnifeHit] Có nhiều object tên '{candidate.name}'; builder dừng để tránh trùng dao placeholder.");
+                    valid = false;
+                }
+                if (embeddedContainer != null && candidate.transform.parent == embeddedContainer.transform) continue;
+                Debug.LogError($"[KnifeHit] '{candidate.name}' không nằm trong EmbeddedKnives; builder dừng để tránh tạo tên trùng.");
+                valid = false;
+            }
+            return valid;
+        }
+
+        private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
+            Sprite backgroundSprite, KnifeHitConfig config, List<string> created, List<string> reused)
+        {
+            GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
+            bool rootCreated = root == null;
+            if (rootCreated)
+            {
+                root = new GameObject("KnifeHitRoot");
+                SceneManager.MoveGameObjectToScene(root, scene);
+                created.Add("KnifeHitRoot");
+            }
+            else reused.Add("KnifeHitRoot");
+
+            Camera camera = EnsureCamera(scene, root.transform, created, reused);
+            EnsureGlobalLight(root.transform, created, reused);
+            GameObject background = EnsureChild(root.transform, "Background", created, reused);
+            SpriteRenderer backgroundRenderer = EnsureComponent<SpriteRenderer>(background, created, reused);
+            if (backgroundRenderer.sprite == null) backgroundRenderer.sprite = backgroundSprite;
+            if (IsNew(background, created))
+            {
+                background.transform.localPosition = new Vector3(0f, 0f, 2f);
+                background.transform.localScale = new Vector3(18f, 10f, 1f);
+                backgroundRenderer.sortingOrder = -10;
+            }
+
+            GameObject targetRoot = EnsureChild(root.transform, "TargetRoot", created, reused);
+            if (IsNew(targetRoot, created)) targetRoot.transform.localPosition = new Vector3(0f, 1f, 0f);
+            GameObject targetVisual = EnsureChild(targetRoot.transform, "TargetVisual", created, reused);
+            SpriteRenderer targetRenderer = EnsureComponent<SpriteRenderer>(targetVisual, created, reused);
+            if (targetRenderer.sprite == null) targetRenderer.sprite = targetSprite;
+            if (IsNew(targetVisual, created)) targetRenderer.sortingOrder = 1;
+            GameObject embeddedKnives = EnsureChild(targetRoot.transform, "EmbeddedKnives", created, reused);
+            CreateInitialKnifePlaceholders(embeddedKnives.transform, knifeSprite, config, created, reused);
+            KnifeHitTarget target = EnsureComponent<KnifeHitTarget>(targetRoot, created, reused);
+            SetReferenceIfEmpty(target, "targetRoot", targetRoot.transform);
+            SetReferenceIfEmpty(target, "targetVisual", targetRenderer);
+            SetReferenceIfEmpty(target, "embeddedKnives", embeddedKnives.transform);
+            SetReferenceIfEmpty(target, "config", config);
+
+            GameObject throwOrigin = EnsureChild(root.transform, "ThrowOrigin", created, reused);
+            if (IsNew(throwOrigin, created)) throwOrigin.transform.localPosition = new Vector3(0f, -3.55f, 0f);
+            GameObject projectileRoot = EnsureChild(root.transform, "ProjectileRoot", created, reused);
+            GameObject preview = EnsureChild(projectileRoot.transform, "KnifePreview", created, reused);
+            SpriteRenderer previewRenderer = EnsureComponent<SpriteRenderer>(preview, created, reused);
+            if (previewRenderer.sprite == null) previewRenderer.sprite = knifeSprite;
+            if (IsNew(preview, created))
+            {
+                preview.transform.localPosition = throwOrigin.transform.localPosition - projectileRoot.transform.localPosition;
+                preview.transform.localScale = Vector3.one * 0.28f;
+                previewRenderer.sortingOrder = 5;
+            }
+
+            CreateOrReuseUI(root.transform, created, reused, out Text counter,
+                out Text instruction, out GameObject resultPanel, out Button retry);
+            GameObject controllerObject = EnsureChild(root.transform, "KnifeHitController", created, reused);
+            KnifeHitController controller = EnsureComponent<KnifeHitController>(controllerObject, created, reused);
+            SetReferenceIfEmpty(controller, "config", config);
+            SetReferenceIfEmpty(controller, "target", target);
+            SetReferenceIfEmpty(controller, "throwOrigin", throwOrigin.transform);
+            SetReferenceIfEmpty(controller, "projectileRoot", projectileRoot.transform);
+            SetReferenceIfEmpty(controller, "knifeCounter", counter);
+            SetReferenceIfEmpty(controller, "instructionText", instruction);
+            SetReferenceIfEmpty(controller, "resultPanel", resultPanel);
+            SetReferenceIfEmpty(controller, "retryButton", retry);
+            if (camera == null) throw new InvalidOperationException("Không tạo/cấu hình được Main Camera.");
+        }
+
+        private static Camera EnsureCamera(Scene scene, Transform root, List<string> created,
+            List<string> reused)
+        {
+            GameObject cameraObject = FindUniqueByName(scene, "Main Camera");
+            if (cameraObject == null)
+            {
+                cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+                cameraObject.tag = "MainCamera";
+                cameraObject.transform.SetParent(root, false);
+                cameraObject.transform.localPosition = new Vector3(0f, 0f, -10f);
+                created.Add("KnifeHitRoot/Main Camera");
+            }
+            else
+            {
+                reused.Add("Main Camera");
+                if (cameraObject.transform.parent != root)
+                {
+                    Undo.SetTransformParent(cameraObject.transform, root, "Place Knife Hit camera under root");
+                }
+            }
+            cameraObject.transform.localPosition = new Vector3(0f, 0f, -10f);
+            cameraObject.transform.localRotation = Quaternion.identity;
+
+            Camera camera = cameraObject.GetComponent<Camera>();
+            if (camera == null) camera = Undo.AddComponent<Camera>(cameraObject);
+            if (cameraObject.GetComponent<AudioListener>() == null) Undo.AddComponent<AudioListener>(cameraObject);
+            if (!camera.orthographic || !Mathf.Approximately(camera.orthographicSize, 5f))
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = 5f;
+                EditorUtility.SetDirty(camera);
+            }
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.08f, 0.1f, 0.16f, 1f);
+            cameraObject.tag = "MainCamera";
+            return camera;
+        }
+
+        private static void EnsureGlobalLight(Transform root, List<string> created, List<string> reused)
+        {
+            GameObject lightObject = EnsureChild(root, "Global Light 2D", created, reused);
+            Light2D light = lightObject.GetComponent<Light2D>();
+            if (light == null)
+            {
+                light = Undo.AddComponent<Light2D>(lightObject);
+                light.lightType = Light2D.LightType.Global;
+                light.intensity = 1f;
+            }
+        }
+
+        private static void CreateInitialKnifePlaceholders(Transform container, Sprite knifeSprite,
+            KnifeHitConfig config, List<string> created, List<string> reused)
+        {
+            int index = 1;
+            while (CountKnifePlaceholders(container, knifeSprite) < config.InitialEmbeddedKnifeCount)
+            {
+                string name = $"EmbeddedKnife_{index++:00}";
+                if (container.Find(name) != null) continue;
+                GameObject knife = EnsureChild(container, name, created, reused);
+                SpriteRenderer renderer = EnsureComponent<SpriteRenderer>(knife, created, reused);
+                if (renderer.sprite == null) renderer.sprite = knifeSprite;
+                if (!IsNew(knife, created)) continue;
+
+                int ordinal = CountKnifePlaceholders(container, knifeSprite) - 1;
+                float angle = (-135f + ordinal * 90f) * Mathf.Deg2Rad;
+                knife.transform.localPosition = new Vector3(
+                    Mathf.Cos(angle) * config.TargetRadius,
+                    Mathf.Sin(angle) * config.TargetRadius,
+                    0f);
+                knife.transform.localRotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg + 90f);
+                knife.transform.localScale = Vector3.one * 0.18f;
+                renderer.sortingOrder = 2;
+            }
+        }
+
+        private static int CountKnifePlaceholders(Transform container, Sprite knifeSprite)
+        {
+            int count = 0;
+            for (int i = 0; i < container.childCount; i++)
+            {
+                Transform child = container.GetChild(i);
+                SpriteRenderer renderer = child.GetComponent<SpriteRenderer>();
+                if (child.name.StartsWith("EmbeddedKnife_", StringComparison.Ordinal) ||
+                    renderer != null && renderer.sprite == knifeSprite)
+                    count++;
+            }
+            return count;
+        }
+
+        private static void CreateOrReuseUI(Transform root, List<string> created, List<string> reused,
+            out Text counter, out Text instruction, out GameObject resultPanel, out Button retry)
+        {
+            GameObject canvasObject = EnsureChild(root, "UI", created, reused);
+            Canvas canvas = EnsureComponent<Canvas>(canvasObject, created, reused, out bool addedCanvas);
+            if (addedCanvas) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = EnsureComponent<CanvasScaler>(canvasObject, created, reused, out bool addedScaler);
+            if (addedScaler)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920f, 1080f);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+            }
+            EnsureComponent<GraphicRaycaster>(canvasObject, created, reused);
+
+            counter = EnsureText(canvasObject.transform, "KnifeCounter", "Dao cần ném: 8",
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -34f),
+                new Vector2(400f, 56f), 30, TextAnchor.MiddleLeft, created, reused);
+            instruction = EnsureText(canvasObject.transform, "InstructionText",
+                "Điều khiển: chuột trái hoặc Space (sắp có).", new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(900f, 48f),
+                25, TextAnchor.MiddleCenter, created, reused);
+
+            resultPanel = EnsureChild(canvasObject.transform, "ResultPanel", created, reused);
+            Image panelImage = EnsureComponent<Image>(resultPanel, created, reused, out bool addedPanelImage);
+            if (IsNew(resultPanel, created) || addedPanelImage)
+                panelImage.color = new Color(0.08f, 0.07f, 0.11f, 0.94f);
+            ConfigureRectIfNew(resultPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 220f), created);
+            EnsureText(resultPanel.transform, "ResultText", "KẾT QUẢ", new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(420f, 58f),
+                34, TextAnchor.MiddleCenter, created, reused);
+
+            GameObject retryObject = EnsureChild(resultPanel.transform, "RetryButton", created, reused);
+            Image buttonImage = EnsureComponent<Image>(retryObject, created, reused, out bool addedButtonImage);
+            bool addedButton = retryObject.GetComponent<Button>() == null;
+            retry = EnsureComponent<Button>(retryObject, created, reused);
+            if (retry.targetGraphic == null) retry.targetGraphic = buttonImage;
+            if (IsNew(retryObject, created) || addedButtonImage)
+            {
+                buttonImage.color = new Color(0.45f, 0.28f, 0.12f, 1f);
+            }
+            if (IsNew(retryObject, created) || addedButton)
+            {
+                retry.interactable = false;
+            }
+            ConfigureRectIfNew(retryObject, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 42f), new Vector2(220f, 54f), created);
+            EnsureText(retryObject.transform, "RetryLabel", "Chơi lại (KH-05)", Vector2.zero,
+                Vector2.one, Vector2.zero, Vector2.zero, 22, TextAnchor.MiddleCenter, created, reused);
+            if (IsNew(resultPanel, created)) resultPanel.SetActive(false);
+        }
+
+        private static Text EnsureText(Transform parent, string name, string value, Vector2 anchorMin,
+            Vector2 anchorMax, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment,
+            List<string> created, List<string> reused)
+        {
+            GameObject textObject = EnsureChild(parent, name, created, reused);
+            Text text = EnsureComponent<Text>(textObject, created, reused, out bool addedText);
+            if (IsNew(textObject, created) || addedText)
+            {
+                RectTransform rect = textObject.GetComponent<RectTransform>();
+                rect.anchorMin = anchorMin;
+                rect.anchorMax = anchorMax;
+                rect.pivot = (anchorMin + anchorMax) * 0.5f;
+                rect.anchoredPosition = position;
+                rect.sizeDelta = size;
+                text.text = value;
+                text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                text.fontSize = fontSize;
+                text.alignment = alignment;
+                text.color = Color.white;
+                text.raycastTarget = false;
+            }
+            return text;
+        }
+
+        private static void ConfigureRectIfNew(GameObject gameObject, Vector2 anchorMin,
+            Vector2 anchorMax, Vector2 pivot, Vector2 position, Vector2 size, List<string> created)
+        {
+            if (!IsNew(gameObject, created)) return;
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.pivot = pivot;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
+        private static GameObject EnsureChild(Transform parent, string name, List<string> created,
+            List<string> reused)
+        {
+            GameObject found = null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child.name != name) continue;
+                if (found != null) throw new InvalidOperationException($"Có object trùng tên '{name}' dưới '{parent.name}'.");
+                found = child.gameObject;
+            }
+            if (found != null)
+            {
+                reused.Add(name);
+                return found;
+            }
+
+            var createdObject = new GameObject(name);
+            Undo.RegisterCreatedObjectUndo(createdObject, "Create Knife Hit foundation object");
+            createdObject.transform.SetParent(parent, false);
+            created.Add(name);
+            return createdObject;
+        }
+
+        private static T EnsureComponent<T>(GameObject gameObject, List<string> created,
+            List<string> reused) where T : Component
+        {
+            return EnsureComponent<T>(gameObject, created, reused, out _);
+        }
+
+        private static T EnsureComponent<T>(GameObject gameObject, List<string> created,
+            List<string> reused, out bool added) where T : Component
+        {
+            T component = gameObject.GetComponent<T>();
+            if (component != null)
+            {
+                added = false;
+                return component;
+            }
+            component = Undo.AddComponent<T>(gameObject);
+            if (component == null) throw new InvalidOperationException($"Không thêm được {typeof(T).Name} vào {gameObject.name}.");
+            created.Add(typeof(T).Name + " on " + gameObject.name);
+            added = true;
+            return component;
+        }
+
+        private static bool IsNew(GameObject gameObject, List<string> created)
+        {
+            return created.Contains(gameObject.name);
+        }
+
+        private static void SetReferenceIfEmpty(Component component, string propertyName, UnityEngine.Object value)
+        {
+            var serialized = new SerializedObject(component);
+            SerializedProperty property = serialized.FindProperty(propertyName);
+            if (property == null || property.objectReferenceValue != null) return;
+            property.objectReferenceValue = value;
+            serialized.ApplyModifiedProperties();
+        }
+
+        private static KnifeHitConfig LoadOrCreateConfig(List<string> created, List<string> reused)
+        {
+            KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+            if (config != null)
+            {
+                reused.Add(ConfigPath);
+                return config;
+            }
+            if (File.Exists(ToFullPath(ConfigPath)))
+                throw new InvalidOperationException("Config asset đã có file nhưng không load được; builder không ghi đè: " + ConfigPath);
+            config = ScriptableObject.CreateInstance<KnifeHitConfig>();
+            AssetDatabase.CreateAsset(config, ConfigPath);
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssetIfDirty(config);
+            created.Add(ConfigPath);
+            return config;
+        }
+
+        private static Sprite LoadOrCreateSprite(string path, Func<Texture2D> createTexture,
+            List<string> created, List<string> reused)
+        {
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite != null)
+            {
+                reused.Add(path);
+                return sprite;
+            }
+            if (File.Exists(ToFullPath(path)))
+                throw new InvalidOperationException($"Đã có file {path} nhưng không import được Sprite; builder không ghi đè file. Hãy kiểm tra Inspector/importer.");
+
+            Texture2D texture = createTexture();
+            File.WriteAllBytes(ToFullPath(path), texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) throw new InvalidOperationException($"Không tạo được TextureImporter cho {path}.");
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spritePixelsPerUnit = 100f;
+            importer.filterMode = FilterMode.Point;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) throw new InvalidOperationException($"Không import được Sprite {path}.");
+            created.Add(path);
+            return sprite;
+        }
+
+        private static void EnsureProjectilePrefab(Sprite knifeSprite, List<string> created,
+            List<string> reused)
+        {
+            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+            if (existing != null)
+            {
+                reused.Add(ProjectilePath);
+                return;
+            }
+            if (File.Exists(ToFullPath(ProjectilePath)))
+                throw new InvalidOperationException($"Prefab path đã có file không đọc được; builder không ghi đè: {ProjectilePath}.");
+
+            var projectile = new GameObject("KnifeHitProjectile");
+            projectile.transform.localScale = Vector3.one * 0.28f;
+            SpriteRenderer renderer = projectile.AddComponent<SpriteRenderer>();
+            renderer.sprite = knifeSprite;
+            renderer.sortingOrder = 10;
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(projectile, ProjectilePath);
+            Undo.DestroyObjectImmediate(projectile);
+            if (prefab == null) throw new IOException("Không lưu được prefab " + ProjectilePath);
+            created.Add(ProjectilePath);
+        }
+
+        private static void EnsureFolder(string assetFolder)
+        {
+            if (AssetDatabase.IsValidFolder(assetFolder)) return;
+            string parent = Path.GetDirectoryName(assetFolder)?.Replace('\\', '/');
+            if (string.IsNullOrEmpty(parent)) throw new InvalidOperationException("Đường dẫn folder không hợp lệ: " + assetFolder);
+            EnsureFolder(parent);
+            string guid = AssetDatabase.CreateFolder(parent, Path.GetFileName(assetFolder));
+            if (string.IsNullOrEmpty(guid)) throw new IOException("Không tạo được folder " + assetFolder);
+        }
+
+        private static string ToFullPath(string assetPath) =>
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath));
+
+        private static string ValidateScene(Scene scene, out List<string> failures)
+        {
+            failures = new List<string>();
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                failures.Add("KnifeHit scene chưa được load trong Editor.");
+                return string.Join("\n", failures);
+            }
+
+            GameObject root = FindUniqueByName(scene, "KnifeHitRoot", failures);
+            if (root == null)
+            {
+                failures.Add("Thiếu GameObject KnifeHitRoot.");
+                return BuildReport(scene, failures);
+            }
+            RequireUniqueChild(scene, root.transform, "Main Camera", failures);
+            RequireUniqueChild(scene, root.transform, "Global Light 2D", failures);
+            RequireUniqueChild(scene, root.transform, "Background", failures);
+            GameObject targetRoot = RequireUniqueChild(scene, root.transform, "TargetRoot", failures);
+            RequireUniqueChild(scene, root.transform, "ThrowOrigin", failures);
+            RequireUniqueChild(scene, root.transform, "ProjectileRoot", failures);
+            GameObject controllerObject = RequireUniqueChild(scene, root.transform, "KnifeHitController", failures);
+            GameObject ui = RequireUniqueChild(scene, root.transform, "UI", failures);
+            KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+
+            GameObject cameraObject = FindUniqueByName(scene, "Main Camera", failures);
+            Camera camera = cameraObject != null ? cameraObject.GetComponent<Camera>() : null;
+            if (camera == null) failures.Add("Main Camera thiếu Camera component.");
+            else if (!camera.orthographic || !Mathf.Approximately(camera.orthographicSize, 5f))
+                failures.Add("Camera phải là Orthographic với Size = 5.");
+            if (cameraObject != null && !cameraObject.CompareTag("MainCamera"))
+                failures.Add("Main Camera phải dùng tag MainCamera.");
+
+            if (targetRoot != null)
+            {
+                GameObject visual = RequireUniqueChild(scene, targetRoot.transform, "TargetVisual", failures);
+                RequireUniqueChild(scene, targetRoot.transform, "EmbeddedKnives", failures);
+                SpriteRenderer renderer = visual != null ? visual.GetComponent<SpriteRenderer>() : null;
+                if (renderer == null || renderer.sprite == null) failures.Add("TargetVisual thiếu SpriteRenderer/Sprite.");
+                KnifeHitTarget target = targetRoot.GetComponent<KnifeHitTarget>();
+                if (target == null || !target.IsConfigured) failures.Add("KnifeHitTarget thiếu Inspector references hoặc config hợp lệ.");
+                else if (target.TargetRoot != targetRoot.transform || target.TargetVisual != renderer ||
+                         target.EmbeddedKnives != targetRoot.transform.Find("EmbeddedKnives"))
+                    failures.Add("KnifeHitTarget đang trỏ sai TargetRoot/TargetVisual/EmbeddedKnives.");
+            }
+
+            KnifeHitController controller = controllerObject != null
+                ? controllerObject.GetComponent<KnifeHitController>() : null;
+            if (controller == null || !controller.IsFoundationReady)
+                failures.Add("KnifeHitController thiếu component hoặc một hay nhiều Inspector references.");
+            else
+            {
+                KnifeHitTarget sceneTarget = targetRoot != null ? targetRoot.GetComponent<KnifeHitTarget>() : null;
+                if (controller.Target != sceneTarget || controller.Config != sceneTarget?.Config ||
+                    controller.ThrowOrigin != root.transform.Find("ThrowOrigin") ||
+                    controller.ProjectileRoot != root.transform.Find("ProjectileRoot"))
+                    failures.Add("KnifeHitController đang trỏ sai config/target/throw origin/projectile root.");
+                if (ui != null && (controller.KnifeCounter != ui.transform.Find("KnifeCounter")?.GetComponent<Text>() ||
+                    controller.InstructionText != ui.transform.Find("InstructionText")?.GetComponent<Text>() ||
+                    controller.ResultPanel != ui.transform.Find("ResultPanel")?.gameObject ||
+                    controller.RetryButton != ui.transform.Find("ResultPanel/RetryButton")?.GetComponent<Button>()))
+                    failures.Add("KnifeHitController đang trỏ sai UI references.");
+                if (controller.Config != config)
+                    failures.Add("KnifeHitController phải tham chiếu Config asset của module.");
+            }
+
+            if (ui != null)
+            {
+                RequireUniqueChild(scene, ui.transform, "KnifeCounter", failures);
+                RequireUniqueChild(scene, ui.transform, "InstructionText", failures);
+                GameObject panel = RequireUniqueChild(scene, ui.transform, "ResultPanel", failures);
+                if (panel != null)
+                {
+                    RequireUniqueChild(scene, panel.transform, "ResultText", failures);
+                    GameObject retryObject = RequireUniqueChild(scene, panel.transform, "RetryButton", failures);
+                    if (retryObject == null || retryObject.GetComponent<Button>() == null)
+                        failures.Add("RetryButton cần Button component.");
+                    else if (retryObject.GetComponent<Button>().interactable)
+                        failures.Add("RetryButton phải disabled trong foundation vì retry chưa được triển khai.");
+                    if (retryObject != null && retryObject.GetComponentInChildren<Text>(true) == null)
+                        failures.Add("RetryButton thiếu nhãn Text.");
+                    if (panel != null && panel.activeSelf)
+                        failures.Add("ResultPanel cần inactive cho tới khi gameplay kết thúc.");
+                }
+                Canvas canvas = ui.GetComponent<Canvas>();
+                CanvasScaler scaler = ui.GetComponent<CanvasScaler>();
+                if (canvas == null || canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                    failures.Add("UI cần Canvas Screen Space Overlay.");
+                if (scaler == null || scaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize ||
+                    scaler.referenceResolution != new Vector2(1920f, 1080f))
+                    failures.Add("UI cần CanvasScaler Scale With Screen Size, 1920×1080.");
+            }
+
+            if (config == null) failures.Add("Thiếu Config asset: " + ConfigPath);
+            else if (!config.IsValid) failures.Add("Config asset có thông số không hợp lệ.");
+            else if (config.RequiredKnifeCount != 8 || config.InitialEmbeddedKnifeCount != 2 ||
+                     !Mathf.Approximately(config.RotationSpeedDegreesPerSecond, 90f) ||
+                     !Mathf.Approximately(config.ProjectileSpeed, 15f) ||
+                     !Mathf.Approximately(config.ThrowCooldown, 0.2f) ||
+                     !Mathf.Approximately(config.TargetRadius, 1.28f) ||
+                     !Mathf.Approximately(config.CollisionAngleThreshold, 0.12f))
+                failures.Add("Config không khớp thông số prototype KH-02; asset hiện có được giữ nguyên, không tự ghi đè.");
+
+            GameObject projectile = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+            SpriteRenderer projectileRenderer = projectile != null ? projectile.GetComponent<SpriteRenderer>() : null;
+            if (projectileRenderer == null || projectileRenderer.sprite == null)
+                failures.Add("Thiếu prefab projectile hoặc SpriteRenderer/Sprite: " + ProjectilePath);
+            if (projectile != null && (projectile.GetComponent<Rigidbody2D>() != null ||
+                projectile.GetComponent<Collider2D>() != null || projectile.GetComponents<MonoBehaviour>().Length > 0))
+                failures.Add("Projectile prefab foundation chỉ nên có Transform và SpriteRenderer, chưa có physics/gameplay logic.");
+
+            if (targetRoot != null && config != null)
+            {
+                Transform embedded = targetRoot.transform.Find("EmbeddedKnives");
+                Sprite knifeSprite = AssetDatabase.LoadAssetAtPath<Sprite>(KnifeSpritePath);
+                if (embedded == null || CountKnifePlaceholders(embedded, knifeSprite) < config.InitialEmbeddedKnifeCount)
+                    failures.Add($"EmbeddedKnives cần ít nhất {config.InitialEmbeddedKnifeCount} placeholder dao.");
+            }
+
+            GameObject lightObject = FindUniqueByName(scene, "Global Light 2D", failures);
+            if (lightObject == null || lightObject.GetComponent<Light2D>() == null ||
+                lightObject.GetComponent<Light2D>().lightType != Light2D.LightType.Global)
+                failures.Add("Global Light 2D cần Light2D component loại Global.");
+
+            ValidateSpriteImport(TargetSpritePath, failures);
+            ValidateSpriteImport(KnifeSpritePath, failures);
+            ValidateSpriteImport(BackgroundSpritePath, failures);
+            ValidateNoMissingScripts(scene, failures);
+            ValidateNoDuplicateRequiredNames(scene, failures);
+            return BuildReport(scene, failures);
+        }
+
+        private static void ValidateSpriteImport(string path, List<string> failures)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (importer == null || sprite == null)
+            {
+                failures.Add("Thiếu placeholder Sprite: " + path);
+                return;
+            }
+            if (importer.textureType != TextureImporterType.Sprite ||
+                !Mathf.Approximately(importer.spritePixelsPerUnit, 100f) || importer.filterMode != FilterMode.Point)
+                failures.Add("Sprite import cần Sprite (2D and UI), PPU 100, Point filter: " + path);
+        }
+
+        private static void ValidateNoMissingScripts(Scene scene, List<string> failures)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
+            {
+                int missing = GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject);
+                if (missing > 0) failures.Add($"{GetHierarchyPath(transform)} có {missing} Missing Script.");
+            }
+        }
+
+        private static void ValidateNoDuplicateRequiredNames(Scene scene, List<string> failures)
+        {
+            string[] requiredNames =
+            {
+                "KnifeHitRoot", "Main Camera", "Global Light 2D", "Background", "TargetRoot", "TargetVisual",
+                "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview",
+                "KnifeHitController", "UI", "KnifeCounter", "InstructionText", "ResultPanel",
+                "ResultText", "RetryButton", "RetryLabel"
+            };
+            foreach (string name in requiredNames)
+            {
+                int count = FindAllByName(scene, name).Count;
+                if (count != 1) failures.Add($"GameObject '{name}' cần xuất hiện đúng một lần trong scene (hiện có {count}).");
+            }
+            var checkedEmbeddedNames = new HashSet<string>();
+            foreach (GameObject knife in FindAllByPrefix(scene, "EmbeddedKnife_"))
+            {
+                if (!checkedEmbeddedNames.Add(knife.name)) continue;
+                int count = FindAllByName(scene, knife.name).Count;
+                if (count > 1) failures.Add($"GameObject '{knife.name}' bị trùng ({count} bản).");
+            }
+        }
+
+        private static GameObject RequireUniqueChild(Scene scene, Transform parent, string name,
+            List<string> failures)
+        {
+            if (parent == null) return null;
+            GameObject found = null;
+            int count = 0;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child.name != name) continue;
+                count++;
+                found = child.gameObject;
+            }
+            if (count != 1) failures.Add($"{GetHierarchyPath(parent)} cần đúng một child '{name}' (hiện có {count}).");
+            return count == 1 ? found : null;
+        }
+
+        private static GameObject FindUniqueByName(Scene scene, string name, List<string> failures = null)
+        {
+            List<GameObject> matches = FindAllByName(scene, name);
+            if (matches.Count > 1)
+            {
+                failures?.Add($"Scene có {matches.Count} GameObject tên '{name}'.");
+                return null;
+            }
+            return matches.Count == 1 ? matches[0] : null;
+        }
+
+        private static List<GameObject> FindAllByName(Scene scene, string name)
+        {
+            var matches = new List<GameObject>();
+            if (!scene.IsValid() || !scene.isLoaded) return matches;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
+                if (transform.name == name) matches.Add(transform.gameObject);
+            return matches;
+        }
+
+        private static List<GameObject> FindAllByPrefix(Scene scene, string prefix)
+        {
+            var matches = new List<GameObject>();
+            if (!scene.IsValid() || !scene.isLoaded) return matches;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
+                if (transform.name.StartsWith(prefix, StringComparison.Ordinal)) matches.Add(transform.gameObject);
+            return matches;
+        }
+
+        private static string BuildReport(Scene scene, List<string> failures)
+        {
+            int gameObjects = 0;
+            if (scene.IsValid() && scene.isLoaded)
+                foreach (GameObject root in scene.GetRootGameObjects())
+                    gameObjects += root.GetComponentsInChildren<Transform>(true).Length;
+            return $"Scene: {ScenePath}\nGameObjects trong scene: {gameObjects}\n" +
+                   (failures.Count == 0 ? "Validation: PASS" : "Validation: FAIL (" + failures.Count + " lỗi)");
+        }
+
+        private static string JoinOrNone(List<string> items) =>
+            items.Count == 0 ? "không có" : string.Join(", ", items);
+
+        private static string GetHierarchyPath(Transform transform)
+        {
+            string path = transform.name;
+            while (transform.parent != null)
+            {
+                transform = transform.parent;
+                path = transform.name + "/" + path;
+            }
+            return path;
+        }
+
+        private static Texture2D CreateTargetTexture()
+        {
+            const int size = 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float radius = Vector2.Distance(new Vector2(x, y), center) / (size * 0.5f);
+                if (radius > 0.96f) continue;
+                float angle = Mathf.Atan2(y - center.y, x - center.x);
+                float grain = Mathf.Abs(Mathf.Sin(radius * 42f + Mathf.Sin(angle * 3f) * 1.4f));
+                Color color = Color.Lerp(new Color(0.29f, 0.13f, 0.065f),
+                    new Color(0.72f, 0.43f, 0.2f), grain * 0.52f + 0.22f);
+                if (radius > 0.86f) color *= 0.58f;
+                pixels[y * size + x] = color;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private static Texture2D CreateKnifeTexture()
+        {
+            const int width = 64;
+            const int height = 256;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float centerX = (width - 1) * 0.5f;
+                float halfWidth = Mathf.Clamp((224f - y) * 0.45f, 1f, 7f);
+                bool blade = y >= 118 && y <= 224 && Mathf.Abs(x - centerX) <= halfWidth;
+                bool guard = y >= 108 && y < 119 && x >= 10 && x <= 53;
+                bool handle = y >= 48 && y < 108 && Mathf.Abs(x - centerX) <= 6f;
+                bool pommel = y >= 38 && y < 49 && Mathf.Abs(x - centerX) <= 9f;
+                if (blade) pixels[y * width + x] = new Color32(205, 222, 229, 255);
+                else if (guard || pommel) pixels[y * width + x] = new Color32(221, 166, 64, 255);
+                else if (handle) pixels[y * width + x] = new Color32(92, 54, 35, 255);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private static Texture2D CreateBackgroundTexture()
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            texture.SetPixels(new[]
+            {
+                new Color(0.12f, 0.18f, 0.25f), new Color(0.12f, 0.18f, 0.25f),
+                new Color(0.18f, 0.23f, 0.27f), new Color(0.18f, 0.23f, 0.27f)
+            });
+            texture.Apply();
+            return texture;
+        }
+    }
+}
