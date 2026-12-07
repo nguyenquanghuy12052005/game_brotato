@@ -19,3 +19,7 @@ MonoBehaviour:
   throwCooldown: 0.2
   targetRadius: 1.28
   collisionAngleThreshold: 0.12
+  collisionDistancePadding: 0.01
+  collisionSweepStepDistance: 0.01
+  knifeEmbedDepth: 0.1
+  embeddedKnifeScale: 0.18

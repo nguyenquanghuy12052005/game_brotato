@@ -37,14 +37,31 @@ Implementation summary:
 - `KnifeHitController` accepts one projectile at a time in Ready/Playing, observes config cooldown and toggles the standby preview. Disabling the controller unsubscribes/disables input and removes any active projectile.
 - The existing Editor Builder now includes manual `Setup Core Gameplay` and `Validate Core Gameplay` menu commands. It does not run on Editor startup/compile.
 
-KH-03 commit: `feat(knife-hit): add target rotation and knife throwing` (recorded in module state after commit).
+KH-03 commit: `0d00936542171b530d737af4fb938e102abe0c00` (`feat(knife-hit): add target rotation and knife throwing`).
 
-## KH-04 — HUMAN ACTION REQUIRED
+## KH-04 — DONE
 
-KH-04 collision/attachment implementation is pending user verification. The collision stop threshold in KH-03 is temporary until real hit resolution is verified. Follow the KH-04 validation and Play Mode checklist below when the code is ready.
+Implementation and retained regression evidence were committed together as `feat(knife-hit): detect hits and attach knives` on `feature/minigame-knife-hit`.
 
-### KH-04 Unity Editor handoff
+KH-04-FIX-01 pivot/collision correction and KH-04 automated regression are complete. The user reported **12/12 PASS** for the manual KH-04-FIX-01 checks, including Setup/Validate Collision, geometry, normal throws, attachment alignment/depth, target-following rotation, one-count decrement, collision defeat and no Console errors. This manual evidence is distinct from the batch results below.
 
-Run **Tools → Minigame → Knife Hit → Setup Collision**, then **Validate Collision**. Send the full Console output. In Play Mode test successful wood hits, collisions with both initial knives and newly attached knives, edge cases around 0/360 degrees, repeated successful hits and one projectile result per throw. Confirm attachment follows target rotation, knife count decrements once per success and input locks after failure or exhaustion. Do not assess Victory/Defeat/Retry UI in KH-04.
+### KH-04 geometry decisions
 
-Unity compile and Play Mode results for KH-04 must be supplied by the user; they have not been run by the coding agent.
+- The knife Sprite rect is serialized as 46×189 px at 100 PPU. Its `.meta` contains per-sprite `alignment: 0` (Center) and normalized pivot data `(0,0)`. With Center alignment, the serialized custom pivot is not the effective runtime pivot; Unity's `Sprite.pivot` API reports pixels. Expected center pivot is `(23,94.5)` px, but the Editor diagnostic must confirm the actual loaded value. Geometry converts pixel coordinates using `Sprite.rect`, `Sprite.pivot` and PPU, then verifies the result against `Sprite.bounds`; it never subtracts the pivot twice or requires one specific pivot.
+- The target hit is the first intersection of the swept **tip point** with a circle of `TargetRadius`, solved in `TargetRoot` local space. Target position, rotation and scale are incorporated when mapping the projectile's previous/current frame samples.
+- The placeholder silhouette is modeled as three capsules: handle/pommel, horizontal guard, and blade. Their normalized bounds come from this sprite's generated silhouette; this keeps the crossguard and handle collidable without applying its widest cross-section to the whole knife. The projectile sweeps each part against each registered knife part, including both initial knives and knives attached earlier in the same run.
+- Each frame sweep is subdivided by both local endpoint movement and target angular change. `CollisionAngleThreshold` (existing 0.12 rad) is the maximum angular interval per sample. `CollisionSweepStepDistance` defaults to 0.01 units; the bounded midpoint allowance is at most half a local step. The cap is 2048 samples per frame.
+- `CollisionDistancePadding = 0.01` units handles visual antialias/geometry tolerance. `KnifeEmbedDepth = 0.1` places the blade tip just inside the configured wood radius, and `EmbeddedKnifeScale = 0.18` matches the initial embedded knife scale. These four geometry settings were added without changing KH-02/03 balancing values.
+- At each substep the first estimated event wins: the earliest wood-circle tip entry or the earliest swept knife-capsule contact. Wood contact attaches the same projectile object under `EmbeddedKnives`; it is stopped and disabled before registration. A knife collision destroys the projectile, leaves the count unchanged and enters the minimal Defeat state.
+- `KnifeHitThrowResult` reports `SuccessfulHit`, `KnifeCollision` or `MissOrOutOfBounds`, the projectile instance ID, contact point and remaining count. Success decrements once; zero remaining sets the minimal Victory state. Result panel/retry presentation remains KH-05.
+- Selected-object Gizmos show target radius, embedded blade centerlines, projectile blade/travel and the last attachment point. They are Editor-only.
+
+The project has Unity Test Framework listed but no test assembly/asmdef for this module. An Editor-only runner at `Scripts/Editor/KnifeHitAutomatedRegression.cs` therefore runs via `-executeMethod` without changing runtime assembly layout. It completed Unity 6000.3.25f1 Batch Mode Play Mode with **548 passing assertions/results, 0 failures and 0 skips**. Compile/load passed and no runtime Console errors were captured.
+
+Automated coverage includes saved `KnifeHit.unity` hierarchy/references/camera/missing scripts, pivot and Sprite geometry, swept wood contact, handle/guard/blade collision, contact thresholds, attachment at different pivots/angles/scales/depth, real projectile success and attachment, initial and newly attached knife collision/Defeat, eight-hit Victory, negative target rotation, 15/30/60 units/s Play Mode throws, 359/0/1° boundary crossings in both rotation directions, cooldown/duplicate request guards, controller disable and fixture scene unload. The collision timing benchmark sampled 40 calls in each of nine combinations (2/5/10 embedded knives × 15/30/60 units/s); measured mean was approximately 0.056–0.197 ms, with GC allocation not captured. This is Editor timing, not a player-build FPS claim.
+
+Input limitation: action binding paths and same-frame callback deduplication are checked against the production `KnifeHitInput` in Play Mode, while Play Mode gameplay scenarios invoke the controller's production throw-request handler via reflection. Batch-injected virtual device events do not reach Player-mode InputActions in this Editor setup, so automated keyboard/mouse end-to-end behavior was not claimed. The user's 15/15 KH-03 manual result and 12/12 KH-04-FIX-01 result provide separate manual input evidence.
+
+Evidence is saved under `Evidence/`: `KH04_Automated_Test_Report.md`, Edit/Play XML results, `KH04_Regression_Report.md` and `KH04_Performance_Report.csv`. Unity command logs and raw session details remain under ignored `Temp/`.
+
+For KH-05 through KH-12, prefer this automated Batch Mode workflow, keep checks inside the Knife Hit module, run compilation and regression after changes, and retain evidence. Visual presentation and player-build profiling still require appropriate later verification.

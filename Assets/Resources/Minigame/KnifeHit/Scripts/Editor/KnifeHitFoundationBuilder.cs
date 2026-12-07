@@ -251,6 +251,317 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        [MenuItem("Tools/Minigame/Knife Hit/Setup Collision")]
+        private static void SetupCollision()
+        {
+            Scene scene = default;
+            bool wasLoaded = false;
+            try
+            {
+                if (!TryPrepareScene(out scene, out wasLoaded)) return;
+                KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+                if (config == null) throw new InvalidOperationException("KnifeHitConfig asset is missing.");
+
+                var serializedConfig = new SerializedObject(config);
+                SerializedProperty padding = serializedConfig.FindProperty("collisionDistancePadding");
+                SerializedProperty step = serializedConfig.FindProperty("collisionSweepStepDistance");
+                SerializedProperty depth = serializedConfig.FindProperty("knifeEmbedDepth");
+                SerializedProperty scale = serializedConfig.FindProperty("embeddedKnifeScale");
+                SerializedProperty angle = serializedConfig.FindProperty("collisionAngleThreshold");
+                if (padding == null || step == null || depth == null || scale == null || angle == null)
+                    throw new MissingFieldException("Collision config fields are missing; allow Unity to finish compiling first.");
+
+                bool needsRepair = padding.floatValue < 0f || padding.floatValue > 0.05f || step.floatValue <= 0f ||
+                                   step.floatValue > 0.1f || depth.floatValue <= 0f ||
+                                   depth.floatValue >= config.TargetRadius || scale.floatValue < 0.05f ||
+                                   scale.floatValue > 0.5f || angle.floatValue <= 0f || angle.floatValue > 0.5f;
+                if (needsRepair)
+                {
+                    if (!EditorUtility.DisplayDialog("Setup Knife Hit Collision",
+                            "Một hoặc nhiều thông số hình học không hợp lệ. Chỉ field lỗi sẽ được đặt về prototype defaults: angle 0.12 rad, padding 0.01, sweep step 0.01, embed depth 0.1, knife scale 0.18.",
+                            "Sửa field lỗi", "Hủy"))
+                    {
+                        CloseIfOpenedHere(scene, wasLoaded);
+                        Debug.LogWarning("[KnifeHit] SETUP COLLISION: CANCELLED; config không thay đổi.");
+                        return;
+                    }
+
+                    if (padding.floatValue < 0f || padding.floatValue > 0.05f) padding.floatValue = 0.01f;
+                    if (step.floatValue <= 0f || step.floatValue > 0.1f) step.floatValue = 0.01f;
+                    if (depth.floatValue <= 0f || depth.floatValue >= config.TargetRadius)
+                        depth.floatValue = Mathf.Min(0.1f, config.TargetRadius * 0.25f);
+                    if (scale.floatValue < 0.05f || scale.floatValue > 0.5f) scale.floatValue = 0.18f;
+                    if (angle.floatValue <= 0f || angle.floatValue > 0.5f) angle.floatValue = 0.12f;
+                    serializedConfig.ApplyModifiedProperties();
+                    EditorUtility.SetDirty(config);
+                    AssetDatabase.SaveAssets();
+                }
+
+                string report = ValidateCollisionScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                    Debug.Log("[KnifeHit] SETUP COLLISION: PASS\nScene: " + ScenePath +
+                              "\nCollision is geometric/swept; no physics components or shared actions added.\n" + report);
+                else
+                    Debug.LogError("[KnifeHit] SETUP COLLISION: FAIL\n- " +
+                                   string.Join("\n- ", failures) + "\n" + report);
+                CloseIfOpenedHere(scene, wasLoaded);
+            }
+            catch (Exception exception)
+            {
+                CloseIfOpenedHere(scene, wasLoaded);
+                Debug.LogError("[KnifeHit] SETUP COLLISION: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        [MenuItem("Tools/Minigame/Knife Hit/Validate Collision")]
+        private static void ValidateCollision()
+        {
+            try
+            {
+                Scene scene = SceneManager.GetSceneByPath(ScenePath);
+                bool wasLoaded = scene.IsValid() && scene.isLoaded;
+                if (!wasLoaded)
+                {
+                    Scene active = SceneManager.GetActiveScene();
+                    if (active.IsValid() && active.isLoaded && active.isDirty &&
+                        !EditorUtility.DisplayDialog("Validate Knife Hit Collision",
+                            "KnifeHit sẽ mở Additive để kiểm tra; scene đang hoạt động không được lưu. Tiếp tục?",
+                            "Tiếp tục", "Hủy"))
+                    {
+                        Debug.LogWarning("[KnifeHit] VALIDATE COLLISION: CANCELLED.");
+                        return;
+                    }
+                    scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                }
+
+                string report = ValidateCollisionScene(scene, out List<string> failures);
+                if (failures.Count == 0)
+                    Debug.Log("[KnifeHit] VALIDATE COLLISION: PASS\n" + report);
+                else
+                    Debug.LogError("[KnifeHit] VALIDATE COLLISION: FAIL\n- " +
+                                   string.Join("\n- ", failures) + "\n" + report);
+                if (!wasLoaded && scene.IsValid() && scene.isLoaded && !scene.isDirty)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[KnifeHit] VALIDATE COLLISION: FAIL — " + exception.Message);
+                Debug.LogException(exception);
+            }
+        }
+
+        private static string ValidateCollisionScene(Scene scene, out List<string> failures)
+        {
+            string gameplayReport = ValidateCoreGameplayScene(scene, out failures);
+            GameObject targetObject = FindUniqueByName(scene, "TargetRoot", failures);
+            GameObject projectileRoot = FindUniqueByName(scene, "ProjectileRoot", failures);
+            KnifeHitTarget target = targetObject != null ? targetObject.GetComponent<KnifeHitTarget>() : null;
+            KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+            GameObject projectilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
+            Sprite knifeSprite = AssetDatabase.LoadAssetAtPath<Sprite>(KnifeSpritePath);
+
+            if (target == null || !target.IsConfigured) failures.Add("KnifeHitTarget is missing collision references/config.");
+            if (config == null || config.CollisionDistancePadding < 0f ||
+                config.CollisionSweepStepDistance <= 0f || config.KnifeEmbedDepth <= 0f ||
+                config.EmbeddedKnifeScale <= 0f || config.CollisionAngleThreshold <= 0f)
+                failures.Add("Collision geometry config has invalid values.");
+
+            if (target != null && config != null)
+            {
+                int initialKnives = CountSpriteChildren(target.EmbeddedKnives);
+                if (initialKnives != config.InitialEmbeddedKnifeCount)
+                    failures.Add($"EmbeddedKnives expected {config.InitialEmbeddedKnifeCount} initial sprite knives, found {initialKnives}.");
+                if (target.TargetVisual != null && target.TargetVisual.sprite != null)
+                {
+                    float visualRadius = Mathf.Max(target.TargetVisual.sprite.bounds.extents.x,
+                        target.TargetVisual.sprite.bounds.extents.y) * target.TargetVisual.transform.localScale.x;
+                    if (Mathf.Abs(visualRadius - config.TargetRadius) > 0.2f)
+                        failures.Add($"Configured target radius {config.TargetRadius:F2} differs too much from target sprite radius {visualRadius:F2}.");
+                }
+            }
+
+            var spriteDiagnostics = new List<string>();
+            if (knifeSprite == null)
+                failures.Add("Knife placeholder sprite is missing.");
+            else
+            {
+                bool validShape = KnifeHitCollision.BladeShape.TryFromSprite(knifeSprite,
+                    out KnifeHitCollision.BladeShape shape, out string shapeFailure);
+                if (!validShape)
+                    failures.Add("Knife sprite geometry is invalid: " + shapeFailure);
+                else if (shape.TipOffset.y <= shape.BaseOffset.y || shape.HalfWidth <= 0f)
+                    failures.Add("Knife sprite does not provide a valid blade segment.");
+
+                Rect spriteRect = knifeSprite.rect;
+                Vector2 normalizedPivot = new Vector2(
+                    spriteRect.width > 0f ? knifeSprite.pivot.x / spriteRect.width : 0f,
+                    spriteRect.height > 0f ? knifeSprite.pivot.y / spriteRect.height : 0f);
+                spriteDiagnostics.Add("Sprite Rect: " + spriteRect);
+                spriteDiagnostics.Add("Sprite Pivot Pixels: " + knifeSprite.pivot);
+                spriteDiagnostics.Add("Sprite Pivot Normalized: " + normalizedPivot);
+                spriteDiagnostics.Add("Sprite Bounds: min " + knifeSprite.bounds.min + ", max " + knifeSprite.bounds.max);
+                spriteDiagnostics.Add("Pixels Per Unit: " + knifeSprite.pixelsPerUnit.ToString("F3"));
+                spriteDiagnostics.Add("Knife Tip Local: " + (validShape ? shape.TipOffset.ToString() : "INVALID"));
+
+                Transform projectileTransform = projectilePrefab != null ? projectilePrefab.transform : null;
+                Transform previewTransform = projectileRoot != null
+                    ? FindDescendant(projectileRoot.transform, "KnifePreview") : null;
+                spriteDiagnostics.Add("Projectile Scale: " + (projectileTransform != null
+                    ? projectileTransform.localScale.ToString() : "MISSING"));
+                spriteDiagnostics.Add("Preview Scale: " + (previewTransform != null
+                    ? previewTransform.localScale.ToString() : "MISSING"));
+                spriteDiagnostics.Add("Embedded Scale: " + (config != null
+                    ? config.EmbeddedKnifeScale.ToString("F3") : "MISSING"));
+            }
+
+            KnifeHitProjectile projectileLogic = projectilePrefab != null
+                ? projectilePrefab.GetComponent<KnifeHitProjectile>() : null;
+            if (projectileLogic == null || !projectileLogic.HasBladeShape)
+                failures.Add("Projectile prefab needs one KnifeHitProjectile with a readable blade shape.");
+            if (projectileRoot == null || projectileRoot.transform.Find("KnifePreview") == null)
+                failures.Add("ProjectileRoot/KnifePreview hierarchy is incomplete.");
+
+            int geometryChecks = RunCollisionGeometryChecks(out List<string> geometryFailures);
+            failures.AddRange(geometryFailures);
+            return gameplayReport + $"\nInitial knives: {CountSpriteChildren(target != null ? target.EmbeddedKnives : null)}" +
+                   $"\nGeometry checks: {geometryChecks} passed" +
+                   (spriteDiagnostics.Count > 0 ? "\n" + string.Join("\n", spriteDiagnostics) : "");
+        }
+
+        private static Transform FindDescendant(Transform root, string objectName)
+        {
+            if (root == null) return null;
+            if (root.name == objectName) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDescendant(root.GetChild(i), objectName);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static int CountSpriteChildren(Transform parent)
+        {
+            if (parent == null) return 0;
+            int count = 0;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                SpriteRenderer renderer = parent.GetChild(i).GetComponent<SpriteRenderer>();
+                if (renderer != null && renderer.sprite != null) count++;
+            }
+            return count;
+        }
+
+        private static int RunCollisionGeometryChecks(out List<string> failures)
+        {
+            failures = new List<string>();
+            int passed = 0;
+            if (KnifeHitCollision.TrySegmentCircle(new Vector2(0f, -2f), new Vector2(0f, 2f), 1f,
+                    out float circleTime, out Vector2 circlePoint, out _))
+            {
+                if (Mathf.Abs(circleTime - 0.25f) < 0.001f && Vector2.Distance(circlePoint, Vector2.down) < 0.001f)
+                    passed++;
+                else failures.Add("Swept circle entry time/contact point is inaccurate.");
+            }
+            else failures.Add("Swept circle test missed a direct target hit.");
+
+            if (!KnifeHitCollision.TrySegmentCircle(new Vector2(1.1f, -2f), new Vector2(1.1f, 2f), 1f,
+                    out _, out _, out _)) passed++;
+            else failures.Add("Swept circle test reported a clear miss as a hit.");
+
+            var bladeStart = new KnifeHitCollision.BladeSegment(
+                new Vector2(-1f, -0.2f), new Vector2(-1f, 0.2f), 0.005f);
+            var bladeEnd = new KnifeHitCollision.BladeSegment(
+                new Vector2(1f, -0.2f), new Vector2(1f, 0.2f), 0.005f);
+            var obstacle = new KnifeHitCollision.BladeSegment(
+                new Vector2(0f, -0.4f), new Vector2(0f, 0.4f), 0.005f);
+            if (KnifeHitCollision.TrySweptBladeAgainstStaticBlade(bladeStart, bladeEnd,
+                    obstacle, 0.005f, out _, out _)) passed++;
+            else failures.Add("Swept blade test missed a crossing between frame endpoints.");
+
+            var separatedStart = new KnifeHitCollision.BladeSegment(
+                new Vector2(1f, -0.2f), new Vector2(1f, 0.2f), 0.005f);
+            if (!KnifeHitCollision.TrySweptBladeAgainstStaticBlade(separatedStart, separatedStart,
+                    obstacle, 0.005f, out _, out _)) passed++;
+            else failures.Add("Blade test reported separated parallel knives as a collision.");
+
+            var pivots = new[]
+            {
+                Vector2.zero,
+                new Vector2(23f, 94.5f),
+                new Vector2(23f, 0f),
+                new Vector2(11.5f, 141.75f)
+            };
+            var shapes = new KnifeHitCollision.BladeShape[pivots.Length];
+            Rect knifeRect = new Rect(9f, 37f, 46f, 189f);
+            const float knifePpu = 100f;
+            bool allPivotShapesValid = true;
+            for (int i = 0; i < pivots.Length; i++)
+            {
+                if (!KnifeHitCollision.BladeShape.TryFromSpriteMetrics(knifeRect, pivots[i], knifePpu,
+                        out shapes[i], out string failure))
+                {
+                    failures.Add("Pivot geometry rejected " + pivots[i] + ": " + failure);
+                    allPivotShapesValid = false;
+                }
+            }
+            if (allPivotShapesValid) passed++;
+
+            bool physicalGeometryMatches = allPivotShapesValid;
+            if (physicalGeometryMatches)
+            {
+                for (int shapeIndex = 1; shapeIndex < shapes.Length && physicalGeometryMatches; shapeIndex++)
+                {
+                    for (int partIndex = 0; partIndex < shapes[0].PartCount; partIndex++)
+                    {
+                        KnifeHitCollision.BladeSegment reference = shapes[0].GetPart(partIndex);
+                        KnifeHitCollision.BladeSegment candidate = shapes[shapeIndex].GetPart(partIndex);
+                        Vector2 referenceBasePixels = reference.Base * knifePpu + pivots[0];
+                        Vector2 candidateBasePixels = candidate.Base * knifePpu + pivots[shapeIndex];
+                        Vector2 referenceTipPixels = reference.Tip * knifePpu + pivots[0];
+                        Vector2 candidateTipPixels = candidate.Tip * knifePpu + pivots[shapeIndex];
+                        if (Vector2.Distance(referenceBasePixels, candidateBasePixels) > 0.001f ||
+                            Vector2.Distance(referenceTipPixels, candidateTipPixels) > 0.001f ||
+                            Mathf.Abs(reference.Radius - candidate.Radius) > 0.00001f)
+                        {
+                            physicalGeometryMatches = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (physicalGeometryMatches) passed++;
+            else failures.Add("Equivalent sprite pivots produced different physical blade geometry.");
+
+            bool attachmentCasesPassed = allPivotShapesValid;
+            Vector2 contact = new Vector2(1.25f, -0.4f);
+            Vector2[] normals = { Vector2.up, Vector2.right, Vector2.down, Vector2.left };
+            float[] rotations = { 0f, 45f, -90f, 180f };
+            float[] scales = { 0.28f, 0.18f };
+            const float embedDepth = 0.1f;
+            for (int shapeIndex = 0; shapeIndex < shapes.Length && attachmentCasesPassed; shapeIndex++)
+            for (int scaleIndex = 0; scaleIndex < scales.Length && attachmentCasesPassed; scaleIndex++)
+            for (int caseIndex = 0; caseIndex < rotations.Length && attachmentCasesPassed; caseIndex++)
+            {
+                Quaternion rotation = Quaternion.Euler(0f, 0f, rotations[caseIndex]);
+                Vector2 scale = Vector2.one * scales[scaleIndex];
+                Vector2 normal = normals[caseIndex];
+                Vector2 expectedTip = contact - normal * embedDepth;
+                Vector2 origin = KnifeHitCollision.CalculateAttachmentOrigin(
+                    contact, normal, embedDepth, shapes[shapeIndex].TipOffset, scale, rotation);
+                Vector2 actualTip = origin + (Vector2)(rotation * Vector3.Scale(
+                    shapes[shapeIndex].TipOffset, scale));
+                if (!KnifeHitCollision.IsFinite(origin) ||
+                    Vector2.Distance(actualTip, expectedTip) > 0.0001f ||
+                    Mathf.Abs(Vector2.Distance(contact, actualTip) - embedDepth) > 0.0001f)
+                    attachmentCasesPassed = false;
+            }
+            if (attachmentCasesPassed) passed++;
+            else failures.Add("Attachment pivot/angle/scale/depth checks failed.");
+            return passed;
+        }
+
         private static void AssignIfEmpty(SerializedObject serialized, string propertyName, UnityEngine.Object value)
         {
             SerializedProperty property = serialized.FindProperty(propertyName);

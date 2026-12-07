@@ -1,40 +1,55 @@
-using System;
 using UnityEngine;
 
 namespace MiniGames.KnifeHit
 {
     public sealed class KnifeHitProjectile : MonoBehaviour
     {
-        public enum EndReason
-        {
-            TargetZoneReached,
-            UpperBoundaryPassed
-        }
-
         private float speed;
-        private float targetZoneY;
-        private float upperBoundaryY;
         private bool initialized;
         private bool ended;
+        private SpriteRenderer spriteRenderer;
+        private KnifeHitCollision.BladeShape bladeShape;
 
         public Vector3 PreviousPosition { get; private set; }
         public Vector3 CurrentPosition { get; private set; }
         public bool IsFlying => initialized && !ended;
-        public event Action<KnifeHitProjectile, EndReason> Finished;
-
-        public void Initialize(float movementSpeed, float targetY, float upperY)
+        public KnifeHitCollision.BladeShape BladeShape
         {
-            if (movementSpeed <= 0f || upperY <= targetY)
-                throw new ArgumentOutOfRangeException(nameof(movementSpeed),
-                    "Projectile speed and vertical bounds must be valid.");
+            get
+            {
+                CacheBladeShape();
+                return bladeShape;
+            }
+        }
+        public bool HasBladeShape
+        {
+            get
+            {
+                CacheBladeShape();
+                return spriteRenderer != null && spriteRenderer.sprite != null &&
+                       bladeShape.TipOffset.y > bladeShape.BaseOffset.y && bladeShape.HalfWidth > 0f;
+            }
+        }
+
+        private void Awake()
+        {
+            CacheBladeShape();
+        }
+
+        public void Initialize(float movementSpeed)
+        {
+            if (movementSpeed <= 0f)
+                throw new System.ArgumentOutOfRangeException(nameof(movementSpeed), "Projectile speed must be positive.");
+            if (!HasBladeShape) CacheBladeShape();
+            if (!HasBladeShape)
+                throw new System.InvalidOperationException("Projectile SpriteRenderer needs a valid Sprite blade shape.");
 
             speed = movementSpeed;
-            targetZoneY = targetY;
-            upperBoundaryY = upperY;
             PreviousPosition = transform.position;
             CurrentPosition = transform.position;
             initialized = true;
             ended = false;
+            enabled = true;
         }
 
         private void Update()
@@ -44,18 +59,66 @@ namespace MiniGames.KnifeHit
             PreviousPosition = transform.position;
             transform.position += Vector3.up * (speed * Time.deltaTime);
             CurrentPosition = transform.position;
-
-            if (CurrentPosition.y >= upperBoundaryY)
-                Finish(EndReason.UpperBoundaryPassed);
-            else if (CurrentPosition.y >= targetZoneY)
-                Finish(EndReason.TargetZoneReached);
         }
 
-        private void Finish(EndReason reason)
+        public KnifeHitCollision.BladeSegment GetWorldBladeAt(float interpolation)
         {
-            if (ended) return;
-            ended = true;
-            Finished?.Invoke(this, reason);
+            Vector3 rootPosition = Vector3.Lerp(PreviousPosition, CurrentPosition, Mathf.Clamp01(interpolation));
+            Vector3 worldBase = rootPosition + transform.TransformVector(bladeShape.BaseOffset);
+            Vector3 worldTip = rootPosition + transform.TransformVector(bladeShape.TipOffset);
+            float worldHalfWidth = transform.TransformVector(new Vector3(bladeShape.HalfWidth, 0f, 0f)).magnitude;
+            return new KnifeHitCollision.BladeSegment(worldBase, worldTip, worldHalfWidth);
         }
+
+        public KnifeHitCollision.BladeSegment GetWorldBladePartAt(int partIndex, float interpolation)
+        {
+            KnifeHitCollision.BladeSegment part = bladeShape.GetPart(partIndex);
+            Vector3 rootPosition = Vector3.Lerp(PreviousPosition, CurrentPosition, Mathf.Clamp01(interpolation));
+            Vector3 worldBase = rootPosition + transform.TransformVector(part.Base);
+            Vector3 worldTip = rootPosition + transform.TransformVector(part.Tip);
+            float worldRadius = transform.TransformVector(new Vector3(part.Radius, 0f, 0f)).magnitude;
+            return new KnifeHitCollision.BladeSegment(worldBase, worldTip, worldRadius);
+        }
+
+        public Vector3 GetWorldRootAt(float interpolation) =>
+            Vector3.Lerp(PreviousPosition, CurrentPosition, Mathf.Clamp01(interpolation));
+
+        public Vector3 GetWorldTipAt(float interpolation) => GetWorldBladeAt(interpolation).Tip;
+
+        public Quaternion WorldRotation => transform.rotation;
+
+        public bool StopFlight()
+        {
+            if (!initialized || ended) return false;
+            ended = true;
+            enabled = false;
+            return true;
+        }
+
+        private void CacheBladeShape()
+        {
+            if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
+            Sprite sprite = spriteRenderer != null ? spriteRenderer.sprite : null;
+            if (sprite == null) return;
+            bladeShape = KnifeHitCollision.BladeShape.FromSprite(sprite);
+        }
+
+#if UNITY_EDITOR
+        private void OnDrawGizmosSelected()
+        {
+            if (!HasBladeShape) return;
+            Gizmos.color = Color.yellow;
+            for (int i = 0; i < bladeShape.PartCount; i++)
+            {
+                KnifeHitCollision.BladeSegment current = GetWorldBladePartAt(i, 1f);
+                Gizmos.DrawLine(current.Base, current.Tip);
+            }
+            if (initialized)
+            {
+                Gizmos.color = Color.cyan;
+                Gizmos.DrawLine(GetWorldTipAt(0f), GetWorldTipAt(1f));
+            }
+        }
+#endif
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -50,6 +51,11 @@ namespace MiniGames.KnifeHit
 
         private KnifeHitProjectile activeProjectile;
         private float nextThrowTime;
+        private int remainingKnives;
+        private bool inputSubscribed;
+
+        public int RemainingKnives => remainingKnives;
+        public event Action<KnifeHitThrowResult> ThrowResolved;
 
         private void Awake()
         {
@@ -64,31 +70,45 @@ namespace MiniGames.KnifeHit
             instructionText.text = "Điều khiển: chuột trái hoặc Space để ném dao.";
             resultPanel.SetActive(false);
             retryButton.interactable = false;
+            remainingKnives = config.RequiredKnifeCount;
             nextThrowTime = Time.time;
         }
 
         private void OnEnable()
         {
-            if (input == null) return;
-            input.enabled = true;
-            input.ThrowRequested += HandleThrowRequested;
+            EnableInputForState();
         }
 
         private void OnDisable()
         {
-            if (input != null)
-            {
-                input.ThrowRequested -= HandleThrowRequested;
-                input.enabled = false;
-            }
+            DisableInput();
             ClearActiveProjectile();
             if (knifePreview != null) knifePreview.gameObject.SetActive(true);
+        }
+
+        private void LateUpdate()
+        {
+            if (activeProjectile == null || !activeProjectile.IsFlying || target == null) return;
+
+            if (target.TryFindFirstHit(activeProjectile, out KnifeHitCollision.SweepHit hit))
+            {
+                if (hit.Kind == KnifeHitCollision.HitKind.Target)
+                    ResolveSuccessfulHit(activeProjectile, hit);
+                else
+                    ResolveFailure(activeProjectile, KnifeHitOutcome.KnifeCollision, hit.Point,
+                        "Dao va chạm với dao đã cắm.");
+                return;
+            }
+
+            if (target.IsBeyondUpperBoundary(activeProjectile))
+                ResolveFailure(activeProjectile, KnifeHitOutcome.MissOrOutOfBounds, Vector2.zero,
+                    "Dao đã bay qua mục tiêu.");
         }
 
         private void HandleThrowRequested()
         {
             if (!IsCoreGameplayReady || (State != GameState.Ready && State != GameState.Playing) ||
-                activeProjectile != null || Time.time < nextThrowTime)
+                activeProjectile != null || remainingKnives <= 0 || Time.time < nextThrowTime)
                 return;
 
             State = GameState.Playing;
@@ -97,28 +117,73 @@ namespace MiniGames.KnifeHit
 
             Vector3 spawnPosition = throwOrigin.position;
             activeProjectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity, projectileRoot);
-            activeProjectile.Finished += HandleProjectileFinished;
-
-            float centerY = target.TargetRoot.position.y;
-            float targetZoneY = centerY - config.TargetRadius;
-            float upperBoundaryY = centerY + config.TargetRadius + 1f;
-            activeProjectile.Initialize(config.ProjectileSpeed, targetZoneY, upperBoundaryY);
+            activeProjectile.Initialize(config.ProjectileSpeed);
         }
 
-        private void HandleProjectileFinished(KnifeHitProjectile projectile, KnifeHitProjectile.EndReason reason)
+        private void ResolveSuccessfulHit(KnifeHitProjectile projectile, KnifeHitCollision.SweepHit hit)
+        {
+            if (projectile != activeProjectile || !projectile.IsFlying) return;
+            int projectileId = projectile.GetInstanceID();
+            if (!target.TryAttachProjectile(projectile, hit, out string failureReason))
+            {
+                Debug.LogError("[KnifeHit] Knife attachment failed: " + failureReason, this);
+                ResolveFailure(projectile, KnifeHitOutcome.KnifeCollision, hit.Point,
+                    "Không thể gắn dao vào mục tiêu.");
+                return;
+            }
+
+            activeProjectile = null;
+            remainingKnives = Mathf.Max(0, remainingKnives - 1);
+            knifeCounter.text = $"Dao còn lại: {remainingKnives}";
+            bool completed = remainingKnives == 0;
+            State = completed ? GameState.Victory : GameState.Playing;
+            if (knifePreview != null) knifePreview.gameObject.SetActive(!completed);
+            instructionText.text = completed ? "Hoàn thành!" : "Dao đã gắn. Ném tiếp!";
+            if (completed) DisableInput();
+            ThrowResolved?.Invoke(new KnifeHitThrowResult(KnifeHitOutcome.SuccessfulHit,
+                projectileId, hit.Point, remainingKnives));
+        }
+
+        private void ResolveFailure(KnifeHitProjectile projectile, KnifeHitOutcome outcome,
+            Vector2 contactPoint, string instruction)
         {
             if (projectile != activeProjectile) return;
-            projectile.Finished -= HandleProjectileFinished;
+            projectile.StopFlight();
+            int projectileId = projectile.GetInstanceID();
             activeProjectile = null;
+            State = GameState.Defeat;
+            if (knifePreview != null) knifePreview.gameObject.SetActive(false);
+            instructionText.text = instruction;
+            DisableInput();
             Destroy(projectile.gameObject);
-            if (knifePreview != null && isActiveAndEnabled)
-                knifePreview.gameObject.SetActive(true);
+            ThrowResolved?.Invoke(new KnifeHitThrowResult(outcome, projectileId,
+                contactPoint, remainingKnives));
+        }
+
+        private void EnableInputForState()
+        {
+            if (input == null || State == GameState.Victory || State == GameState.Defeat) return;
+            input.enabled = true;
+            if (inputSubscribed) return;
+            input.ThrowRequested += HandleThrowRequested;
+            inputSubscribed = true;
+        }
+
+        private void DisableInput()
+        {
+            if (input == null) return;
+            if (inputSubscribed)
+            {
+                input.ThrowRequested -= HandleThrowRequested;
+                inputSubscribed = false;
+            }
+            input.enabled = false;
         }
 
         private void ClearActiveProjectile()
         {
             if (activeProjectile == null) return;
-            activeProjectile.Finished -= HandleProjectileFinished;
+            activeProjectile.StopFlight();
             Destroy(activeProjectile.gameObject);
             activeProjectile = null;
         }
