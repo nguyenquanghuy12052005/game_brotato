@@ -1,5 +1,30 @@
 # Current project state
 
+## Fruit Slice — scene Unity và demo web (2026-12-07)
+
+- Mục tiêu hiện tại là 480 điểm trong 20 giây ở scene Unity, giá trị mặc định của C# và demo HTML.
+- Unity đang mở giữ giá trị Inspector cũ `Goal = 100` dù giá trị mặc định trong C# là 470. Đã đặt `Goal = 470`, `Early Interval = 1.36` và `Late Interval = 1.02` trong Inspector rồi lưu `Assets/Scenes/FruitSlice.unity`. Game View của dự án chính đã hiển thị `0 / 470 điểm` và `20,0 giây` khi vào Play Mode.
+- Ở mốc cũ 470 điểm, mô phỏng Play Mode chọn thử chém 90% quả đủ điều kiện thắng 28/48 lượt. Trung vị trong các lượt thắng là 19,40 giây. Mức 78% thắng 3/48 lượt. Kiểm tra bom và chơi lại trừ xu một lần đạt. **Needs verification** Độ khó của mốc 480 khi người chơi kéo chuột thật.
+- Vệt chuột Unity lấy mẫu theo quãng đường để các đoạn nối liền, với đầu trắng xanh sáng và đuôi thu nhỏ, tan dần. Game View của bản kiểm tra xác nhận đường đổi hướng qua nhiều đoạn hiển thị liền mạch, cú quét qua táo vẫn cộng 10 điểm, hiện vết cắt và tạo 18 giọt nước ép.
+- Vệt chém Unity có mép và đầu nét mềm hơn. Khi cắt, giọt nước ép bo tròn, có điểm phản sáng, kéo dài theo hướng bay và mờ dần. Game View của bản kiểm tra Unity 6000.3.22f1 xác nhận hiệu ứng được vẽ, một cú chém táo tạo 18 giọt và cộng đúng 10 điểm.
+- Sân Unity dùng `Sprites/wood-board.png` do người dùng gửi. Vệt kéo có lõi trắng và viền xanh lạnh, còn điểm trúng lóe một nét cong thu nhọn. Game View Unity 6000.3.22f1 ở 1918 × 1042 xác nhận ảnh gỗ được nạp và hiển thị cùng vệt chém, một cú quét qua quả táo cho đúng 10 điểm.
+- Video Game View cho thấy phép xoay IMGUI làm lệch hình quả và vệt chém so với tọa độ va chạm. FruitSlice giờ xoay quanh tâm trong hệ tọa độ giao diện, che hình động tràn khỏi sân và chỉ tính chém trên phần nét nằm trong sân. Game View của bản kiểm tra Unity 6000.3.22f1 ở 1920 × 1052 và 1684 × 1052 xác nhận nét chuột mô phỏng đi qua quả táo đang xoay, nhận đúng 10 điểm, hiện hai nửa và giữ hình trong sân. **Needs verification** Kéo chuột trực tiếp trong Game View của dự án chính.
+- Mở [FruitSlice.unity](../Assets/Scenes/FruitSlice.unity) và nhấn Play để chạy scene độc lập. Mốc giao diện là 1920 × 1080 như MainMenu. Liberation Sans hiển thị dấu tiếng Việt cho “Chiến thắng”, “Hết giờ” và các nhãn kết quả trong Unity và demo. [Mã và Inspector](../Assets/Scripts/Minigame/FruitSlice.cs)
+- Kiểm tra Play Mode headless trên bản kiểm tra riêng bằng Unity 6000.3.22f1 xác nhận font có đủ ký tự dùng ở màn kết quả, 20 ảnh, 18 audio và ba bản nghe TiếngĐộng dùng trong Editor. Đã chạy đếm ngược, bom tự xuất hiện, chém trúng bom, thử lại chỉ trừ 50 xu một lần, hết giờ và thắng đúng 100 điểm. Chrome đã hiển thị đúng “Chiến thắng” và “Hết giờ”. **Needs verification** Thao tác chuột trực tiếp và bố cục scene trong Game View của dự án chính.
+- Unity xử lý các mẫu chuột nhận trong cùng khung hình trước khi cập nhật vị trí quả. Quả biến mất và hai nửa tách ra ngay, cùng lóe sáng tại vết cắt. Bốn clip cắt Unity được đưa đỉnh âm về khoảng 15–25 ms. Play Mode headless xác nhận một nét kéo nhấn, di chuyển và nhả trong cùng khung hình vẫn trúng đúng một lần, có hiệu ứng lóe và hai nửa cách nhau ngay ở khung hình xử lý.
+- Sau báo cáo chém thấy trúng nhưng hụt, va chạm Unity bám pixel nhìn thấy của bảy sprite và vị trí đã vẽ. FruitSlice giữ từng mẫu chuột trong lượt chơi và khôi phục cấu hình gộp mẫu cũ khi kết thúc. Play Mode headless xác nhận chém được mép quả, bỏ qua góc trong suốt, chém theo vị trí đã vẽ và nhận cú đảo chiều trong một khung hình. Kiểm tra hồi quy vẫn đạt thua do bom, hết giờ, chơi lại một lần trừ xu và thắng đúng 100 điểm.
+
+- [Chơi demo](../demos/fruit-slice/index.html). Thanh tiến độ, luật chơi và điều kiện thắng dùng 480 điểm trong 20 giây. Nhịp ném và tốc độ quả cuối lượt dùng cùng thông số với Unity. Ví thử nghiệm 150 xu giữ số dư qua các lượt trong cùng trang, thu 50 xu mỗi lần chơi lại có xác nhận.
+- Kiểm tra Chrome headless xác nhận lượt đầu miễn phí, chém nhanh hai quả, điểm combo, thua do bom hoặc hết giờ, chỉ trừ một lần khi bấm lặp, đặt lại lượt và thắng qua các đợt ném. Kiểm tra tải ảnh, giải mã audio và bố cục ở 1.440 px và 390 px. **Needs verification** Cân độ khó và nghe phối trực tiếp. Cấu hình đề xuất và nguồn có trong [thư mục demo](../demos/fruit-slice/README.md).
+- Bản hình mới dùng 18 sprite trái cây và mặt cắt theo phong cách hiện thực, cùng một sprite bom. Bom đầu vào từ đợt ném thứ hai, ngòi phát sáng và có nhãn BOM. Chrome headless thấy bom ở khoảng 2 giây sau đếm ngược, kiểm tra làn riêng và xác nhận chém trúng bom thật đang bay gây thua.
+- Demo ưu tiên ba bản nghe thử người dùng chọn từ TiếngĐộng.com trong `Audio/TiengDong/`. Thư mục cục bộ nằm ngoài Git và bản ZIP vì quyền phân phối chưa được xác minh. Chrome đã xác nhận mở đúng ba clip, phát khi thắng/thua, dừng nhạc khi kết thúc và tìm đúng clip CC0 dự phòng trong bản đóng gói. [Nguồn](../demos/fruit-slice/ASSET_SOURCES.md).
+
+## Icon thẻ Cận chiến (2026-12-07)
+
+- Màn chọn lõi dùng 24 PNG trong `Assets/Prefabs/Player/Melee/Resources/MeleeSkillIcons`. `CharacterProgressionTest` lấy ảnh theo tên kỹ năng hiện tại cho thẻ bị động, Q, E và R, với tên thẻ vẫn hiện khi thiếu ảnh.
+- Unity 6000.3.22f1 biên dịch và chạy Play Mode headless trong `Gameplay`. Kiểm tra 36 thẻ qua ba chuyên nhánh xác nhận đủ 24 ảnh riêng và tên khớp catalog. **Needs verification** Bố cục và độ rõ của icon trong Game View.
+- Ba thẻ chọn chuyên nhánh Sát thủ, Đao sĩ và Kiếm khí dùng ảnh riêng trong `MeleeSkillIcons/Branches`. Đối chiếu đủ ba tên ảnh và biên dịch `Assembly-CSharp` bằng bộ biên dịch của Unity 6000.3.22f1. **Needs verification** Import và hiển thị ba thẻ mới trong Game View sau khi Unity làm mới asset.
+
 ## Hiển thị nhân vật và kỹ năng trong Audio Preview (2026-12-06)
 
 - Audio Preview dùng sheet Pháp sư gốc để lấy pose quay phải, vì slot sprite trong prefab được gán lúc chạy. Sân dùng vật liệu unlit cho sprite, chỉnh kích cỡ diễn viên và khung camera Cận chiến để dễ thấy nhân vật.

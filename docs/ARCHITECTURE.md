@@ -30,6 +30,10 @@ Updated 2026-09-18. Unity 6000.3.22f1, URP 2D, existing Input System. Main enabl
 
 Catalog Studio định tuyến các cue dùng chung về cùng đường dẫn tệp. Audio Preview lấy nền biome từ ảnh dự án, chạy rig Cận chiến với mốc theo bản phối và dựng pha khóa/mở khóa cho 105 từ đồng hồ phát âm thanh. Những lớp thu riêng của 105 nghe độc lập với sân. Khi không dùng video mẫu, sân giữ tuyến sprite/VFX cục bộ và lấy pose Pháp sư trực tiếp từ sheet gốc.
 
+### Minigame Fruit Slice
+
+`FruitSlice.unity` gắn `FruitSlice` để quản lý lượt chơi, quỹ đạo, chém theo đoạn quét, âm thanh và giao diện theo mốc 1920 × 1080. Mã nạp tài nguyên từ `Resources/Minigame/FruitSlice`. Ví thử nghiệm sống trong một phiên scene và có thể thay bằng `SetWallet(IWallet)` trước khi bắt đầu. Trong Editor, clip duyệt cục bộ được nạp từ thư mục demo ngoài `Assets`. Bản build dùng clip trong `Resources`.
+
 ### Âm thanh trong scene thử nghiệm
 
 `GameplayAudio` nạp clip gốc từ `Resources/GameplayAudio` rồi áp clip đã duyệt trong `Resources/GameplayAudioRevision` theo cùng khóa ID và pha. Các kỹ năng 071 và 105 hiện dùng tuyến thử nghiệm Gameplay. Audio Preview Studio ưu tiên bản đã duyệt ở catalog Unity và giữ bản đối chiếu. [Tiến độ triển khai](BROTATO_AUDIO_REVISION_PLAN.md#tiến-độ-triển-khai)

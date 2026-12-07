@@ -1,5 +1,9 @@
 # Decisions
 
+## Độ khó Fruit Slice trong Unity
+
+- Cân để lượt chém tốt có thể đạt mục tiêu ở những giây cuối mà vẫn thắng ngay khi đủ điểm. Dùng nhịp hai quả rồi ba quả để ngân sách điểm bớt phụ thuộc vào số quả ngẫu nhiên. Tính gia tốc khi quả được ném và giữ suốt quỹ đạo để quả đang bay không đổi tốc đột ngột khi độ khó tăng.
+
 ## Audio Preview Studio
 
 - Mặc định chọn bản đã duyệt có thể phát hoặc quyết định im lặng. Các bản dự phòng mang nhãn bản thử. Nhạc nền, bước chân theo vùng và âm kết quả được dùng chung trực tiếp từ cue đã duyệt. Sân minh họa lấy mốc theo biến thể.

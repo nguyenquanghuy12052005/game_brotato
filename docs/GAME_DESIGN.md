@@ -2,6 +2,11 @@
 
 Sources: [original plan](../ke_hoach_do_an_game_2d_brotato_like.md), scripts/prefabs/GameScene and explicit conversation decisions. Distinguish current behavior, defective intended behavior and planned scope.
 
+## Fruit Slice trong Unity và demo HTML
+
+- Đạt 480 điểm trong 20 giây. Thắng ngay khi đủ điểm, thua khi hết giờ hoặc chém phải bom. Chém hụt có thể bỏ qua và chém nhiều quả cùng nét vẫn được thưởng combo.
+- Mỗi đợt có hai quả trong 14 giây đầu và ba quả trong sáu giây cuối. Các đợt dồn dần và quả bay qua sân nhanh hơn về cuối lượt. Vùng đỉnh quỹ đạo vẫn theo từng loại quả, còn tốc độ bay của bom giữ ổn định.
+
 ## Ba lõi cuối Cận chiến trong sân thử
 
 Ba lõi dùng chung các nhánh Cận chiến trong `HexcoreSkillPreview` và `CharacterProgressionTest`. Các giá trị sát thương dưới đây là mốc thử ban đầu.

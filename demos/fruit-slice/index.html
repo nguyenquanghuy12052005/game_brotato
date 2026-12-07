@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101913">
+  <title>Fruit Slice · Brotato 2D</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span> BROTATO<span class="brand-accent">2D</span></div>
+      <div class="toolbar">
+        <button id="sound" type="button" aria-pressed="true">Âm thanh bật</button>
+        <a href="ASSET_SOURCES.md">Nguồn tài nguyên</a>
+      </div>
+    </header>
+    <section class="heading">
+      <h1>Fruit <em>Slice.</em></h1>
+      <p>Chém hoa quả, nối combo và tránh bom.</p>
+    </section>
+    <div class="layout">
+      <section class="machine" aria-label="Sân Fruit Slice">
+        <div class="hud">
+          <div><span>Điểm</span><strong><b id="score">0</b><small> / <span id="goal">480</span></small></strong></div>
+          <div class="progress-cell"><span>Tiến độ</span><progress id="progress" value="0" max="480" aria-label="Tiến độ mục tiêu"></progress></div>
+          <div id="clock"><span>Còn lại</span><strong id="time">20,0<small> giây</small></strong></div>
+        </div>
+        <div class="arena" id="arena">
+          <canvas id="field" width="900" height="530" aria-label="Giữ chuột trái và kéo hoặc vuốt để chém hoa quả"></canvas>
+          <div class="countdown" id="countdown" hidden aria-live="polite"></div>
+          <div class="combo" id="combo" aria-hidden="true"></div>
+          <div class="curtain" id="curtain">
+            <section class="dialog" aria-labelledby="dialog-title">
+              <div class="fruit-stack" id="emblem" aria-hidden="true"><img src="Sprites/orange.png" alt=""><img src="Sprites/watermelon.png" alt=""><img src="Sprites/strawberry.png" alt=""></div>
+              <h2 id="dialog-title">Sẵn sàng chém?</h2>
+              <p id="dialog-text">Giữ chuột trái và kéo qua hoa quả. Chạm mốc 480 điểm trong 20 giây.</p>
+              <div class="actions"><button id="primary" class="primary" type="button">Bắt đầu miễn phí</button><button id="secondary" type="button" hidden>Từ bỏ</button></div>
+              <p class="notice" id="notice" role="status"></p>
+            </section>
+          </div>
+        </div>
+        <footer class="machine-footer"><span id="status" aria-live="polite">Chưa bắt đầu</span><span>Giữ chuột trái để chém</span></footer>
+      </section>
+      <aside aria-label="Luật và bảng điểm">
+        <section class="side-panel"><h2>Bảng điểm</h2><ul id="fruits"></ul></section>
+        <section class="side-panel wallet"><div><h2>Ví thử nghiệm</h2><p>Chơi lại sau khi thua mất 50 xu.</p></div><strong id="balance">150 <span>xu</span></strong></section>
+        <section class="side-panel danger"><img src="Sprites/bomb.png" alt=""><div><h2>Tránh bom</h2><p>Chạm bom là thua. Bỏ lỡ quả không mất điểm.</p></div></section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
