@@ -11,7 +11,7 @@ public class GolemFireball : MonoBehaviour
     [SerializeField, Min(0.1f)] private float speed = 7f;
     [SerializeField, Min(1)] private int impactDamage = 25;
     [SerializeField, Min(1)] private int smallDamage = 12;
-    [SerializeField, Min(0.1f)] private float poolDuration = 4f;
+    [SerializeField, Min(0.1f)] private float poolDuration = 5f;
     [SerializeField, Min(1)] private int poolDamage = 8;
     [SerializeField, Min(0.1f)] private float poolTickInterval = 0.6f;
 
@@ -101,12 +101,36 @@ public class GolemFireball : MonoBehaviour
         ball.Setup(direction, smallDamage);
     }
 
-    // Hố đặt ngay dưới chân Player để chắc chắn gây sát thương, thay vì đặt
-    // tại điểm cầu rơi (Player đã chạy đi mất).
+    // Hố là bẫy gần Player, không phải sát thương tự động dưới chân.
     private void SpawnPool(PlayerHealth player)
     {
-        Vector3 position = transform.position;
-        if (player != null) position = player.transform.position;
+        if (player == null) return;
+        MapManager map = FindFirstObjectByType<MapManager>();
+        Vector3 position = Vector3.zero;
+        bool placed = false;
+        for (int attempt = 0; attempt < 24; attempt++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float distance = Random.Range(2.5f, 4f);
+            position = player.transform.position +
+                new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * distance;
+            if (map != null)
+            {
+                Rect bounds = map.PlayBounds;
+                if (position.x - LavaPool.Radius < bounds.xMin ||
+                    position.x + LavaPool.Radius > bounds.xMax ||
+                    position.y - LavaPool.Radius < bounds.yMin ||
+                    position.y + LavaPool.Radius > bounds.yMax) continue;
+            }
+            bool blocked = false;
+            foreach (Collider2D collider in Physics2D.OverlapCircleAll(position, LavaPool.Radius))
+                if (collider.enabled && !collider.isTrigger) { blocked = true; break; }
+            if (blocked) continue;
+            placed = true;
+            break;
+        }
+        // Không có chỗ hợp lệ thì bỏ hố, không ép xuống chân Player.
+        if (!placed) return;
 
         var go = new GameObject("LavaPool");
         go.transform.position = position;

@@ -202,7 +202,10 @@ public static class BossSetup
             propertyName = "m_Sprite"
         };
 
-        var keys = new ObjectReferenceKeyframe[4];
+        // Golem/Yeti Walk cần giữ khung cuối đủ 0,1s, không chỉ 1/60s.
+        bool evenWalk = clip.Name == "Walk" &&
+            (def.AiType == "YetiBossAI" || def.AiType == "LavaGolemBossAI");
+        var keys = new ObjectReferenceKeyframe[evenWalk ? 5 : 4];
         for (int col = 0; col < 4; col++)
         {
             int index = clip.Row * 4 + col;
@@ -213,9 +216,12 @@ public static class BossSetup
             };
         }
 
+        if (evenWalk)
+            keys[4] = new ObjectReferenceKeyframe { time = 4f * FrameTime, value = keys[0].value };
         AnimationUtility.SetObjectReferenceCurve(asset, binding, keys);
 
         var settings = AnimationUtility.GetAnimationClipSettings(asset);
+        if (evenWalk) settings.stopTime = 4f * FrameTime;
         settings.loopTime = clip.Loop;
         AnimationUtility.SetAnimationClipSettings(asset, settings);
 

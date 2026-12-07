@@ -74,6 +74,29 @@ public class FireConeVfx : MonoBehaviour
         mesh.RecalculateBounds();
     }
 
+    /// <summary>Vùng nón trong hệ trục của CHÍNH VFX, cùng gợn sóng đang vẽ.</summary>
+    public bool ContainsPoint(Vector3 world)
+    {
+        if (vertices == null || mesh == null || elapsed >= duration) return false;
+        Vector3 local = transform.InverseTransformPoint(world);
+        float length = vertices[Columns].x;
+        if (length <= 0f || local.x <= 0f || local.x > length) return false;
+        float u = local.x / length;
+        // Nội suy gợn sóng theo cùng cột mesh thay vì tính lại bằng hướng Player.
+        float column = u * Columns;
+        int left = Mathf.Min(Mathf.FloorToInt(column), Columns - 1);
+        float blend = column - left;
+        int centerRow = (Rows / 2) * (Columns + 1);
+        float center = Mathf.Lerp(vertices[centerRow + left].y,
+            vertices[centerRow + left + 1].y, blend);
+        float top = Mathf.Lerp(vertices[Rows * (Columns + 1) + left].y,
+            vertices[Rows * (Columns + 1) + left + 1].y, blend);
+        // ponytail: nón nội tiếp ảnh lửa, không tính pixel alpha; ưu tiên không
+        // gây hit ở vùng trong suốt. Dùng outline/alpha mask nếu đổi artwork.
+        float halfWidth = (top - center) * u * 0.8f;
+        return Mathf.Abs(local.y - center) <= halfWidth;
+    }
+
     private void Update()
     {
         if (mesh == null || material == null) return;

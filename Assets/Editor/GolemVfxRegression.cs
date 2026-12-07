@@ -32,7 +32,12 @@ public static class GolemVfxRegression
             }
             if (!animated || Mathf.Abs(mesh.bounds.size.x - 8f) > 0.001f)
                 throw new Exception("Fire deformation/length incorrect.");
-            Debug.Log("Golem fire geometry PASS; review material/appearance in Play Mode separately.");
+            Vector3 center = go.transform.TransformPoint(changed[2 * 25 + 12]);
+            if (!fire.ContainsPoint(center)) throw new Exception("Center of fire must hit.");
+            foreach (Vector3 outside in new[] { new Vector3(-1f, 0f), new Vector3(9f, 0f), new Vector3(4f, -3f) })
+                if (fire.ContainsPoint(go.transform.TransformPoint(outside)))
+                    throw new Exception("Behind, beyond or beside fire must not hit.");
+            Debug.Log("Golem fire geometry/hit-area PASS; review appearance in Play Mode separately.");
         }
         finally
         {

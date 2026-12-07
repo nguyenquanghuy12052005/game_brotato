@@ -2,12 +2,14 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// Trùm Golem Dung Nham (map 3). Di chuyển + chém cơ bản tự lo, script này
-/// thêm 3 chiêu:
+/// Trùm Golem Dung Nham (map 3, 3 mạng). Ba chiêu:
 ///
-///   1. Phun lửa hình nón    — hồi 9s,  sát thương mọi thứ trong nón trước mặt
+///   1. Phun lửa hình nón    — hồi 3s  (ĐÒN THƯỜNG, dùng nhiều nhất)
 ///   2. Hồi máu              — hồi 15s, chỉ dùng khi máu dưới 60%
-///   3. Ném cầu lửa          — hồi 12s, cầu vỡ thành 6 quả nhỏ + hố dung nham
+///   3. Ném cầu lửa          — hồi 6s,  cầu vỡ thành 6 quả nhỏ + hố dung nham
+///
+/// Golem không có đòn chém thường: khạc lửa là đòn chủ lực, hồi ngắn nhất
+/// nên xuất hiện nhiều nhất. Chỉ khạc được khi Player trong tầm nón.
 /// </summary>
 [RequireComponent(typeof(EnemyHealth))]
 [RequireComponent(typeof(Animator))]
@@ -18,7 +20,7 @@ public class LavaGolemBossAI : MonoBehaviour
     [Tooltip("Chiều dài cú khạc lửa (cũng là tầm sát thương).")]
     [SerializeField, Min(1f)] private float coneLength = 8f;
     [Tooltip("Hồi chiêu khạc lửa.")]
-    [SerializeField, Min(0.1f)] private float coneCooldown = 4f;
+    [SerializeField, Min(0.1f)] private float coneCooldown = 3f;
     [Tooltip("Ngoài tầm khạc lửa và trong tầm này thì ném cầu lửa (chiêu xa).")]
     [SerializeField, Min(2f)] private float throwRange = 14f;
     [Tooltip("Hồi chiêu ném cầu lửa.")]
@@ -51,6 +53,10 @@ public class LavaGolemBossAI : MonoBehaviour
              "X = nhô về phía Player, Y = cao từ mặt đất lên.")]
     [SerializeField] private Vector2 mouthOffset = new Vector2(0.45f, 1.45f);
 
+    [Header("Tay ném cầu lửa")]
+    [Tooltip("Toạ độ local từ chân tới bàn tay đưa ra trước trong pose ném.")]
+    [SerializeField] private Vector2 throwHandOffset = new Vector2(0.92f, 1.45f);
+
     private EnemyHealth health;
     private Animator animator;
     private Rigidbody2D body;
@@ -65,6 +71,7 @@ public class LavaGolemBossAI : MonoBehaviour
     private float nextThrow;
     private bool busy;
     private bool healedThisLife;
+    private int basicStreak;
     private int currentState;
 
     private static readonly int IdleState = Animator.StringToHash("Idle");
@@ -78,6 +85,7 @@ public class LavaGolemBossAI : MonoBehaviour
         health = GetComponent<EnemyHealth>();
         animator = GetComponent<Animator>();
         body = GetComponent<Rigidbody2D>();
+        body.interpolation = RigidbodyInterpolation2D.Interpolate;
         view = GetComponentInChildren<SpriteRenderer>();
         movement = GetComponent<EnemyController>();
 
@@ -97,6 +105,13 @@ public class LavaGolemBossAI : MonoBehaviour
         health.LifeLost += OnLifeLost;
     }
 
+    private void Start()
+    {
+        // EnemyMeleeAttack.Awake vẫn có thể chạy sau Awake của boss dù bị tắt.
+        // Chốt lại sau toàn bộ Awake để ngưỡng dừng khớp ngưỡng Walk/Idle.
+        if (movement != null) movement.SetStopDistance(coneLength * 0.8f);
+    }
+
     private void OnDestroy()
     {
         if (health != null) health.LifeLost -= OnLifeLost;
@@ -107,6 +122,7 @@ public class LavaGolemBossAI : MonoBehaviour
         nextCone = nextHeal = nextThrow = 0f;
         // Mỗi mạng chỉ được hồi máu một lần.
         healedThisLife = false;
+        basicStreak = 0;
     }
 
     private void Update()
@@ -125,11 +141,7 @@ public class LavaGolemBossAI : MonoBehaviour
         float stopAt = coneLength * 0.8f;
         bool stillWalking = distance > stopAt;
 
-        // Thứ tự ưu tiên:
-        //   - máu thấp -> hồi (mỗi mạng 1 lần)
-        //   - GẦN  (<= coneLength)  -> khạc lửa hình nón
-        //   - XA   (<= throwRange)  -> ném cầu lửa
-        // Golem không có đòn chém thường.
+        // Hồi máu ưu tiên cao nhất khi máu thấp.
         if (!healedThisLife && Time.time >= nextHeal &&
             health.CurrentHealth <= health.MaxHealth * healThreshold)
         {
@@ -137,14 +149,30 @@ public class LavaGolemBossAI : MonoBehaviour
             return;
         }
 
-        if (distance <= coneLength && Time.time >= nextCone)
+        // Đòn thường là khạc lửa. Nó chỉ với tới coneLength nên khi Player ở xa
+        // vẫn phải giữ được vai trò chủ lực: dùng 2 lượt liền (Golem tự lao vào
+        // nhờ di chuyển) rồi mới nhường 1 lượt cho cầu lửa đã hồi.
+        bool coneReady = distance <= coneLength && Time.time >= nextCone;
+        bool throwReady = Time.time >= nextThrow;
+
+        if (basicStreak >= 2 && throwReady)
         {
+            basicStreak = 0;
+            StartCoroutine(ThrowFireball());
+            return;
+        }
+
+        if (coneReady)
+        {
+            basicStreak++;
             StartCoroutine(ConeFire());
             return;
         }
 
-        if (Time.time >= nextThrow)
+        // Không khạc được (Player ngoài tầm): ném cầu lửa để giữ áp lực.
+        if (throwReady)
         {
+            basicStreak = 0;
             StartCoroutine(ThrowFireball());
             return;
         }
@@ -169,15 +197,14 @@ public class LavaGolemBossAI : MonoBehaviour
 
         const float ConeSpriteWidth = 2.34f;
         float coneScale = coneLength / ConeSpriteWidth;
-        ShowConeVfx(toPlayer, coneScale);
+        FireConeVfx fire = ShowConeVfx(toPlayer, coneScale);
 
         yield return new WaitForSeconds(0.6f);
 
         if (player == null) { SetMovement(true); busy = false; currentState = 0; yield break; }
 
-        // Trúng nếu Player còn trong tầm khạc lúc lửa phun ra.
-        toPlayer = (Vector2)player.position - (Vector2)transform.position;
-        if (playerHealth != null && toPlayer.magnitude <= coneLength)
+        // Kiểm ngay trên luồng lửa đã vẽ, không dùng bán kính quanh Golem.
+        if (playerHealth != null && fire != null && fire.ContainsPoint(player.position))
         {
             playerHealth.TakeDamage(coneDamage);
         }
@@ -221,10 +248,13 @@ public class LavaGolemBossAI : MonoBehaviour
 
         if (player != null)
         {
-            ShowVfxAt(MouthPosition((Vector2)player.position - (Vector2)transform.position), fireballVfx, 0.6f);
+            float facing = view != null && view.flipX ? -1f : 1f;
+            Vector3 hand = transform.TransformPoint(new Vector3(
+                throwHandOffset.x * facing, throwHandOffset.y, 0f));
+            ShowVfxAt(hand, fireballVfx, 0.6f);
 
             var go = new GameObject("GolemFireball");
-            go.transform.position = transform.position;
+            go.transform.position = hand;
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = fireballVfx;
@@ -290,9 +320,9 @@ public class LavaGolemBossAI : MonoBehaviour
     /// mouthOffset là toạ độ LOCAL của Golem (trước khi nhân scale 2), nên phải
     /// nhân với lossyScale để ra unit thật trên màn hình.
     /// </summary>
-    private void ShowConeVfx(Vector2 toPlayer, float scale)
+    private FireConeVfx ShowConeVfx(Vector2 toPlayer, float scale)
     {
-        if (coneVfx == null) return;
+        if (coneVfx == null) return null;
 
         Vector2 dir = toPlayer.sqrMagnitude > 0.0001f
             ? toPlayer.normalized
@@ -311,9 +341,10 @@ public class LavaGolemBossAI : MonoBehaviour
 
         // Lưới lửa tự đặt mép trái giữa ở miệng, không phụ thuộc pivot import.
         var vfx = new GameObject("VFX_Cone");
-        vfx.AddComponent<FireConeVfx>().Setup(
-            coneVfx, vfxDuration, mouth,
+        var fire = vfx.AddComponent<FireConeVfx>();
+        fire.Setup(coneVfx, vfxDuration, mouth,
             Quaternion.Euler(0f, 0f, angle), scale);
+        return fire;
     }
 
     // Vị trí miệng trong world space.

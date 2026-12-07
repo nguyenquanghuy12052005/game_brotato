@@ -1,5 +1,64 @@
 # Current project state
 
+## Skeleton pursuit / dash-spin combo — 2026-12-08
+
+User wants far pursuit with periodic dash, then spin only after closing distance. Far branch (>approachRange) now casts ready Dash instead of always Walk; during cooldown normal EnemyController pursuit continues. Dash directly yields SpinSlash only if post-dash distance <=spinRadius and boss alive; otherwise resumes pursuit. Combo spin bypasses standalone spin cooldown per previous request; damage still checks range after .45s windup. Existing sword melee and roar preserved. Tests/check_skeleton_combo.py passes; runtime compilation passes. Play Mode not executed; verify range after last MovePosition, pursuit and dodge feel.
+
+
+## Golem projectile launch origin — 2026-12-08
+
+ThrowFireball spawned actual projectile at root/feet despite separate release VFX near mouth. Both now use one hand position via TransformPoint, throwHandOffset local (.92,1.45), flipped by renderer facing. Saved prefab tunable included; cone mouth offset and attack timings/damage unchanged. Tests/check_golem_throw_origin.py and runtime compile pass. Play Mode not executed: offset estimated from outstretched throwing pose in source sheet; verify hand alignment in both directions before claiming pixel-perfect placement.
+
+
+## Golem fire hit-area correction — 2026-12-08
+
+ConeFire formerly damaged any Player within coneLength of Golem after .6s, regardless of VFX direction/origin. It now keeps the spawned FireConeVfx reference and checks ContainsPoint on that actual fixed VFX transform/animated mesh. Conservative inscribed tapered cone excludes transparent rectangle corners; no alpha-pixel collision (documented approximation). Missing/expired VFX cannot inflict invisible cone damage. Mouth offset, aim, damage amount and timing unchanged. Tests/check_golem_fire_hit.py passes; runtime/editor compile pass. Extended Tools > Brotato > Check Golem Fire VFX with in-axis/off-axis/behind/beyond checks, not run in Unity. Play Mode still needed for artwork margins and actual Player pose relative to root.
+
+
+## Walk/Idle initialization follow-up — 2026-12-08
+
+User still reports static standing pose while Yeti/Golem move; earlier interpolation/timing changes did not resolve symptom. Found lifecycle risk: EnemyMeleeAttack.Awake sets stopDistance to its attackRange, and boss disables that component but cannot rely on cross-component Awake order. Both boss AIs now reapply their own stopDistance in Start, after all Awake calls, matching Update Walk/Idle thresholds. Runtime compile and extended check_boss_walk.py pass. **Not verified in Play Mode; this fixes an initialization conflict, not proof it fully explains the reported frozen pose.** If persistent, inspect live Animator state/normalizedTime and Rigidbody motion before further edits; saved Walk clips have four distinct sprite references and loop enabled.
+
+
+## Yeti/Golem walk smoothing — 2026-12-08
+
+Compared shared EnemyController and saved Walk clips: all bosses used 0/.1/.2/.3 sprite keys but loop stopped at .3167, truncating final pose. Scoped correction for Yeti/Golem only: close loop at .4 with first sprite key, each pose holds .1s; BossSetup reproduces correction. Enabled Rigidbody2D interpolation in both AIs at Awake. No speed, attacks, cooldown, pathfinding or Skeleton changes. Tests/check_boss_walk.py passes; runtime and editor compilation pass. Play Mode not executed: must verify visible pacing, render interpolation and remaining pauses caused by stationary cast animations. Four source walk poses remain a visual limit; this does not add in-between artwork.
+
+
+## Golem lava traps — 2026-12-07
+
+Fireball pool now samples a ring 2.5–4 units around Player, checks full pool disk against current MapManager.PlayBounds and solid obstacles (24 attempts). No valid site => skip pool rather than placing under Player. Radius 1.1; 5s active with existing 8 damage/0.6s attempts (Player immunity still applies), then 1s harmless fade. Pool remains stationary; art width matches damage diameter. Main/small fireball damage unchanged. Added Tests/check_lava_trap.py: geometry/static PASS; runtime compile PASS (existing obsolete Physics2D warning). Play Mode not executed; verify traps near rocks/map edges and visual fade.
+
+
+## Correction: preserve Skeleton sword melee — 2026-12-07
+
+User rejected the unauthorized deletion of existing close-range melee. Restored MeleeAttack and its Update fallback, Attack animation, 25 damage, 1.6s cooldown and per-life reset, including prefab values. Existing dash priority/3s cooldown retained. This supersedes statements below claiming melee removal was user intent. Regression now checks that melee exists; Python checks and runtime compilation pass. Play Mode not executed. Prior simulated percentages do not model melee or prove real cast frequencies.
+
+
+## Boss "normal attack" = skill 1 — 2026-12-07
+
+User clarified each boss needs a most-frequent normal attack, and that it should be its skill 1. No fourth attack was invented; skill 1 became the priority and the shortest cooldown.
+
+| Boss | Normal attack (skill 1) | Cooldowns | Simulated share |
+|---|---|---|---|
+| Skeleton (2 lives) | Dash + contact (20 dmg) | dash **3s**, spin 10s, roar 14s | 66% |
+| Golem (3 lives) | Cone fire (40 dmg) | cone **3s**, throw 6s, heal 15s | 72% |
+| Yeti | Snowball (20 dmg) | throw **3s** (near and far), freeze 12s, blizzard 20s | 71% |
+
+- **Streak rule** (all three bosses): use the normal attack at most 2 times in a row, then give one turn to a ready secondary. This is what guarantees "most frequent" even when the primary is range-gated (Golem's cone only reaches 8 units, so pure cooldown ordering gave 0% when the player kites).
+- Skeleton: removed the separate fourth melee attack (`MeleeAttack`, `meleeDamage`, `meleeCooldown`, `nextMelee`, `AttackState`); only `meleeRange` remains as approach/stop distance. Priority dash > spin > roar.
+- Golem: priority heal-when-low > cone (in range) > throw. Throw still covers the case where the cone cannot reach.
+- Yeti priority: throw > freeze > blizzard.
+- Code and prefab values updated together so the Inspector does not keep old numbers.
+- Checks: runtime Roslyn compile passes; `Tests/check_boss_basic_attack.py` (static + streak simulation), `check_terrain_rules.py` pass. **Play Mode not executed**; real cast frequency, dash feel and range behaviour still need visual confirmation.
+
+### Known dead/unused data (not removed yet)
+- Golem: `throwRange` field has no remaining reference after the priority change; `throwDamage` is unused because `GolemFireball` owns its own damage; `body` is assigned but never read; prefab still serializes an orphan `chaseRange`.
+- Yeti: `snowflakeVfx`, `vfxDuration` and `ShowVfx()` have no call sites.
+- Skeleton: `meleeRange` is still live (stop distance, walk/idle) but the name no longer matches its only use.
+
+
+
 ## Terrain interactions / wider camera — 2026-12-06
 
 - CameraFollow sets orthographic size 6 at Awake (was camera scene size 5), retains map clamping. ViewSize is a new Inspector tunable; scene was not regenerated.

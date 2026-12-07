@@ -249,7 +249,7 @@ MonoBehaviour:
   dashDamage: 20
   spinDamage: 30
   roarDamage: 35
-  dashCooldown: 8
+  dashCooldown: 3
   spinCooldown: 10
   roarCooldown: 14
   dashSpeed: 10

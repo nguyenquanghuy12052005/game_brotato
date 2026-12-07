@@ -39,6 +39,10 @@ public class MapManager : MonoBehaviour
     [SerializeField, Min(1f)] private float mapHalfWidth = 14f;
     [SerializeField, Min(1f)] private float mapHalfHeight = 8f;
 
+    public Rect PlayBounds => new Rect(
+        (CurrentSettings != null ? CurrentSettings.centerX : 0f) - mapHalfWidth,
+        -mapHalfHeight, mapHalfWidth * 2f, mapHalfHeight * 2f);
+
     public int CurrentMap { get; private set; } = 0;
     public int TotalMaps => maps != null ? maps.Length : 0;
     public bool IsLastMap => CurrentMap >= TotalMaps - 1;

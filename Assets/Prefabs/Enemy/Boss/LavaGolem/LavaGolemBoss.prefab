@@ -245,7 +245,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LavaGolemBossAI
   chaseRange: 14
   coneLength: 8
-  coneCooldown: 4
+  coneCooldown: 3
   throwRange: 14
   throwCooldown: 6
   coneDamage: 40
@@ -260,3 +260,4 @@ MonoBehaviour:
   lavaPoolSprite: {fileID: 21300000, guid: eec5411bb1af19e4483cc616bb81b166, type: 3}
   vfxDuration: 1
   mouthOffset: {x: 0.45, y: 1.45}
+  throwHandOffset: {x: 0.92, y: 1.45}
