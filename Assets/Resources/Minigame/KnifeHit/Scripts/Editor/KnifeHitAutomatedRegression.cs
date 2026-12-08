@@ -63,7 +63,7 @@ namespace MiniGames.KnifeHit.EditorTests
                 BeginRegression();
                 return;
             }
-            evidencePrefixOverride = "KH10_VFX";
+            evidencePrefixOverride = "KH10_POLISH_01";
             BeginRegression();
         }
 
@@ -393,7 +393,7 @@ namespace MiniGames.KnifeHit.EditorTests
             Vector2[] pivots = { Vector2.zero, new Vector2(23f, 94.5f), new Vector2(23f, 0f), new Vector2(11.5f, 141.75f) };
             Vector2[] normals = { Vector2.up, Vector2.right, Vector2.down, Vector2.left };
             float[] angles = { 0f, 45f, -90f, 180f };
-            float[] scales = { 0.28f, 0.18f };
+            float[] scales = { 0.45f, 0.56f, 0.28f, 0.18f };
             Vector2 contact = new Vector2(1.25f, -0.4f);
             const float depth = 0.1f;
             foreach (Vector2 pivot in pivots)
@@ -495,6 +495,27 @@ namespace MiniGames.KnifeHit.EditorTests
                 "Saved scene counter initializes to eight throws");
             Check(controller != null && controller.Target.EmbeddedKnifeCount == 2,
                 "Saved scene contains exactly two initial embedded knives");
+            Check(controller != null && controller.Config != null &&
+                  Mathf.Approximately(controller.Config.EmbeddedKnifeScale, 0.45f) &&
+                  Vector3.Distance(controller.KnifePreview.localScale, Vector3.one * 0.45f) < 0.0001f &&
+                  Vector3.Distance(controller.ProjectilePrefab.transform.localScale, Vector3.one * 0.45f) < 0.0001f,
+                "Saved scene preview and projectile use the shared 0.45 knife visibility scale");
+            if (controller != null)
+            {
+                Transform embedded = controller.Target.EmbeddedKnives;
+                bool embeddedScaleMatches = true;
+                foreach (Transform knife in embedded)
+                    if (knife.name.StartsWith("EmbeddedKnife_", StringComparison.Ordinal) &&
+                        Vector3.Distance(knife.localScale, Vector3.one * controller.Config.EmbeddedKnifeScale) > 0.0001f)
+                        embeddedScaleMatches = false;
+                Check(embeddedScaleMatches, "Initial embedded knives use the same configured visual scale");
+                Check(controller.KnifeCounter != null && controller.SuccessfulThrowCounter != null &&
+                      controller.InstructionText != null && controller.InstructionText.text.Contains("Space"),
+                    "HUD retains both counters and the mouse/Space instruction");
+                Transform progressBar = controller.KnifeCounter.transform.parent.Find("ThrowProgressBar");
+                Check(progressBar == null || !progressBar.gameObject.activeSelf,
+                    "HUD has no active duplicate throw progress bar");
+            }
             Check(Camera.main != null && Camera.main.orthographic, "Saved KnifeHit camera is orthographic");
             EventSystem[] eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
             Check(eventSystems.Length == 1 && eventSystems[0].GetComponent<InputSystemUIInputModule>() != null,
@@ -826,9 +847,13 @@ namespace MiniGames.KnifeHit.EditorTests
                 Check(fixture.Target.EmbeddedKnives.childCount == 2 && fixture.Target.EmbeddedKnifeCount == 2,
                     "Retry removes only the run's attachments and restores the two original knives");
                 Check(!fixture.Controller.ResultPanel.activeSelf && !fixture.Controller.VictoryPanel.activeSelf &&
-                      !fixture.Controller.DefeatPanel.activeSelf && fixture.Controller.ThrowProgressFill.fillAmount == 0f &&
+                      !fixture.Controller.DefeatPanel.activeSelf &&
                       fixture.Controller.RetryButton.onClick.GetPersistentEventCount() == 0,
-                    "Retry hides result UI, clears progress and uses no serialized duplicate listener");
+                    "Retry hides result UI and uses no serialized duplicate listener");
+                Check(fixture.Controller.KnifeCounter != null && fixture.Controller.SuccessfulThrowCounter != null &&
+                      fixture.Controller.InstructionText != null &&
+                      fixture.Controller.KnifeCounter.transform.parent.Find("ThrowProgressBar") == null,
+                    "Retry keeps both counters/instructions with no progress bar or stale UI reference");
                 Check(fixture.Input.enabled && CountFlying(fixture.ProjectileRoot) == 0,
                     "Retry restores input and clears all previous projectiles");
             }
@@ -1056,7 +1081,7 @@ namespace MiniGames.KnifeHit.EditorTests
             SetField(fixture.Config, "collisionDistancePadding", 0.01f);
             SetField(fixture.Config, "collisionSweepStepDistance", 0.01f);
             SetField(fixture.Config, "knifeEmbedDepth", 0.1f);
-            SetField(fixture.Config, "embeddedKnifeScale", 0.18f);
+            SetField(fixture.Config, "embeddedKnifeScale", sourceConfig.EmbeddedKnifeScale);
             if (!fixture.Config.IsValid) throw new InvalidOperationException("Runtime-only test config is invalid.");
 
             fixture.Root = new GameObject("KH04_Runtime_Test_Fixture");
@@ -1079,7 +1104,7 @@ namespace MiniGames.KnifeHit.EditorTests
             fixture.ProjectileRoot = projectileRootObject.transform;
             GameObject previewObject = NewChild(fixture.Root.transform, "KnifePreview");
             previewObject.AddComponent<SpriteRenderer>().sprite = knifeSprite;
-            previewObject.transform.localScale = Vector3.one * 0.28f;
+            previewObject.transform.localScale = Vector3.one * fixture.Config.EmbeddedKnifeScale;
             fixture.KnifePreview = previewObject.transform;
 
             GameObject canvasObject = NewChild(fixture.Root.transform, "TestCanvas");
@@ -1090,13 +1115,6 @@ namespace MiniGames.KnifeHit.EditorTests
             Text successCounter = successCounterObject.AddComponent<Text>();
             GameObject instructionObject = NewChild(canvasObject.transform, "InstructionText");
             Text instruction = instructionObject.AddComponent<Text>();
-            GameObject progressBarObject = NewChild(canvasObject.transform, "ThrowProgressBar");
-            progressBarObject.AddComponent<Image>();
-            GameObject progressFillObject = NewChild(progressBarObject.transform, "Fill");
-            Image progressFill = progressFillObject.AddComponent<Image>();
-            progressFill.type = Image.Type.Filled;
-            progressFill.fillMethod = Image.FillMethod.Horizontal;
-            progressFill.fillAmount = 0f;
             GameObject resultPanel = NewChild(canvasObject.transform, "ResultPanel");
             resultPanel.AddComponent<Image>();
             GameObject victoryPanel = NewChild(resultPanel.transform, "VictoryPanel");
@@ -1125,7 +1143,6 @@ namespace MiniGames.KnifeHit.EditorTests
             SetField(fixture.Controller, "knifeCounter", counter);
             SetField(fixture.Controller, "successfulThrowCounter", successCounter);
             SetField(fixture.Controller, "instructionText", instruction);
-            SetField(fixture.Controller, "throwProgressFill", progressFill);
             SetField(fixture.Controller, "resultPanel", resultPanel);
             SetField(fixture.Controller, "victoryPanel", victoryPanel);
             SetField(fixture.Controller, "victoryText", victoryText);

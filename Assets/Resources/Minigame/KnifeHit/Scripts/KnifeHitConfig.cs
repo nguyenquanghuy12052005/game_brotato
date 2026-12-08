@@ -15,7 +15,7 @@ namespace MiniGames.KnifeHit
         [SerializeField, Range(0f, 0.05f)] private float collisionDistancePadding = 0.01f;
         [SerializeField, Range(0.001f, 0.1f)] private float collisionSweepStepDistance = 0.01f;
         [SerializeField, Min(0.01f)] private float knifeEmbedDepth = 0.1f;
-        [SerializeField, Range(0.05f, 0.5f)] private float embeddedKnifeScale = 0.18f;
+        [SerializeField, Range(0.05f, 0.5f)] private float embeddedKnifeScale = 0.45f;
 
         public int RequiredKnifeCount => requiredKnifeCount;
         public int InitialEmbeddedKnifeCount => initialEmbeddedKnifeCount;

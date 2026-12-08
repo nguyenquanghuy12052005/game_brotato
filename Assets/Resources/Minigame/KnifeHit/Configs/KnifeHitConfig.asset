@@ -22,4 +22,4 @@ MonoBehaviour:
   collisionDistancePadding: 0.01
   collisionSweepStepDistance: 0.01
   knifeEmbedDepth: 0.1
-  embeddedKnifeScale: 0.18
+  embeddedKnifeScale: 0.45

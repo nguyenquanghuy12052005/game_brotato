@@ -26,6 +26,9 @@ namespace MiniGames.KnifeHit.Editor
         private const string ConfigPath = ConfigsPath + "/KnifeHitConfig.asset";
         private const string ParticleMaterialPath = MaterialsPath + "/KnifeHitParticles.mat";
         private const string ProjectilePath = PrefabsPath + "/KnifeHitProjectile.prefab";
+        private const float DefaultKnifeVisualScale = 0.45f;
+        private const float LegacyProjectileVisualScale = 0.28f;
+        private const float LegacyEmbeddedKnifeScale = 0.18f;
         private const string TargetSpritePath = SpritesPath + "/TargetPlaceholder.png";
         private const string KnifeSpritePath = SpritesPath + "/KnifePlaceholder.png";
         private const string BackgroundSpritePath = SpritesPath + "/BackgroundPlaceholder.png";
@@ -66,6 +69,7 @@ namespace MiniGames.KnifeHit.Editor
                 Sprite artKnife = LoadAuthoredSprite(ArtKnifeSpritePath, knifeSprite, createdAssets, reusedAssets);
                 Sprite artBackground = LoadAuthoredSprite(ArtBackgroundSpritePath, backgroundSprite, createdAssets, reusedAssets);
                 KnifeHitConfig config = LoadOrCreateConfig(createdAssets, reusedAssets);
+                float knifeVisualScale = EnsureKnifeVisibilityScale(config, createdAssets, reusedAssets);
                 Texture2D particleTexture = LoadOrCreateParticleTexture(createdAssets, reusedAssets);
                 Material particleMaterial = LoadOrCreateParticleMaterial(particleTexture, createdAssets, reusedAssets);
                 AudioClip throwClip = LoadModuleAudio("KnifeThrow", createdAssets, reusedAssets);
@@ -73,13 +77,14 @@ namespace MiniGames.KnifeHit.Editor
                 AudioClip clashClip = LoadModuleAudio("KnifeClash", createdAssets, reusedAssets);
                 AudioClip victoryClip = LoadModuleAudio("KnifeVictory", createdAssets, reusedAssets);
                 AudioClip defeatClip = LoadModuleAudio("KnifeDefeat", createdAssets, reusedAssets);
-                EnsureProjectilePrefab(artKnife, knifeSprite, createdAssets, reusedAssets);
+                EnsureProjectilePrefab(artKnife, knifeSprite, knifeVisualScale, createdAssets, reusedAssets);
 
                 bool otherScenesLoaded = SceneManager.sceneCount > 1;
                 EditorSceneManager.SetActiveScene(scene);
                 var createdObjects = new List<string>();
                 var reusedObjects = new List<string>();
                 BuildSceneObjects(scene, artTarget, artKnife, artBackground, targetSprite, knifeSprite, config,
+                    knifeVisualScale,
                     throwClip, embedClip, clashClip, victoryClip, defeatClip, particleMaterial,
                     createdObjects, reusedObjects);
 
@@ -149,6 +154,28 @@ namespace MiniGames.KnifeHit.Editor
                 Debug.LogError("[KnifeHit] VALIDATE FOUNDATION: FAIL — " + exception.Message);
                 Debug.LogException(exception);
             }
+        }
+
+        [MenuItem("Tools/Minigame/Knife Hit/Capture Game View Evidence")]
+        private static void CaptureGameViewEvidence()
+        {
+            if (!EditorApplication.isPlaying)
+            {
+                Debug.LogWarning("[KnifeHit] Capture Game View Evidence chỉ dùng khi Play Mode đang chạy.");
+                return;
+            }
+
+            KnifeHitController controller = UnityEngine.Object.FindFirstObjectByType<KnifeHitController>();
+            string state = controller != null ? controller.State.ToString() : "Unknown";
+            int count = controller != null ? controller.SuccessfulThrowCount : 0;
+            EnsureFolder("Assets/Resources/Minigame/KnifeHit/Evidence");
+            string stem = $"Assets/Resources/Minigame/KnifeHit/Evidence/KH10_POLISH_01_{state}_{count:00}";
+            string path = stem + ".png";
+            int suffix = 2;
+            while (File.Exists(ToFullPath(path))) path = stem + $"_{suffix++:00}.png";
+
+            ScreenCapture.CaptureScreenshot(ToFullPath(path));
+            Debug.Log($"[KnifeHit] Screenshot capture requested: {path} (Game View state={state}, attached={count}).");
         }
 
         [MenuItem("Tools/Minigame/Knife Hit/Setup Core Gameplay")]
@@ -301,7 +328,7 @@ namespace MiniGames.KnifeHit.Editor
                 if (needsRepair)
                 {
                     if (!EditorUtility.DisplayDialog("Setup Knife Hit Collision",
-                            "Một hoặc nhiều thông số hình học không hợp lệ. Chỉ field lỗi sẽ được đặt về prototype defaults: angle 0.12 rad, padding 0.01, sweep step 0.01, embed depth 0.1, knife scale 0.18.",
+                            "Một hoặc nhiều thông số hình học không hợp lệ. Chỉ field lỗi sẽ được đặt về defaults: angle 0.12 rad, padding 0.01, sweep step 0.01, embed depth 0.1, knife scale 0.45.",
                             "Sửa field lỗi", "Hủy"))
                     {
                         CloseIfOpenedHere(scene, wasLoaded);
@@ -313,7 +340,7 @@ namespace MiniGames.KnifeHit.Editor
                     if (step.floatValue <= 0f || step.floatValue > 0.1f) step.floatValue = 0.01f;
                     if (depth.floatValue <= 0f || depth.floatValue >= config.TargetRadius)
                         depth.floatValue = Mathf.Min(0.1f, config.TargetRadius * 0.25f);
-                    if (scale.floatValue < 0.05f || scale.floatValue > 0.5f) scale.floatValue = 0.18f;
+                    if (scale.floatValue < 0.05f || scale.floatValue > 0.5f) scale.floatValue = DefaultKnifeVisualScale;
                     if (angle.floatValue <= 0f || angle.floatValue > 0.5f) angle.floatValue = 0.12f;
                     serializedConfig.ApplyModifiedProperties();
                     EditorUtility.SetDirty(config);
@@ -561,7 +588,7 @@ namespace MiniGames.KnifeHit.Editor
             Vector2 contact = new Vector2(1.25f, -0.4f);
             Vector2[] normals = { Vector2.up, Vector2.right, Vector2.down, Vector2.left };
             float[] rotations = { 0f, 45f, -90f, 180f };
-            float[] scales = { 0.28f, 0.18f };
+            float[] scales = { 0.45f, 0.56f, 0.28f, 0.18f };
             const float embedDepth = 0.1f;
             for (int shapeIndex = 0; shapeIndex < shapes.Length && attachmentCasesPassed; shapeIndex++)
             for (int scaleIndex = 0; scaleIndex < scales.Length && attachmentCasesPassed; scaleIndex++)
@@ -615,12 +642,33 @@ namespace MiniGames.KnifeHit.Editor
                     failures.Add("Controller projectile prefab reference does not match module prefab.");
                 if (controller.Config != config || controller.Target.Config != config)
                     failures.Add("Controller and target must reference the module config.");
+                Transform preview = controller.KnifePreview;
+                if (preview != null && config != null &&
+                    Vector3.Distance(preview.localScale, Vector3.one * config.EmbeddedKnifeScale) > 0.0001f)
+                    failures.Add("KnifePreview scale phải đồng nhất với Config.EmbeddedKnifeScale.");
             }
             if (controllerObject != null && controllerObject.GetComponents<KnifeHitInput>().Length != 1)
                 failures.Add("Controller object must contain exactly one KnifeHitInput.");
             if (prefabLogic == null) failures.Add("Projectile prefab is missing KnifeHitProjectile.");
             else if (prefab.GetComponents<KnifeHitProjectile>().Length != 1)
                 failures.Add("Projectile prefab must contain exactly one KnifeHitProjectile.");
+            if (prefab != null && config != null &&
+                Vector3.Distance(prefab.transform.localScale, Vector3.one * config.EmbeddedKnifeScale) > 0.0001f)
+                failures.Add("Projectile prefab scale phải đồng nhất với Config.EmbeddedKnifeScale.");
+            if (config != null)
+            {
+                GameObject target = FindUniqueByName(scene, "TargetRoot");
+                Transform embedded = target != null ? target.transform.Find("EmbeddedKnives") : null;
+                if (embedded != null)
+                    foreach (Transform knife in embedded)
+                    {
+                        if (!knife.name.StartsWith("EmbeddedKnife_", StringComparison.Ordinal)) continue;
+                        if (Vector3.Distance(knife.localScale, Vector3.one * config.EmbeddedKnifeScale) > 0.0001f)
+                            failures.Add(knife.name + " scale phải đồng nhất với Config.EmbeddedKnifeScale.");
+                    }
+                if (Mathf.Abs(config.EmbeddedKnifeScale - DefaultKnifeVisualScale) > 0.0001f)
+                    failures.Add($"Knife visibility scale ngoài phạm vi prototype được phê duyệt: {config.EmbeddedKnifeScale:F3}.");
+            }
 
             return foundationReport + "\nCore gameplay references: " +
                    (failures.Count == 0 ? "PASS" : "FAIL (" + failures.Count + " issues)");
@@ -738,8 +786,6 @@ namespace MiniGames.KnifeHit.Editor
                 { "KnifeCounter", "UI" },
                 { "SuccessfulThrowCounter", "UI" },
                 { "InstructionText", "UI" },
-                { "ThrowProgressBar", "UI" },
-                { "Fill", "ThrowProgressBar" },
                 { "ResultPanel", "UI" },
                 { "VictoryPanel", "ResultPanel" },
                 { "VictoryText", "VictoryPanel" },
@@ -791,6 +837,7 @@ namespace MiniGames.KnifeHit.Editor
 
         private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
             Sprite backgroundSprite, Sprite placeholderTarget, Sprite placeholderKnife, KnifeHitConfig config,
+            float knifeVisualScale,
             AudioClip throwClip, AudioClip embedClip, AudioClip clashClip, AudioClip victoryClip, AudioClip defeatClip,
             Material particleMaterial,
             List<string> created, List<string> reused)
@@ -834,7 +881,7 @@ namespace MiniGames.KnifeHit.Editor
             }
             if (IsNew(targetVisual, created)) targetRenderer.sortingOrder = 1;
             GameObject embeddedKnives = EnsureChild(targetRoot.transform, "EmbeddedKnives", created, reused);
-            CreateInitialKnifePlaceholders(embeddedKnives.transform, knifeSprite, config, created, reused);
+            CreateInitialKnifePlaceholders(embeddedKnives.transform, knifeSprite, config, knifeVisualScale, created, reused);
             foreach (Transform child in embeddedKnives.transform)
             {
                 SpriteRenderer embeddedRenderer = child.GetComponent<SpriteRenderer>();
@@ -857,12 +904,13 @@ namespace MiniGames.KnifeHit.Editor
             if (IsNew(preview, created))
             {
                 preview.transform.localPosition = throwOrigin.transform.localPosition - projectileRoot.transform.localPosition;
-                preview.transform.localScale = Vector3.one * 0.28f;
+                preview.transform.localScale = Vector3.one * knifeVisualScale;
                 previewRenderer.sortingOrder = 5;
             }
+            SetKnifeScaleIfAtKnownDefault(preview.transform, knifeVisualScale, LegacyProjectileVisualScale);
 
             CreateOrReuseUI(root.transform, created, reused, out Text counter,
-                out Text successfulCounter, out Text instruction, out Image progressFill,
+                out Text successfulCounter, out Text instruction,
                 out GameObject resultPanel, out GameObject victoryPanel, out Text victoryText,
                 out GameObject defeatPanel, out Text defeatText, out Button retry);
             GameObject controllerObject = EnsureChild(root.transform, "KnifeHitController", created, reused);
@@ -874,7 +922,6 @@ namespace MiniGames.KnifeHit.Editor
             SetReferenceIfEmpty(controller, "knifeCounter", counter);
             SetReferenceIfEmpty(controller, "successfulThrowCounter", successfulCounter);
             SetReferenceIfEmpty(controller, "instructionText", instruction);
-            SetReferenceIfEmpty(controller, "throwProgressFill", progressFill);
             SetReferenceIfEmpty(controller, "resultPanel", resultPanel);
             SetReferenceIfEmpty(controller, "victoryPanel", victoryPanel);
             SetReferenceIfEmpty(controller, "victoryText", victoryText);
@@ -957,8 +1004,16 @@ namespace MiniGames.KnifeHit.Editor
         }
 
         private static void CreateInitialKnifePlaceholders(Transform container, Sprite knifeSprite,
-            KnifeHitConfig config, List<string> created, List<string> reused)
+            KnifeHitConfig config, float knifeVisualScale, List<string> created, List<string> reused)
         {
+            foreach (Transform existing in container)
+            {
+                SpriteRenderer existingRenderer = existing.GetComponent<SpriteRenderer>();
+                if (existing.name.StartsWith("EmbeddedKnife_", StringComparison.Ordinal) ||
+                    existingRenderer != null && existingRenderer.sprite == knifeSprite)
+                    SetKnifeScaleIfAtKnownDefault(existing, knifeVisualScale, LegacyEmbeddedKnifeScale);
+            }
+
             int index = 1;
             while (CountKnifePlaceholders(container, knifeSprite) < config.InitialEmbeddedKnifeCount)
             {
@@ -976,9 +1031,19 @@ namespace MiniGames.KnifeHit.Editor
                     Mathf.Sin(angle) * config.TargetRadius,
                     0f);
                 knife.transform.localRotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg + 90f);
-                knife.transform.localScale = Vector3.one * 0.18f;
+                knife.transform.localScale = Vector3.one * knifeVisualScale;
                 renderer.sortingOrder = 2;
             }
+        }
+
+        private static void SetKnifeScaleIfAtKnownDefault(Transform knife, float targetScale, float legacyScale)
+        {
+            if (knife == null) return;
+            Vector3 current = knife.localScale;
+            Vector3 legacy = Vector3.one * legacyScale;
+            Vector3 target = Vector3.one * targetScale;
+            if (Vector3.Distance(current, legacy) <= 0.0001f)
+                knife.localScale = target;
         }
 
         private static int CountKnifePlaceholders(Transform container, Sprite knifeSprite)
@@ -996,7 +1061,7 @@ namespace MiniGames.KnifeHit.Editor
         }
 
         private static void CreateOrReuseUI(Transform root, List<string> created, List<string> reused,
-            out Text counter, out Text successfulCounter, out Text instruction, out Image progressFill,
+            out Text counter, out Text successfulCounter, out Text instruction,
             out GameObject resultPanel, out GameObject victoryPanel, out Text victoryText,
             out GameObject defeatPanel, out Text defeatText, out Button retry)
         {
@@ -1051,35 +1116,7 @@ namespace MiniGames.KnifeHit.Editor
                 26, TextAnchor.MiddleCenter, created, reused);
             if (!IsNew(instruction.gameObject, created) && instruction.text == "Chuột trái hoặc Space để ném dao.")
                 instruction.fontSize = 26;
-
-            GameObject progressBar = EnsureChild(canvasObject.transform, "ThrowProgressBar", created, reused);
-            Image progressBarImage = EnsureComponent<Image>(progressBar, created, reused, out bool addedProgressBarImage);
-            if (IsNew(progressBar, created) || addedProgressBarImage)
-                progressBarImage.color = new Color(0.07f, 0.1f, 0.14f, 0.95f);
-            ConfigureRectIfNew(progressBar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(720f, 22f), created);
-            GameObject fillObject = EnsureChild(progressBar.transform, "Fill", created, reused);
-            progressFill = EnsureComponent<Image>(fillObject, created, reused, out bool addedProgressFill);
-            if (IsNew(fillObject, created) || addedProgressFill)
-            {
-                progressFill.color = new Color(0.45f, 0.83f, 0.63f, 1f);
-                progressFill.type = Image.Type.Filled;
-                progressFill.fillMethod = Image.FillMethod.Horizontal;
-                progressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-                progressFill.fillAmount = 0f;
-            }
-            ConfigureRectIfNew(fillObject, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f),
-                Vector2.zero, Vector2.zero, created);
-
-            if (!IsNew(progressBar, created))
-            {
-                RectTransform progressRect = progressBar.GetComponent<RectTransform>();
-                if (progressRect != null && progressRect.sizeDelta == new Vector2(640f, 18f))
-                {
-                    progressRect.sizeDelta = new Vector2(720f, 22f);
-                    progressRect.anchoredPosition = new Vector2(0f, 90f);
-                }
-            }
+            RemoveLegacyProgressBar(canvasObject.transform, created, reused);
 
             resultPanel = EnsureChild(canvasObject.transform, "ResultPanel", created, reused);
             Image panelImage = EnsureComponent<Image>(resultPanel, created, reused, out bool addedPanelImage);
@@ -1153,6 +1190,46 @@ namespace MiniGames.KnifeHit.Editor
             if (IsNew(resultPanel, created)) resultPanel.SetActive(false);
             if (IsNew(victoryPanel, created)) victoryPanel.SetActive(false);
             if (IsNew(defeatPanel, created)) defeatPanel.SetActive(false);
+        }
+
+        private static void RemoveLegacyProgressBar(Transform canvas, List<string> created, List<string> reused)
+        {
+            Transform legacy = canvas.Find("ThrowProgressBar");
+            if (legacy == null) return;
+
+            Transform fill = legacy.childCount == 1 && legacy.GetChild(0).name == "Fill"
+                ? legacy.GetChild(0) : null;
+            bool generatedOnly = fill != null && fill.childCount == 0 &&
+                                 IsGeneratedProgressBarImage(legacy.gameObject) &&
+                                 IsGeneratedProgressBarImage(fill.gameObject);
+            if (generatedOnly)
+            {
+                Undo.DestroyObjectImmediate(legacy.gameObject);
+                created.Add("Removed legacy ThrowProgressBar/Fill UI");
+                return;
+            }
+
+            if (legacy.gameObject.activeSelf)
+            {
+                Undo.RecordObject(legacy.gameObject, "Hide legacy Knife Hit progress bar");
+                legacy.gameObject.SetActive(false);
+                EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);
+            }
+            reused.Add("Preserved customized legacy ThrowProgressBar in inactive state");
+            Debug.LogWarning("[KnifeHit] ThrowProgressBar có nội dung tùy chỉnh nên được giữ lại nhưng ẩn. " +
+                             "Controller không còn tham chiếu hoặc cần thanh này.");
+        }
+
+        private static bool IsGeneratedProgressBarImage(GameObject gameObject)
+        {
+            if (gameObject.GetComponent<Image>() == null || gameObject.GetComponents<Image>().Length != 1 ||
+                gameObject.GetComponents<Graphic>().Length != 1)
+                return false;
+
+            foreach (Component component in gameObject.GetComponents<Component>())
+                if (!(component is RectTransform) && !(component is CanvasRenderer) && !(component is Image))
+                    return false;
+            return true;
         }
 
         private static void ResizeDefaultResultCard(GameObject panel)
@@ -1312,6 +1389,29 @@ namespace MiniGames.KnifeHit.Editor
             return config;
         }
 
+        private static float EnsureKnifeVisibilityScale(KnifeHitConfig config,
+            List<string> created, List<string> reused)
+        {
+            var serialized = new SerializedObject(config);
+            SerializedProperty scale = serialized.FindProperty("embeddedKnifeScale");
+            if (scale == null) throw new MissingFieldException("KnifeHitConfig.embeddedKnifeScale is missing.");
+
+            if (Mathf.Approximately(scale.floatValue, LegacyEmbeddedKnifeScale))
+            {
+                scale.floatValue = DefaultKnifeVisualScale;
+                serialized.ApplyModifiedProperties();
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssetIfDirty(config);
+                created.Add($"KnifeHitConfig.embeddedKnifeScale {LegacyEmbeddedKnifeScale:F2} -> {DefaultKnifeVisualScale:F2}");
+            }
+            else
+            {
+                reused.Add($"KnifeHitConfig.embeddedKnifeScale {scale.floatValue:F2}");
+            }
+
+            return scale.floatValue;
+        }
+
         private static Texture2D LoadOrCreateParticleTexture(List<string> created, List<string> reused)
         {
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(ParticleTexturePath);
@@ -1451,24 +1551,40 @@ namespace MiniGames.KnifeHit.Editor
             return sprite;
         }
 
-        private static void EnsureProjectilePrefab(Sprite knifeSprite, Sprite placeholderKnife, List<string> created,
-            List<string> reused)
+        private static void EnsureProjectilePrefab(Sprite knifeSprite, Sprite placeholderKnife,
+            float knifeVisualScale, List<string> created, List<string> reused)
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
             if (existing != null)
             {
                 reused.Add(ProjectilePath);
                 SpriteRenderer existingRenderer = existing.GetComponent<SpriteRenderer>();
-                if (existingRenderer != null && existingRenderer.sprite == placeholderKnife)
+                bool replacePlaceholder = existingRenderer != null && existingRenderer.sprite == placeholderKnife;
+                bool upgradeKnownScale = Vector3.Distance(existing.transform.localScale,
+                    Vector3.one * LegacyProjectileVisualScale) <= 0.0001f;
+                if (replacePlaceholder || upgradeKnownScale)
                 {
                     GameObject contents = PrefabUtility.LoadPrefabContents(ProjectilePath);
                     try
                     {
                         SpriteRenderer prefabRenderer = contents.GetComponent<SpriteRenderer>();
+                        bool changed = false;
                         if (prefabRenderer != null && prefabRenderer.sprite == placeholderKnife)
                         {
                             prefabRenderer.sprite = knifeSprite;
+                            changed = true;
+                        }
+                        Vector3 desiredScale = Vector3.one * knifeVisualScale;
+                        if (Vector3.Distance(contents.transform.localScale,
+                                Vector3.one * LegacyProjectileVisualScale) <= 0.0001f)
+                        {
+                            contents.transform.localScale = desiredScale;
+                            changed = true;
+                        }
+                        if (changed)
+                        {
                             PrefabUtility.SaveAsPrefabAsset(contents, ProjectilePath);
+                            created.Add("Updated KnifeHitProjectile " + (upgradeKnownScale ? "sprite/visibility scale" : "sprite"));
                         }
                     }
                     finally { PrefabUtility.UnloadPrefabContents(contents); }
@@ -1479,7 +1595,7 @@ namespace MiniGames.KnifeHit.Editor
                 throw new InvalidOperationException($"Prefab path đã có file không đọc được; builder không ghi đè: {ProjectilePath}.");
 
             var projectile = new GameObject("KnifeHitProjectile");
-            projectile.transform.localScale = Vector3.one * 0.28f;
+            projectile.transform.localScale = Vector3.one * knifeVisualScale;
             SpriteRenderer renderer = projectile.AddComponent<SpriteRenderer>();
             renderer.sprite = knifeSprite;
             renderer.sortingOrder = 10;
@@ -1633,7 +1749,6 @@ namespace MiniGames.KnifeHit.Editor
                 if (ui != null && (controller.KnifeCounter != ui.transform.Find("KnifeCounter")?.GetComponent<Text>() ||
                     controller.SuccessfulThrowCounter != ui.transform.Find("SuccessfulThrowCounter")?.GetComponent<Text>() ||
                     controller.InstructionText != ui.transform.Find("InstructionText")?.GetComponent<Text>() ||
-                    controller.ThrowProgressFill != ui.transform.Find("ThrowProgressBar/Fill")?.GetComponent<Image>() ||
                     controller.ResultPanel != ui.transform.Find("ResultPanel")?.gameObject ||
                     controller.VictoryPanel != ui.transform.Find("ResultPanel/VictoryPanel")?.gameObject ||
                     controller.VictoryText != ui.transform.Find("ResultPanel/VictoryPanel/VictoryText")?.GetComponent<Text>() ||
@@ -1663,9 +1778,9 @@ namespace MiniGames.KnifeHit.Editor
                 RequireUniqueChild(scene, ui.transform, "KnifeCounter", failures);
                 RequireUniqueChild(scene, ui.transform, "SuccessfulThrowCounter", failures);
                 RequireUniqueChild(scene, ui.transform, "InstructionText", failures);
-                GameObject progressBar = RequireUniqueChild(scene, ui.transform, "ThrowProgressBar", failures);
-                if (progressBar != null && progressBar.transform.Find("Fill")?.GetComponent<Image>() == null)
-                    failures.Add("ThrowProgressBar cần child Fill với Image.");
+                Transform progressBar = ui.transform.Find("ThrowProgressBar");
+                if (progressBar != null && progressBar.gameObject.activeSelf)
+                    failures.Add("ThrowProgressBar dư thừa phải được gỡ khỏi HUD hoặc ẩn.");
                 GameObject panel = RequireUniqueChild(scene, ui.transform, "ResultPanel", failures);
                 if (panel != null)
                 {
@@ -1783,7 +1898,7 @@ namespace MiniGames.KnifeHit.Editor
                 "KnifeHitRoot", "Main Camera", "Global Light 2D", "Background", "TargetRoot", "TargetVisual",
                 "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview",
                 "KnifeHitController", "FeedbackVfxRoot", "KnifeHitAudio", "UI", "KnifeCounter", "InstructionText", "ResultPanel",
-                "SuccessfulThrowCounter", "ThrowProgressBar", "Fill", "VictoryPanel", "VictoryText",
+                "SuccessfulThrowCounter", "VictoryPanel", "VictoryText",
                 "DefeatPanel", "DefeatText", "RetryButton", "RetryLabel"
             };
             foreach (string name in requiredNames)

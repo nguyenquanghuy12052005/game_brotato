@@ -28,7 +28,6 @@ namespace MiniGames.KnifeHit
         [SerializeField] private Text knifeCounter;
         [SerializeField] private Text successfulThrowCounter;
         [SerializeField] private Text instructionText;
-        [SerializeField] private Image throwProgressFill;
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private GameObject victoryPanel;
         [SerializeField] private Text victoryText;
@@ -47,7 +46,6 @@ namespace MiniGames.KnifeHit
         public Text KnifeCounter => knifeCounter;
         public Text SuccessfulThrowCounter => successfulThrowCounter;
         public Text InstructionText => instructionText;
-        public Image ThrowProgressFill => throwProgressFill;
         public GameObject ResultPanel => resultPanel;
         public GameObject VictoryPanel => victoryPanel;
         public Text VictoryText => victoryText;
@@ -58,7 +56,7 @@ namespace MiniGames.KnifeHit
                                          target != null && target.IsConfigured &&
                                          throwOrigin != null && projectileRoot != null &&
                                          knifeCounter != null && successfulThrowCounter != null &&
-                                         instructionText != null && throwProgressFill != null &&
+                                         instructionText != null &&
                                          resultPanel != null && victoryPanel != null && victoryText != null &&
                                          defeatPanel != null && defeatText != null && retryButton != null;
         public bool IsCoreGameplayReady => IsFoundationReady && knifePreview != null &&
@@ -174,7 +172,7 @@ namespace MiniGames.KnifeHit
             activeProjectile = null;
             remainingKnives = Mathf.Max(0, remainingKnives - 1);
             successfulThrowCount++;
-            UpdateProgressUi();
+            UpdateCounters();
             bool completed = remainingKnives == 0;
             State = completed ? GameState.Victory : GameState.Playing;
             if (knifePreview != null) knifePreview.gameObject.SetActive(!completed);
@@ -247,18 +245,16 @@ namespace MiniGames.KnifeHit
             knifeCounter.text = $"Dao còn: {remainingKnives}";
             successfulThrowCounter.text = $"Đã cắm: 0/{config.RequiredKnifeCount}";
             instructionText.text = "Chuột trái hoặc Space để ném dao.";
-            throwProgressFill.fillAmount = 0f;
             victoryPanel.SetActive(false);
             defeatPanel.SetActive(false);
             resultPanel.SetActive(false);
             retryButton.interactable = false;
         }
 
-        private void UpdateProgressUi()
+        private void UpdateCounters()
         {
             knifeCounter.text = $"Dao còn: {remainingKnives}";
             successfulThrowCounter.text = $"Đã cắm: {successfulThrowCount}/{config.RequiredKnifeCount}";
-            throwProgressFill.fillAmount = Mathf.Clamp01((float)successfulThrowCount / config.RequiredKnifeCount);
         }
 
         private void EnableInputForState()
