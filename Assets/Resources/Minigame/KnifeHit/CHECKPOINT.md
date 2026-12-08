@@ -96,8 +96,16 @@ KH-08 commit: `cc1c1281` (`feat(knife-hit): add animation visual and audio feedb
 
 Baseline remains 8 required / 2 initial knives / 90°/s / 15 units/s / 0.2s. Physical Editor input produced one 8/8 Victory and one Defeat at 7/8. A seeded 24-run simulation used production projectiles/collision and 0.45–1.35s reaction intervals: **16/24 victories (67%)**, successful duration mean **7.48s**, median **7.45s**. Full suite: 881 PASS, 0 FAIL, 0 SKIP. This is a fast-cadence simulation, not a human study; its successful duration is below the 10–25s reference. The round remains brief and the observed success opportunity is reasonable for a transition minigame, so no config tuning is justified from these limited samples. If the team later requires 10+ seconds as a hard minimum, validate with more human runs before increasing cooldown.
 
-KH-09 commit: pending; simulation and evidence are complete, ready for its atomic commit.
+KH-09 commit: `c06fbef3` (`balance(knife-hit): tune standalone minigame`).
 
-## KH-10 — FINAL VERIFICATION (pending)
+## KH-10 — FINAL VERIFICATION (verified)
 
-Run final full regression after KH-09 and retain dedicated KH10 evidence. Checkpoint updated before the final run.
+Final Unity 6000.3.25f1 Batch Mode run on the saved `Assets/Scenes/KnifeHit.unity` completed after KH-09 commit: **881 PASS, 0 FAIL, 0 SKIP**. Editor runner compiled/loaded; Build Foundation PASS and the regression validated serialized scene wiring, Config/prefab, camera, required hierarchy, missing scripts and duplicates. Play Mode covered production throw/attachment/collision/Victory/Defeat, Retry after both outcomes plus 20 reset cycles, result uniqueness, target reverse/boundary rotation, 15/30/60 units/s, feedback/audio/effect lifecycle, seeded simulation and collision timing. No Unity runtime Error/Exception/Assert was captured.
+
+Input limitation: automated tests verify production Mouse/Space binding paths and callback deduplication, but do not deliver keyboard/mouse events end-to-end in this headless Batch Mode. Prior KH-03 user report includes manual Mouse/Space acceptance; KH-07 Computer Use visibly/physically verified mouse throws, Victory, Defeat and Retry after Defeat. Space was not re-tested physically in KH-10. Audio playback was exercised by AudioSource in Play Mode; speaker quality is unjudged. No player build, FPS/GC profile or controlled human balancing study was produced.
+
+Collision timing matrix (40 samples per cell, Editor Batch Mode) had mean **0.044–0.152 ms** across 2/5/10 embedded knives and 15/30/60 units/s; largest individual cell max was 0.315 ms. GC allocation and player-build performance are unknown. This is an Editor microbenchmark, not a frame-rate claim. The KH-09 baseline was retained with the limited simulation evidence described above.
+
+Evidence: `Evidence/KH10_Automated_Test_Report.md`, `Evidence/KH10_EditMode_Results.xml`, `Evidence/KH10_PlayMode_Results.xml`, `Evidence/KH10_Performance_Report.csv` and `Evidence/KH10_Regression_Report.md`. Unity Batch Mode exited 0. Startup log included license/network handshake warnings, but compilation completed and the runner captured no gameplay runtime errors.
+
+KH-10 commit: pending.

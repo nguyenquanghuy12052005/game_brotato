@@ -56,8 +56,16 @@ Baseline 8 required / 2 initial / 90°/s / 15 units/s / 0.2s giữ nguyên. Mô 
 
 Full regression KH09: 881 PASS/0 FAIL/0 SKIP. Performance collision query ở 2/5/10 dao và 15/30/60 units/s cho mean khoảng 0.044–0.148 ms; GC và player-build FPS chưa đo. Evidence `Evidence/KH09_*`.
 
-KH-09 commit: đang chờ atomic commit.
+KH-09 commit: `c06fbef3` (`balance(knife-hit): tune standalone minigame`).
 
-## KH-10 — FINAL VERIFICATION (pending)
+## KH-10 — FINAL VERIFICATION (verified)
 
-Chạy full regression lần cuối trên scene đã lưu, lưu evidence `Evidence/KH10_*`, ghi giới hạn đo lường và commit riêng. Không tuyên bố input mouse/keyboard end-to-end Batch hoặc chất lượng âm thanh loa thật nếu chưa có kiểm chứng tương ứng.
+Unity 6000.3.25f1 Batch Mode trên scene đã lưu: **881 PASS/0 FAIL/0 SKIP**, process exit 0. Editor runner compile/load PASS, Build Foundation PASS; test scene wiring/config/prefab/camera/hierarchy/missing scripts/duplicates và chạy production Play Mode cho throw/swept collision/attachment/Defeat/Victory/Retry, 20 reset cycles, event uniqueness, reverse/boundary rotation, tốc độ projectile cao, feedback/audio/effect lifecycle, seeded balance simulation và performance. Không ghi nhận runtime Error/Exception/Assert.
+
+Input: runner kiểm tra binding Mouse/Space và callback deduplication nhưng không phát input end-to-end trong headless Batch. KH-03 có báo cáo manual 15/15 bao gồm Mouse/Space; KH-07 Computer Use trực tiếp kiểm chứng ném chuột, Victory, Defeat và Retry từ Defeat. Không test Space bằng Computer Use trong KH-10. AudioSource playback chạy trong Play Mode, chưa đánh giá chất lượng loa thật.
+
+Performance: collision mean 0.044–0.152 ms ở ma trận 2/5/10 dao và 15/30/60 units/s; worst cell maximum 0.315 ms. Editor-only microbenchmark; GC, FPS và player-build chưa đo. Simulation không thay thế nghiên cứu người chơi. Startup log có warning licensing/network handshake, trong khi compilation và test runner vẫn hoàn tất thành công.
+
+Evidence `Evidence/KH10_*` gồm assertion report, Edit/Play XML, performance CSV và regression summary.
+
+KH-10 commit: đang chờ atomic commit.
