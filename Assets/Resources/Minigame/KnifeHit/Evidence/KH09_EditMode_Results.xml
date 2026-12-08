@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run name="Knife Hit EDIT" total="7" passed="7" failed="0" result="Passed">
+  <test-case name="Compile/load Editor regression runner" result="Passed"><output></output></test-case>
+  <test-case name="Four pivot shapes and physical equivalence" result="Passed"><output></output></test-case>
+  <test-case name="Sprite bounds conversion and production tip" result="Passed"><output></output></test-case>
+  <test-case name="Wood sweep hit, miss, tangent and high-speed traversal" result="Passed"><output></output></test-case>
+  <test-case name="Embedded handle/guard/blade sweep and clearance" result="Passed"><output></output></test-case>
+  <test-case name="Pivot-aware attachment offsets, angles, scales and depth" result="Passed"><output></output></test-case>
+  <test-case name="Reject invalid geometry inputs" result="Passed"><output></output></test-case>
+</test-run>

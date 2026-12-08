@@ -80,18 +80,24 @@ Added original pixel art sprites: `Sprites/FantasyDagger.png` (46×189), `Sprite
 
 KH-06 commit: `1524e5f1` (`art(knife-hit): add fantasy pixel art assets`).
 
-## KH-07 — UI/UX (in progress)
+## KH-07 — UI/UX (verified)
 
 Improved top HUD/title, progress bar and instruction readability, added one Input System UI EventSystem, and made Victory/Defeat overlay/card/button readable and centered. In Editor Play Mode, physical mouse input completed an 8/8 Victory. A real collision then showed Defeat at 7/8; clicking Retry returned to Ready at 8 remaining/0 of 8, without an unintended throw. A controller pointer-rectangle fallback handles the button if UI raycast delivery is unavailable; duplicate click handling is state-guarded. Batch regression after these edits compiled and returned **819 PASS, 0 FAIL, 0 SKIP**; Build Foundation and Validate Foundation both PASS. Physical screenshot: `Evidence/KH07_Physical_Retry.png`. Physical Victory→Retry remains covered by KH05 automation (20 cycles), not a second manual click.
 
-KH-07 commit: pending.
+KH-07 commit: `8e27979d` (`feat(knife-hit): polish gameplay UI and UX`).
 
 ## KH-08 — FEEDBACK (verified)
 
 Added `KnifeHitFeedback`, subscribed to existing throw/run result events. It emits lightweight presentation-only particle bursts on throw/hit/collision, plays five self-generated WAV cues (throw/embed/clash/victory/defeat), animates the result card with unscaled time, and scatters wood-chip-colored particles on Victory. Effects do not feed collision state. Builder wires a dedicated VFX root and local 2D AudioSource and validates all five clips/references. Audio import uses Unity 6.3 `defaultSampleSettings` with PCM/DecompressOnLoad. Build Foundation and validation PASS. Full Batch Mode regression: **830 PASS, 0 FAIL, 0 SKIP**, no runtime Console errors. It includes feedback event/audio/effect cleanup and disable/re-enable subscription tests. Evidence: `Evidence/KH08_*`. Audio was exercised by AudioSource PlayOneShot in headless Play Mode; audible sound quality has not been judged on physical speakers.
 
-KH-08 commit: pending.
+KH-08 commit: `cc1c1281` (`feat(knife-hit): add animation visual and audio feedback`).
 
-## KH-09 to KH-10 — IN PROGRESS
+## KH-09 — BALANCING (verified; baseline retained)
 
-Balancing evidence/simulation and final full regression/report/commits remain. Checkpoint updated before the current extended test run.
+Baseline remains 8 required / 2 initial knives / 90°/s / 15 units/s / 0.2s. Physical Editor input produced one 8/8 Victory and one Defeat at 7/8. A seeded 24-run simulation used production projectiles/collision and 0.45–1.35s reaction intervals: **16/24 victories (67%)**, successful duration mean **7.48s**, median **7.45s**. Full suite: 881 PASS, 0 FAIL, 0 SKIP. This is a fast-cadence simulation, not a human study; its successful duration is below the 10–25s reference. The round remains brief and the observed success opportunity is reasonable for a transition minigame, so no config tuning is justified from these limited samples. If the team later requires 10+ seconds as a hard minimum, validate with more human runs before increasing cooldown.
+
+KH-09 commit: pending; simulation and evidence are complete, ready for its atomic commit.
+
+## KH-10 — FINAL VERIFICATION (pending)
+
+Run final full regression after KH-09 and retain dedicated KH10 evidence. Checkpoint updated before the final run.

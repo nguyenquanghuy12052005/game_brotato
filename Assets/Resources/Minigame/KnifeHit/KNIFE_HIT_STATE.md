@@ -48,8 +48,16 @@ Commit: `1524e5f1` (`art(knife-hit): add fantasy pixel art assets`).
 
 Đã thêm component `KnifeHitFeedback`: VFX hạt ngắn cho throw/embed/collision/Victory, animation card kết quả bằng unscaled time và năm WAV tự tạo cho throw/embed/clash/victory/defeat. Không tham gia collision. Builder gắn riêng AudioSource 2D, clip và root VFX; validation PASS. Full regression 830 PASS/0 FAIL/0 SKIP; gồm PlayOneShot lifecycle, burst, animation, dọn hạt và disable/re-enable listener. Headless test kiểm tra AudioSource hoạt động; chất lượng âm thanh qua loa thật chưa được đánh giá. Evidence `Evidence/KH08_*`.
 
-KH-08 commit: pending.
+KH-08 commit: `cc1c1281` (`feat(knife-hit): add animation visual and audio feedback`).
 
-## KH-09 đến KH-10 — ĐANG THỰC HIỆN
+## KH-09 — BALANCING (verified; baseline retained)
 
-Còn đánh giá balancing bằng mô phỏng và final regression/evidence/commits riêng.
+Baseline 8 required / 2 initial / 90°/s / 15 units/s / 0.2s giữ nguyên. Mô phỏng seeded 24 lượt dùng production controller, projectile, swept collision, attachment và Retry, với nhịp phản ứng 0.45–1.35 giây: 16/24 thắng (67%), thời lượng trung bình lượt thắng 7.48 giây, median 7.45 giây. Có đủ cả thắng/thua; mỗi lượt có đúng một RunResult và Retry trả về hai dao ban đầu. Đây là mô phỏng phản ứng nhanh, không đại diện nghiên cứu người chơi; thời lượng ngắn hơn mốc tham khảo 10–25 giây. Hai lượt chơi chuột thủ công trước đó gồm một Victory 8/8 và một Defeat 7/8. Với trò chơi chuyển tiếp và dữ liệu còn ít, chưa có cơ sở đủ mạnh để chỉnh cooldown/speed. Nếu 10 giây trở thành yêu cầu tối thiểu, cần thêm kiểm thử người chơi trước khi tăng cooldown.
+
+Full regression KH09: 881 PASS/0 FAIL/0 SKIP. Performance collision query ở 2/5/10 dao và 15/30/60 units/s cho mean khoảng 0.044–0.148 ms; GC và player-build FPS chưa đo. Evidence `Evidence/KH09_*`.
+
+KH-09 commit: đang chờ atomic commit.
+
+## KH-10 — FINAL VERIFICATION (pending)
+
+Chạy full regression lần cuối trên scene đã lưu, lưu evidence `Evidence/KH10_*`, ghi giới hạn đo lường và commit riêng. Không tuyên bố input mouse/keyboard end-to-end Batch hoặc chất lượng âm thanh loa thật nếu chưa có kiểm chứng tương ứng.

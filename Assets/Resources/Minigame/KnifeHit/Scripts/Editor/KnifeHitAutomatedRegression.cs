@@ -446,6 +446,7 @@ namespace MiniGames.KnifeHit.EditorTests
         {
             yield return PlayCase("KH04-P01 saved scene wiring and initialization", TestSavedSceneInitialization());
             yield return PlayCase("KH08 feedback events, audio and effect lifecycle", TestFeedbackLifecycle());
+            yield return PlayCase("KH09 seeded human-cadence timing simulation", TestDifficultySimulation());
             yield return PlayCase("KH-03 input binding configuration and same-frame deduplication", TestInputBindings());
             yield return PlayCase("KH04-P02 gameplay throw request and successful attachment", TestSuccessfulThrow());
             yield return PlayCase("KH04-P03 two initial knives and defeat on knife collision", TestInitialKnifeCollision());
@@ -552,6 +553,67 @@ namespace MiniGames.KnifeHit.EditorTests
             yield return null;
             TriggerGameplayThrow(fixture);
             Check(effectRoot.transform.childCount == 1, "Re-enabling feedback subscribes once without duplicate bursts");
+            DestroyFixtures();
+        }
+
+        private static IEnumerator TestDifficultySimulation()
+        {
+            const int simulatedRuns = 24;
+            const double reactionMinimum = 0.45;
+            const double reactionMaximum = 1.35;
+            var random = new System.Random(90210);
+            var successDurations = new List<float>();
+            int victories = 0;
+            Fixture fixture = CreateFixture(2, 8, 15f, 90f, 0.2f);
+
+            for (int run = 0; run < simulatedRuns; run++)
+            {
+                int runResultBefore = fixture.RunResultCount;
+                for (int throwIndex = 0; throwIndex < 8; throwIndex++)
+                {
+                    int resultBefore = fixture.ResultCount;
+                    TriggerGameplayThrow(fixture);
+                    yield return WaitForResult(fixture, resultBefore, 2f);
+                    if (fixture.Controller.State == KnifeHitController.GameState.Victory ||
+                        fixture.Controller.State == KnifeHitController.GameState.Defeat)
+                        break;
+
+                    float reactionDelay = (float)(reactionMinimum +
+                        random.NextDouble() * (reactionMaximum - reactionMinimum));
+                    yield return WaitSeconds(reactionDelay);
+                }
+
+                bool ended = fixture.Controller.State == KnifeHitController.GameState.Victory ||
+                             fixture.Controller.State == KnifeHitController.GameState.Defeat;
+                Check(ended && fixture.RunResultCount == runResultBefore + 1,
+                    "Simulated run " + (run + 1) + " reaches exactly one terminal RunResult");
+                if (fixture.LastRunResult.Outcome == KnifeHitRunOutcome.Victory)
+                {
+                    victories++;
+                    successDurations.Add(fixture.LastRunResult.DurationSeconds);
+                }
+
+                fixture.Controller.RetryButton.onClick.Invoke();
+                yield return null;
+                Check(fixture.Controller.State == KnifeHitController.GameState.Ready &&
+                      fixture.Target.EmbeddedKnifeCount == 2,
+                    "Simulation reset " + (run + 1) + " restores the two-knife baseline");
+            }
+
+            successDurations.Sort();
+            float median = successDurations.Count == 0 ? 0f :
+                successDurations.Count % 2 == 1
+                    ? successDurations[successDurations.Count / 2]
+                    : (successDurations[successDurations.Count / 2 - 1] +
+                       successDurations[successDurations.Count / 2]) * 0.5f;
+            float mean = successDurations.Count == 0 ? 0f : successDurations.ToArray().Average();
+            Check(victories > 0 && victories < simulatedRuns,
+                "Seeded cadence includes both successful and failed runs");
+            Record("BALANCE", "Seeded player-cadence simulation", "PASS",
+                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "runs={0}; interval={1:F2}-{2:F2}s; wins={3} ({4:P0}); successful duration mean={5:F2}s, median={6:F2}s; config=8 knives/2 initial/90deg-s/15u-s/0.2s",
+                    simulatedRuns, reactionMinimum, reactionMaximum, victories,
+                    (float)victories / simulatedRuns, mean, median));
             DestroyFixtures();
         }
 
