@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace MiniGames.KnifeHit
@@ -71,6 +72,7 @@ namespace MiniGames.KnifeHit
         private bool runResultPublished;
         private bool runHasStarted;
         private float runStartedAt;
+        private int retryInputBlockedThroughFrame = -1;
 
         public int RemainingKnives => remainingKnives;
         public int SuccessfulThrowCount => successfulThrowCount;
@@ -123,10 +125,23 @@ namespace MiniGames.KnifeHit
                     "Dao đã bay qua mục tiêu.");
         }
 
+        private void Update()
+        {
+            if ((State != GameState.Victory && State != GameState.Defeat) || retryButton == null ||
+                Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)
+                return;
+
+            RectTransform retryRect = retryButton.transform as RectTransform;
+            if (retryRect != null && RectTransformUtility.RectangleContainsScreenPoint(retryRect,
+                    Mouse.current.position.ReadValue(), null))
+                OnRetryClicked();
+        }
+
         private void HandleThrowRequested()
         {
             if (!IsCoreGameplayReady || (State != GameState.Ready && State != GameState.Playing) ||
-                activeProjectile != null || remainingKnives <= 0 || Time.time < nextThrowTime)
+                activeProjectile != null || remainingKnives <= 0 || Time.time < nextThrowTime ||
+                Time.frameCount <= retryInputBlockedThroughFrame)
                 return;
 
             if (State == GameState.Ready)
@@ -207,6 +222,7 @@ namespace MiniGames.KnifeHit
         {
             if (State != GameState.Victory && State != GameState.Defeat) return;
 
+            retryInputBlockedThroughFrame = Time.frameCount;
             ClearActiveProjectile();
             if (target != null)
             {

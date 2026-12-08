@@ -78,11 +78,11 @@ KH-05 commit: `ee8a0682` (`feat(knife-hit): complete game states and retry`).
 
 Added original pixel art sprites: `Sprites/FantasyDagger.png` (46×189), `Sprites/EnchantedLog.png` (256×256) and `Sprites/EnchantedForest.png` (1920×1080). Builder imports them as Sprite/Single, 100 PPU, Point, uncompressed, no mipmaps. It upgrades only the known placeholder references and preserves customized sprites/assets. Target visual retains configured radius 1.28; dagger sprite keeps the existing 46×189 geometry. Automated import/geometry checks pass. Batch regression: `Evidence/KH06_Automated_Test_Report.md`, **818 PASS, 0 FAIL, 0 SKIP**; full performance matrix (2/5/10 embedded knives × 15/30/60 speed) is in `Evidence/KH06_Performance_Report.csv`, observed mean 0.044–0.159 ms, GC allocation not captured. Unity Computer Use visually confirmed the new target/background and physical mouse throws. No standalone player build/profile was produced.
 
-KH-06 commit: pending.
+KH-06 commit: `1524e5f1` (`art(knife-hit): add fantasy pixel art assets`).
 
 ## KH-07 — UI/UX (in progress)
 
-Improved top HUD/title, progress bar and instruction readability, and added one Input System UI EventSystem. In Editor Play Mode, physical mouse input completed an 8/8 run and displayed the Victory result. The Retry button did not respond in the first physical check; builder now expands the result overlay/card and places a larger button in the card, while `KnifeHitController` has a pointer-rectangle fallback for the button. Batch regression after these edits compiled and returned **819 PASS, 0 FAIL, 0 SKIP**; Build Foundation and Validate Foundation both PASS. Needs a fresh physical Retry click after recompiling/reopening Unity. UI evidence screenshot still to be captured.
+Improved top HUD/title, progress bar and instruction readability, added one Input System UI EventSystem, and made Victory/Defeat overlay/card/button readable and centered. In Editor Play Mode, physical mouse input completed an 8/8 Victory. A real collision then showed Defeat at 7/8; clicking Retry returned to Ready at 8 remaining/0 of 8, without an unintended throw. A controller pointer-rectangle fallback handles the button if UI raycast delivery is unavailable; duplicate click handling is state-guarded. Batch regression after these edits compiled and returned **819 PASS, 0 FAIL, 0 SKIP**; Build Foundation and Validate Foundation both PASS. Physical screenshot: `Evidence/KH07_Physical_Retry.png`. Physical Victory→Retry remains covered by KH05 automation (20 cycles), not a second manual click.
 
 KH-07 commit: pending.
 

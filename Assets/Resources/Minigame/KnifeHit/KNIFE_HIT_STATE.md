@@ -38,9 +38,11 @@ KH-05 commit: `ee8a0682` (`feat(knife-hit): complete game states and retry`).
 
 Đã thêm ba sprite fantasy pixel art nguyên bản: dagger 46×189, log target 256×256 và background 1920×1080. Builder áp dụng Sprite/Single, PPU 100, Point Filter, không nén/không mipmap; chỉ thay placeholder đã biết. Target radius/collision và dagger bounds được kiểm tra trong regression. KH06: 818 PASS/0 FAIL/0 SKIP; performance mean 0.044–0.159 ms trong editor, GC chưa đo. Hình ảnh và ném chuột đã quan sát trực tiếp trong Unity.
 
-## KH-07 — UI/UX (NEEDS PHYSICAL RETRY VERIFICATION)
+Commit: `1524e5f1` (`art(knife-hit): add fantasy pixel art assets`).
 
-Đã tăng độ rõ HUD, progress và hướng dẫn; thêm EventSystem dùng Input System UI module. Physical mouse đã thực hiện trọn lượt 8/8 và panel Victory xuất hiện. Nút Retry không nhận click ở lần kiểm tra ban đầu. Đã sửa bố cục card/nút và thêm fallback kiểm tra click bên trong RectTransform của nút; sau đó compile và full regression trả 819 PASS/0 FAIL/0 SKIP; Build Foundation/Validate Foundation đều PASS. Cần mở Editor và xác nhận lại click Retry thật, bao gồm state Ready và không ném dao ngoài ý muốn.
+## KH-07 — UI/UX (VERIFIED)
+
+Đã tăng độ rõ HUD, progress và hướng dẫn; thêm EventSystem dùng Input System UI module. Physical mouse đã hoàn tất 8/8 và hiển thị Victory; một lượt khác va chạm ở 7/8 và hiển thị Defeat. Click Retry thật trở về Ready với 8 dao, bộ đếm 0/8 và không phát sinh lần ném ngoài ý muốn. Đã sửa bố cục overlay/card/nút và thêm fallback hit-test giới hạn trong RectTransform nút. Full regression sau compile: 819 PASS/0 FAIL/0 SKIP; Build Foundation/Validate Foundation PASS. Ảnh: `Evidence/KH07_Physical_Retry.png`.
 
 ## KH-08 đến KH-10 — ĐANG THỰC HIỆN
 
