@@ -44,6 +44,12 @@ Commit: `1524e5f1` (`art(knife-hit): add fantasy pixel art assets`).
 
 Đã tăng độ rõ HUD, progress và hướng dẫn; thêm EventSystem dùng Input System UI module. Physical mouse đã hoàn tất 8/8 và hiển thị Victory; một lượt khác va chạm ở 7/8 và hiển thị Defeat. Click Retry thật trở về Ready với 8 dao, bộ đếm 0/8 và không phát sinh lần ném ngoài ý muốn. Đã sửa bố cục overlay/card/nút và thêm fallback hit-test giới hạn trong RectTransform nút. Full regression sau compile: 819 PASS/0 FAIL/0 SKIP; Build Foundation/Validate Foundation PASS. Ảnh: `Evidence/KH07_Physical_Retry.png`.
 
-## KH-08 đến KH-10 — ĐANG THỰC HIỆN
+## KH-08 — FEEDBACK (VERIFIED)
 
-Chưa đánh dấu hoàn tất: còn animation/VFX/audio, đánh giá balancing, final regression/evidence và commits riêng.
+Đã thêm component `KnifeHitFeedback`: VFX hạt ngắn cho throw/embed/collision/Victory, animation card kết quả bằng unscaled time và năm WAV tự tạo cho throw/embed/clash/victory/defeat. Không tham gia collision. Builder gắn riêng AudioSource 2D, clip và root VFX; validation PASS. Full regression 830 PASS/0 FAIL/0 SKIP; gồm PlayOneShot lifecycle, burst, animation, dọn hạt và disable/re-enable listener. Headless test kiểm tra AudioSource hoạt động; chất lượng âm thanh qua loa thật chưa được đánh giá. Evidence `Evidence/KH08_*`.
+
+KH-08 commit: pending.
+
+## KH-09 đến KH-10 — ĐANG THỰC HIỆN
+
+Còn đánh giá balancing bằng mô phỏng và final regression/evidence/commits riêng.

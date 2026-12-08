@@ -86,6 +86,12 @@ Improved top HUD/title, progress bar and instruction readability, added one Inpu
 
 KH-07 commit: pending.
 
-## KH-08 to KH-10 — IN PROGRESS
+## KH-08 — FEEDBACK (verified)
 
-Feedback/audio, balancing assessment and final verification/report remain. Do not mark complete until each has specific evidence and its requested atomic commit.
+Added `KnifeHitFeedback`, subscribed to existing throw/run result events. It emits lightweight presentation-only particle bursts on throw/hit/collision, plays five self-generated WAV cues (throw/embed/clash/victory/defeat), animates the result card with unscaled time, and scatters wood-chip-colored particles on Victory. Effects do not feed collision state. Builder wires a dedicated VFX root and local 2D AudioSource and validates all five clips/references. Audio import uses Unity 6.3 `defaultSampleSettings` with PCM/DecompressOnLoad. Build Foundation and validation PASS. Full Batch Mode regression: **830 PASS, 0 FAIL, 0 SKIP**, no runtime Console errors. It includes feedback event/audio/effect cleanup and disable/re-enable subscription tests. Evidence: `Evidence/KH08_*`. Audio was exercised by AudioSource PlayOneShot in headless Play Mode; audible sound quality has not been judged on physical speakers.
+
+KH-08 commit: pending.
+
+## KH-09 to KH-10 — IN PROGRESS
+
+Balancing evidence/simulation and final full regression/report/commits remain. Checkpoint updated before the current extended test run.

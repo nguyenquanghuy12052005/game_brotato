@@ -18,6 +18,7 @@ namespace MiniGames.KnifeHit.Editor
         private const string ScenePath = "Assets/Scenes/KnifeHit.unity";
         private const string ModulePath = "Assets/Resources/Minigame/KnifeHit";
         private const string SpritesPath = ModulePath + "/Sprites";
+        private const string AudioPath = ModulePath + "/Audio";
         private const string ConfigsPath = ModulePath + "/Configs";
         private const string PrefabsPath = ModulePath + "/Prefabs";
         private const string ConfigPath = ConfigsPath + "/KnifeHitConfig.asset";
@@ -44,6 +45,7 @@ namespace MiniGames.KnifeHit.Editor
                 }
 
                 EnsureFolder(SpritesPath);
+                EnsureFolder(AudioPath);
                 EnsureFolder(ConfigsPath);
                 EnsureFolder(PrefabsPath);
                 var createdAssets = new List<string>();
@@ -59,6 +61,11 @@ namespace MiniGames.KnifeHit.Editor
                 Sprite artKnife = LoadAuthoredSprite(ArtKnifeSpritePath, knifeSprite, createdAssets, reusedAssets);
                 Sprite artBackground = LoadAuthoredSprite(ArtBackgroundSpritePath, backgroundSprite, createdAssets, reusedAssets);
                 KnifeHitConfig config = LoadOrCreateConfig(createdAssets, reusedAssets);
+                AudioClip throwClip = LoadModuleAudio("KnifeThrow", createdAssets, reusedAssets);
+                AudioClip embedClip = LoadModuleAudio("KnifeEmbed", createdAssets, reusedAssets);
+                AudioClip clashClip = LoadModuleAudio("KnifeClash", createdAssets, reusedAssets);
+                AudioClip victoryClip = LoadModuleAudio("KnifeVictory", createdAssets, reusedAssets);
+                AudioClip defeatClip = LoadModuleAudio("KnifeDefeat", createdAssets, reusedAssets);
                 EnsureProjectilePrefab(artKnife, knifeSprite, createdAssets, reusedAssets);
 
                 bool otherScenesLoaded = SceneManager.sceneCount > 1;
@@ -66,6 +73,7 @@ namespace MiniGames.KnifeHit.Editor
                 var createdObjects = new List<string>();
                 var reusedObjects = new List<string>();
                 BuildSceneObjects(scene, artTarget, artKnife, artBackground, targetSprite, knifeSprite, config,
+                    throwClip, embedClip, clashClip, victoryClip, defeatClip,
                     createdObjects, reusedObjects);
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -776,6 +784,7 @@ namespace MiniGames.KnifeHit.Editor
 
         private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
             Sprite backgroundSprite, Sprite placeholderTarget, Sprite placeholderKnife, KnifeHitConfig config,
+            AudioClip throwClip, AudioClip embedClip, AudioClip clashClip, AudioClip victoryClip, AudioClip defeatClip,
             List<string> created, List<string> reused)
         {
             GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
@@ -864,6 +873,27 @@ namespace MiniGames.KnifeHit.Editor
             SetReferenceIfEmpty(controller, "defeatPanel", defeatPanel);
             SetReferenceIfEmpty(controller, "defeatText", defeatText);
             SetReferenceIfEmpty(controller, "retryButton", retry);
+
+            GameObject feedbackRootObject = EnsureChild(root.transform, "FeedbackVfxRoot", created, reused);
+            GameObject audioObject = EnsureChild(root.transform, "KnifeHitAudio", created, reused);
+            AudioSource audioSource = EnsureComponent<AudioSource>(audioObject, created, reused,
+                out bool addedAudioSource);
+            if (IsNew(audioObject, created) || addedAudioSource)
+            {
+                audioSource.playOnAwake = false;
+                audioSource.loop = false;
+                audioSource.spatialBlend = 0f;
+                audioSource.volume = 0.75f;
+            }
+            KnifeHitFeedback feedback = EnsureComponent<KnifeHitFeedback>(controllerObject, created, reused);
+            SetReferenceIfEmpty(feedback, "controller", controller);
+            SetReferenceIfEmpty(feedback, "audioSource", audioSource);
+            SetReferenceIfEmpty(feedback, "feedbackRoot", feedbackRootObject.transform);
+            SetReferenceIfEmpty(feedback, "throwClip", throwClip);
+            SetReferenceIfEmpty(feedback, "embedClip", embedClip);
+            SetReferenceIfEmpty(feedback, "clashClip", clashClip);
+            SetReferenceIfEmpty(feedback, "victoryClip", victoryClip);
+            SetReferenceIfEmpty(feedback, "defeatClip", defeatClip);
             if (camera == null) throw new InvalidOperationException("Không tạo/cấu hình được Main Camera.");
         }
 
@@ -1344,6 +1374,32 @@ namespace MiniGames.KnifeHit.Editor
 
         private static Sprite BackgroundPlaceholder() => AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundSpritePath);
 
+        private static AudioClip LoadModuleAudio(string clipName, List<string> created, List<string> reused)
+        {
+            string path = AudioPath + "/" + clipName + ".wav";
+            if (!File.Exists(ToFullPath(path)))
+                throw new FileNotFoundException("Thiếu audio feedback của Knife Hit: " + path, ToFullPath(path));
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            AudioImporter importer = AssetImporter.GetAtPath(path) as AudioImporter;
+            if (importer == null) throw new InvalidOperationException("Không tạo được AudioImporter cho " + path);
+            AudioImporterSampleSettings sampleSettings = importer.defaultSampleSettings;
+            bool changed = !importer.forceToMono || importer.loadInBackground ||
+                           sampleSettings.loadType != AudioClipLoadType.DecompressOnLoad ||
+                           sampleSettings.compressionFormat != AudioCompressionFormat.PCM;
+            importer.forceToMono = true;
+            importer.loadInBackground = false;
+            sampleSettings.loadType = AudioClipLoadType.DecompressOnLoad;
+            sampleSettings.compressionFormat = AudioCompressionFormat.PCM;
+            importer.defaultSampleSettings = sampleSettings;
+            if (changed) importer.SaveAndReimport();
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip == null) throw new InvalidOperationException("Không import được AudioClip " + path);
+            if (changed) created.Add("Audio import settings: " + path);
+            else reused.Add(path);
+            return clip;
+        }
+
         private static Sprite LoadAuthoredSprite(string path, Sprite fallback, List<string> created,
             List<string> reused)
         {
@@ -1406,6 +1462,8 @@ namespace MiniGames.KnifeHit.Editor
             GameObject targetRoot = RequireUniqueChild(scene, root.transform, "TargetRoot", failures);
             RequireUniqueChild(scene, root.transform, "ThrowOrigin", failures);
             RequireUniqueChild(scene, root.transform, "ProjectileRoot", failures);
+            GameObject feedbackRoot = RequireUniqueChild(scene, root.transform, "FeedbackVfxRoot", failures);
+            GameObject audioObject = RequireUniqueChild(scene, root.transform, "KnifeHitAudio", failures);
             GameObject controllerObject = RequireUniqueChild(scene, root.transform, "KnifeHitController", failures);
             GameObject ui = RequireUniqueChild(scene, root.transform, "UI", failures);
             KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
@@ -1456,6 +1514,17 @@ namespace MiniGames.KnifeHit.Editor
                 if (controller.Config != config)
                     failures.Add("KnifeHitController phải tham chiếu Config asset của module.");
             }
+
+            KnifeHitFeedback feedback = controllerObject != null
+                ? controllerObject.GetComponent<KnifeHitFeedback>() : null;
+            AudioSource audioSource = audioObject != null ? audioObject.GetComponent<AudioSource>() : null;
+            if (feedback == null || !feedback.IsConfigured || feedback.Controller != controller ||
+                feedback.Source != audioSource || feedback.FeedbackRoot != feedbackRoot?.transform)
+                failures.Add("KnifeHitFeedback thiếu component hoặc sai Controller/AudioSource/FeedbackVfxRoot reference.");
+            if (feedback != null && !feedback.HasCompleteAudioSet)
+                failures.Add("KnifeHitFeedback cần đủ năm AudioClip của Knife Hit.");
+            if (audioSource != null && (audioSource.playOnAwake || audioSource.loop || audioSource.spatialBlend != 0f))
+                failures.Add("KnifeHitAudio cần AudioSource 2D, không loop và không tự phát.");
 
             if (ui != null)
             {
@@ -1581,7 +1650,7 @@ namespace MiniGames.KnifeHit.Editor
             {
                 "KnifeHitRoot", "Main Camera", "Global Light 2D", "Background", "TargetRoot", "TargetVisual",
                 "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview",
-                "KnifeHitController", "UI", "KnifeCounter", "InstructionText", "ResultPanel",
+                "KnifeHitController", "FeedbackVfxRoot", "KnifeHitAudio", "UI", "KnifeCounter", "InstructionText", "ResultPanel",
                 "SuccessfulThrowCounter", "ThrowProgressBar", "Fill", "VictoryPanel", "VictoryText",
                 "DefeatPanel", "DefeatText", "RetryButton", "RetryLabel"
             };

@@ -26,6 +26,7 @@ namespace MiniGames.KnifeHit.EditorTests
         private const string ProjectilePath = "Assets/Resources/Minigame/KnifeHit/Prefabs/KnifeHitProjectile.prefab";
         private const string KnifeSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/FantasyDagger.png";
         private const string TargetSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/EnchantedLog.png";
+        private const string AudioPath = "Assets/Resources/Minigame/KnifeHit/Audio";
         private const string EvidenceDirectory = "Assets/Resources/Minigame/KnifeHit/Evidence";
         private const string SessionPath = "Temp/KnifeHitRegressionSession.txt";
         private const string PerformancePath = "Temp/KnifeHitPerformance.csv";
@@ -444,6 +445,7 @@ namespace MiniGames.KnifeHit.EditorTests
         private static IEnumerator RunPlayModeCases()
         {
             yield return PlayCase("KH04-P01 saved scene wiring and initialization", TestSavedSceneInitialization());
+            yield return PlayCase("KH08 feedback events, audio and effect lifecycle", TestFeedbackLifecycle());
             yield return PlayCase("KH-03 input binding configuration and same-frame deduplication", TestInputBindings());
             yield return PlayCase("KH04-P02 gameplay throw request and successful attachment", TestSuccessfulThrow());
             yield return PlayCase("KH04-P03 two initial knives and defeat on knife collision", TestInitialKnifeCollision());
@@ -474,10 +476,17 @@ namespace MiniGames.KnifeHit.EditorTests
             EventSystem[] eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
             Check(eventSystems.Length == 1 && eventSystems[0].GetComponent<InputSystemUIInputModule>() != null,
                 "Saved scene provides exactly one EventSystem with the Input System UI module");
+            KnifeHitFeedback feedback = controller != null ? controller.GetComponent<KnifeHitFeedback>() : null;
+            Check(feedback != null && feedback.IsConfigured && feedback.Controller == controller &&
+                  feedback.FeedbackRoot != null && feedback.HasCompleteAudioSet,
+                "Saved scene has complete feedback references and all five module audio clips");
+            Check(feedback != null && feedback.Source != null && !feedback.Source.playOnAwake &&
+                  !feedback.Source.loop && Mathf.Approximately(feedback.Source.spatialBlend, 0f),
+                "Feedback AudioSource is local 2D and does not play on scene load");
 
             int missingScripts = 0;
             int duplicateRequiredNames = 0;
-            string[] names = { "KnifeHit", "TargetRoot", "TargetVisual", "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview", "KnifeHitController" };
+            string[] names = { "KnifeHit", "TargetRoot", "TargetVisual", "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview", "KnifeHitController", "FeedbackVfxRoot", "KnifeHitAudio" };
             var counts = new Dictionary<string, int>();
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
@@ -498,6 +507,52 @@ namespace MiniGames.KnifeHit.EditorTests
             // Keep the authored scene loaded for P01, but prevent its controls from consuming virtual test input.
             controller.enabled = false;
             if (controller.Target != null) controller.Target.enabled = false;
+        }
+
+        private static IEnumerator TestFeedbackLifecycle()
+        {
+            Fixture fixture = CreateFixture(0, 1, 60f, 0.1f, 0.001f, false);
+            GameObject effectRoot = NewChild(fixture.Root.transform, "FeedbackVfxRoot");
+            AudioSource audioSource = fixture.Controller.gameObject.AddComponent<AudioSource>();
+            KnifeHitFeedback feedback = fixture.Controller.gameObject.AddComponent<KnifeHitFeedback>();
+            SetField(feedback, "controller", fixture.Controller);
+            SetField(feedback, "audioSource", audioSource);
+            SetField(feedback, "feedbackRoot", effectRoot.transform);
+            SetField(feedback, "throwClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeThrow.wav"));
+            SetField(feedback, "embedClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeEmbed.wav"));
+            SetField(feedback, "clashClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeClash.wav"));
+            SetField(feedback, "victoryClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeVictory.wav"));
+            SetField(feedback, "defeatClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeDefeat.wav"));
+            Check(feedback.HasCompleteAudioSet, "Five authored module WAV clips load as AudioClip assets");
+
+            TriggerGameplayThrow(fixture);
+            Check(effectRoot.transform.childCount == 1, "ThrowStarted emits one throw particle burst");
+            Check(audioSource.isPlaying, "ThrowStarted plays its short audio cue");
+            int resultBefore = fixture.ResultCount;
+            yield return WaitForResult(fixture, resultBefore, 3f);
+            Check(fixture.LastResult.Outcome == KnifeHitOutcome.SuccessfulHit && effectRoot.transform.childCount >= 3,
+                "Successful attachment and Victory emit independent hit and result effects");
+            Check(fixture.Controller.VictoryPanel.transform.localScale.x < 1f,
+                "Victory panel starts its short unscaled result animation");
+
+            yield return WaitSeconds(1f);
+            Check(effectRoot.transform.childCount == 0 &&
+                  Mathf.Approximately(fixture.Controller.VictoryPanel.transform.localScale.x, 1f),
+                "Particle bursts and result animation finish and clean up");
+
+            fixture.Controller.RetryButton.onClick.Invoke();
+            yield return null;
+            feedback.enabled = false;
+            TriggerGameplayThrow(fixture);
+            Check(effectRoot.transform.childCount == 0, "Disabling feedback unsubscribes its gameplay events");
+            int nextResult = fixture.ResultCount;
+            yield return WaitForResult(fixture, nextResult, 3f);
+            feedback.enabled = true;
+            fixture.Controller.RetryButton.onClick.Invoke();
+            yield return null;
+            TriggerGameplayThrow(fixture);
+            Check(effectRoot.transform.childCount == 1, "Re-enabling feedback subscribes once without duplicate bursts");
+            DestroyFixtures();
         }
 
         private static IEnumerator TestSuccessfulThrow()
@@ -1132,9 +1187,10 @@ namespace MiniGames.KnifeHit.EditorTests
 
         private static void WriteEvidence(int passes, int failures)
         {
+            string prefix = EvidencePrefix();
             string[] lines = File.Exists(SessionPath) ? File.ReadAllLines(SessionPath) : Array.Empty<string>();
             var report = new StringBuilder();
-            report.AppendLine("# KH-04 Automated Collision Verification & Regression Report");
+            report.AppendLine("# Knife Hit Automated Regression Report");
             report.AppendLine();
             report.AppendLine("- Unity: " + Application.unityVersion);
             report.AppendLine("- Git HEAD at run start: " + (Environment.GetEnvironmentVariable("KH04_GIT_HEAD") ?? "not supplied"));
@@ -1157,16 +1213,23 @@ namespace MiniGames.KnifeHit.EditorTests
                 if (fields.Length < 4) continue;
                 report.AppendLine("| " + fields[0] + " | " + fields[1] + " | " + fields[2] + " | " + fields[3].Replace("|", "/") + " |");
             }
-            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH06_Automated_Test_Report.md"), report.ToString());
-            WriteXml(Path.Combine(EvidenceDirectory, "KH06_EditMode_Results.xml"), lines, "EDIT");
-            WriteXml(Path.Combine(EvidenceDirectory, "KH06_PlayMode_Results.xml"), lines, "PLAY");
-            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH06_Regression_Report.md"),
-                "# KH-06 Art and Collision Regression Summary\n\n" +
-                "Automated suites cover saved-scene wiring, runtime success/defeat/attachment/victory, reverse and boundary rotation, input, cleanup, pivot and swept geometry. See `KH06_Automated_Test_Report.md` for the per-assertion output.\n\n" +
+            File.WriteAllText(Path.Combine(EvidenceDirectory, prefix + "_Automated_Test_Report.md"), report.ToString());
+            WriteXml(Path.Combine(EvidenceDirectory, prefix + "_EditMode_Results.xml"), lines, "EDIT");
+            WriteXml(Path.Combine(EvidenceDirectory, prefix + "_PlayMode_Results.xml"), lines, "PLAY");
+            File.WriteAllText(Path.Combine(EvidenceDirectory, prefix + "_Regression_Report.md"),
+                "# " + prefix + " Regression Summary\n\n" +
+                "Automated suites cover the saved scene, runtime success/defeat/attachment/victory/retry, feedback lifecycle, reverse and boundary rotation, input bindings, cleanup, sprite geometry and swept collision. See `" + prefix + "_Automated_Test_Report.md` for per-assertion output.\n\n" +
                 "User-reported manual result: 12/12 PASS for KH-04-FIX-01. Automated and manual evidence are kept separate.\n");
             if (File.Exists(PerformancePath))
-                File.Copy(PerformancePath, Path.Combine(EvidenceDirectory, "KH06_Performance_Report.csv"), true);
+                File.Copy(PerformancePath, Path.Combine(EvidenceDirectory, prefix + "_Performance_Report.csv"), true);
             AssetDatabase.Refresh();
+        }
+
+        private static string EvidencePrefix()
+        {
+            string requested = Environment.GetEnvironmentVariable("KNIFE_HIT_EVIDENCE_PREFIX");
+            return !string.IsNullOrWhiteSpace(requested) && requested.All(char.IsLetterOrDigit)
+                ? requested.ToUpperInvariant() : "KH10";
         }
 
         private static void WriteXml(string path, string[] lines, string suite)
@@ -1176,7 +1239,7 @@ namespace MiniGames.KnifeHit.EditorTests
             int passed = selected.Count(fields => fields[2] == "PASS");
             int failed = selected.Count(fields => fields[2] == "FAIL");
             xml.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
-            xml.AppendLine("<test-run name=\"KH04 " + suite + "\" total=\"" + selected.Length + "\" passed=\"" + passed + "\" failed=\"" + failed + "\" result=\"" + (failed == 0 ? "Passed" : "Failed") + "\">");
+            xml.AppendLine("<test-run name=\"Knife Hit " + suite + "\" total=\"" + selected.Length + "\" passed=\"" + passed + "\" failed=\"" + failed + "\" result=\"" + (failed == 0 ? "Passed" : "Failed") + "\">");
             foreach (string[] fields in selected)
             {
                 string name = SecurityElementEscape(fields[1]);
