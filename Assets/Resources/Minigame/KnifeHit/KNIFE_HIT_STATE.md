@@ -32,8 +32,16 @@ Performance: 40 collision-query samples for each of 2/5/10 embedded knives at 15
 
 Unity 6000.3.25f1 compile sau Assets → Refresh. Menu Build Foundation: PASS, scene có 27 GameObjects. Regression baseline + KH-05: **815 PASS, 0 FAIL, 0 SKIP**; gồm 20 chu kỳ Victory → Retry bằng collision thật và Defeat → Retry. Bằng chứng mới tại `Evidence/KH05_*`; evidence KH-04 gốc được giữ lại. Computer Use đã quan sát Unity/Game View và gửi input Space thủ công ở baseline; kiểm thử gameplay mới xác minh qua production Play Mode runner. Kiểm thử chuột/bàn phím end-to-end trong lượt mới vẫn Needs verification.
 
-KH-05 commit: pending.
+KH-05 commit: `ee8a0682` (`feat(knife-hit): complete game states and retry`).
 
-## KH-06 đến KH-10 — ĐANG THỰC HIỆN
+## KH-06 — PIXEL ART
 
-Chưa đánh dấu hoàn tất trước khi có acceptance/evidence riêng cho art, UI, feedback, balancing và regression cuối.
+Đã thêm ba sprite fantasy pixel art nguyên bản: dagger 46×189, log target 256×256 và background 1920×1080. Builder áp dụng Sprite/Single, PPU 100, Point Filter, không nén/không mipmap; chỉ thay placeholder đã biết. Target radius/collision và dagger bounds được kiểm tra trong regression. KH06: 818 PASS/0 FAIL/0 SKIP; performance mean 0.044–0.159 ms trong editor, GC chưa đo. Hình ảnh và ném chuột đã quan sát trực tiếp trong Unity.
+
+## KH-07 — UI/UX (NEEDS PHYSICAL RETRY VERIFICATION)
+
+Đã tăng độ rõ HUD, progress và hướng dẫn; thêm EventSystem dùng Input System UI module. Physical mouse đã thực hiện trọn lượt 8/8 và panel Victory xuất hiện. Nút Retry không nhận click ở lần kiểm tra ban đầu. Đã sửa bố cục card/nút và thêm fallback kiểm tra click bên trong RectTransform của nút; sau đó compile và full regression trả 819 PASS/0 FAIL/0 SKIP; Build Foundation/Validate Foundation đều PASS. Cần mở Editor và xác nhận lại click Retry thật, bao gồm state Ready và không ném dao ngoài ý muốn.
+
+## KH-08 đến KH-10 — ĐANG THỰC HIỆN
+
+Chưa đánh dấu hoàn tất: còn animation/VFX/audio, đánh giá balancing, final regression/evidence và commits riêng.

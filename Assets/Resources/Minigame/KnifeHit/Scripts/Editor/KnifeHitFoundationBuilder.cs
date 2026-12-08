@@ -5,6 +5,8 @@ using MiniGames.KnifeHit;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -23,6 +25,9 @@ namespace MiniGames.KnifeHit.Editor
         private const string TargetSpritePath = SpritesPath + "/TargetPlaceholder.png";
         private const string KnifeSpritePath = SpritesPath + "/KnifePlaceholder.png";
         private const string BackgroundSpritePath = SpritesPath + "/BackgroundPlaceholder.png";
+        private const string ArtTargetSpritePath = SpritesPath + "/EnchantedLog.png";
+        private const string ArtKnifeSpritePath = SpritesPath + "/FantasyDagger.png";
+        private const string ArtBackgroundSpritePath = SpritesPath + "/EnchantedForest.png";
 
         [MenuItem("Tools/Minigame/Knife Hit/Build Foundation")]
         private static void BuildFoundation()
@@ -50,14 +55,17 @@ namespace MiniGames.KnifeHit.Editor
                     createdAssets, reusedAssets);
                 Sprite backgroundSprite = LoadOrCreateSprite(BackgroundSpritePath, CreateBackgroundTexture,
                     createdAssets, reusedAssets);
+                Sprite artTarget = LoadAuthoredSprite(ArtTargetSpritePath, targetSprite, createdAssets, reusedAssets);
+                Sprite artKnife = LoadAuthoredSprite(ArtKnifeSpritePath, knifeSprite, createdAssets, reusedAssets);
+                Sprite artBackground = LoadAuthoredSprite(ArtBackgroundSpritePath, backgroundSprite, createdAssets, reusedAssets);
                 KnifeHitConfig config = LoadOrCreateConfig(createdAssets, reusedAssets);
-                EnsureProjectilePrefab(knifeSprite, createdAssets, reusedAssets);
+                EnsureProjectilePrefab(artKnife, knifeSprite, createdAssets, reusedAssets);
 
                 bool otherScenesLoaded = SceneManager.sceneCount > 1;
                 EditorSceneManager.SetActiveScene(scene);
                 var createdObjects = new List<string>();
                 var reusedObjects = new List<string>();
-                BuildSceneObjects(scene, targetSprite, knifeSprite, backgroundSprite, config,
+                BuildSceneObjects(scene, artTarget, artKnife, artBackground, targetSprite, knifeSprite, config,
                     createdObjects, reusedObjects);
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -767,7 +775,8 @@ namespace MiniGames.KnifeHit.Editor
         }
 
         private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
-            Sprite backgroundSprite, KnifeHitConfig config, List<string> created, List<string> reused)
+            Sprite backgroundSprite, Sprite placeholderTarget, Sprite placeholderKnife, KnifeHitConfig config,
+            List<string> created, List<string> reused)
         {
             GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
             bool rootCreated = root == null;
@@ -783,11 +792,17 @@ namespace MiniGames.KnifeHit.Editor
             EnsureGlobalLight(root.transform, created, reused);
             GameObject background = EnsureChild(root.transform, "Background", created, reused);
             SpriteRenderer backgroundRenderer = EnsureComponent<SpriteRenderer>(background, created, reused);
-            if (backgroundRenderer.sprite == null) backgroundRenderer.sprite = backgroundSprite;
+            if (backgroundRenderer.sprite == null || backgroundRenderer.sprite == BackgroundPlaceholder())
+            {
+                backgroundRenderer.sprite = backgroundSprite;
+                background.transform.localScale = Vector3.one;
+                backgroundRenderer.sortingOrder = -10;
+            }
             if (IsNew(background, created))
             {
                 background.transform.localPosition = new Vector3(0f, 0f, 2f);
-                background.transform.localScale = new Vector3(18f, 10f, 1f);
+                background.transform.localScale = backgroundRenderer.sprite == BackgroundPlaceholder()
+                    ? new Vector3(18f, 10f, 1f) : Vector3.one;
                 backgroundRenderer.sortingOrder = -10;
             }
 
@@ -795,10 +810,20 @@ namespace MiniGames.KnifeHit.Editor
             if (IsNew(targetRoot, created)) targetRoot.transform.localPosition = new Vector3(0f, 1f, 0f);
             GameObject targetVisual = EnsureChild(targetRoot.transform, "TargetVisual", created, reused);
             SpriteRenderer targetRenderer = EnsureComponent<SpriteRenderer>(targetVisual, created, reused);
-            if (targetRenderer.sprite == null) targetRenderer.sprite = targetSprite;
+            if (targetRenderer.sprite == null || targetRenderer.sprite == placeholderTarget)
+            {
+                targetRenderer.sprite = targetSprite;
+                targetVisual.transform.localScale = Vector3.one;
+            }
             if (IsNew(targetVisual, created)) targetRenderer.sortingOrder = 1;
             GameObject embeddedKnives = EnsureChild(targetRoot.transform, "EmbeddedKnives", created, reused);
             CreateInitialKnifePlaceholders(embeddedKnives.transform, knifeSprite, config, created, reused);
+            foreach (Transform child in embeddedKnives.transform)
+            {
+                SpriteRenderer embeddedRenderer = child.GetComponent<SpriteRenderer>();
+                if (embeddedRenderer != null && embeddedRenderer.sprite == placeholderKnife)
+                    embeddedRenderer.sprite = knifeSprite;
+            }
             KnifeHitTarget target = EnsureComponent<KnifeHitTarget>(targetRoot, created, reused);
             SetReferenceIfEmpty(target, "targetRoot", targetRoot.transform);
             SetReferenceIfEmpty(target, "targetVisual", targetRenderer);
@@ -810,7 +835,8 @@ namespace MiniGames.KnifeHit.Editor
             GameObject projectileRoot = EnsureChild(root.transform, "ProjectileRoot", created, reused);
             GameObject preview = EnsureChild(projectileRoot.transform, "KnifePreview", created, reused);
             SpriteRenderer previewRenderer = EnsureComponent<SpriteRenderer>(preview, created, reused);
-            if (previewRenderer.sprite == null) previewRenderer.sprite = knifeSprite;
+            if (previewRenderer.sprite == null || previewRenderer.sprite == placeholderKnife)
+                previewRenderer.sprite = knifeSprite;
             if (IsNew(preview, created))
             {
                 preview.transform.localPosition = throwOrigin.transform.localPosition - projectileRoot.transform.localPosition;
@@ -947,6 +973,32 @@ namespace MiniGames.KnifeHit.Editor
                 scaler.matchWidthOrHeight = 0.5f;
             }
             EnsureComponent<GraphicRaycaster>(canvasObject, created, reused);
+            EnsureUiEventSystem(root, created, reused);
+
+            GameObject topHud = EnsureChild(canvasObject.transform, "TopHudBacking", created, reused);
+            Image topHudImage = EnsureComponent<Image>(topHud, created, reused, out bool addedTopHudImage);
+            if (IsNew(topHud, created) || addedTopHudImage)
+            {
+                topHudImage.color = new Color(0.015f, 0.035f, 0.07f, 0.78f);
+                topHudImage.raycastTarget = false;
+            }
+            ConfigureRectIfNew(topHud, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, created);
+            if (IsNew(topHud, created))
+            {
+                RectTransform hudRect = topHud.GetComponent<RectTransform>();
+                hudRect.anchorMin = new Vector2(0f, 1f);
+                hudRect.anchorMax = new Vector2(1f, 1f);
+                hudRect.pivot = new Vector2(0.5f, 1f);
+                hudRect.anchoredPosition = Vector2.zero;
+                hudRect.sizeDelta = new Vector2(0f, 138f);
+            }
+            topHud.transform.SetAsFirstSibling();
+
+            Text title = EnsureText(canvasObject.transform, "KnifeHitTitle", "THỬ THÁCH DAO",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -94f),
+                new Vector2(500f, 40f), 26, TextAnchor.MiddleCenter, created, reused);
+            title.color = new Color(0.92f, 0.78f, 0.42f, 1f);
 
             counter = EnsureText(canvasObject.transform, "KnifeCounter", "Dao còn: 8",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -34f),
@@ -956,15 +1008,17 @@ namespace MiniGames.KnifeHit.Editor
                 new Vector2(360f, 56f), 28, TextAnchor.MiddleRight, created, reused);
             instruction = EnsureText(canvasObject.transform, "InstructionText",
                 "Chuột trái hoặc Space để ném dao.", new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, 25f), new Vector2(900f, 48f),
-                24, TextAnchor.MiddleCenter, created, reused);
+                new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(900f, 52f),
+                26, TextAnchor.MiddleCenter, created, reused);
+            if (!IsNew(instruction.gameObject, created) && instruction.text == "Chuột trái hoặc Space để ném dao.")
+                instruction.fontSize = 26;
 
             GameObject progressBar = EnsureChild(canvasObject.transform, "ThrowProgressBar", created, reused);
             Image progressBarImage = EnsureComponent<Image>(progressBar, created, reused, out bool addedProgressBarImage);
             if (IsNew(progressBar, created) || addedProgressBarImage)
                 progressBarImage.color = new Color(0.07f, 0.1f, 0.14f, 0.95f);
             ConfigureRectIfNew(progressBar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(640f, 18f), created);
+                new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(720f, 22f), created);
             GameObject fillObject = EnsureChild(progressBar.transform, "Fill", created, reused);
             progressFill = EnsureComponent<Image>(fillObject, created, reused, out bool addedProgressFill);
             if (IsNew(fillObject, created) || addedProgressFill)
@@ -978,17 +1032,41 @@ namespace MiniGames.KnifeHit.Editor
             ConfigureRectIfNew(fillObject, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f),
                 Vector2.zero, Vector2.zero, created);
 
+            if (!IsNew(progressBar, created))
+            {
+                RectTransform progressRect = progressBar.GetComponent<RectTransform>();
+                if (progressRect != null && progressRect.sizeDelta == new Vector2(640f, 18f))
+                {
+                    progressRect.sizeDelta = new Vector2(720f, 22f);
+                    progressRect.anchoredPosition = new Vector2(0f, 90f);
+                }
+            }
+
             resultPanel = EnsureChild(canvasObject.transform, "ResultPanel", created, reused);
             Image panelImage = EnsureComponent<Image>(resultPanel, created, reused, out bool addedPanelImage);
-            if (IsNew(resultPanel, created) || addedPanelImage) panelImage.color = new Color(0.015f, 0.03f, 0.07f, 0.72f);
+            if (IsNew(resultPanel, created) || addedPanelImage ||
+                panelImage.color == new Color(0.015f, 0.03f, 0.07f, 0.72f))
+                panelImage.color = new Color(0.015f, 0.025f, 0.045f, 0.56f);
             ConfigureRectIfNew(resultPanel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
                 Vector2.zero, Vector2.zero, created);
+            RectTransform resultRect = resultPanel.GetComponent<RectTransform>();
+            if (!IsNew(resultPanel, created) && resultRect != null &&
+                resultRect.anchorMin == new Vector2(0.5f, 0.5f) &&
+                resultRect.anchorMax == new Vector2(0.5f, 0.5f) &&
+                resultRect.sizeDelta == new Vector2(460f, 220f))
+            {
+                resultRect.anchorMin = Vector2.zero;
+                resultRect.anchorMax = Vector2.one;
+                resultRect.anchoredPosition = Vector2.zero;
+                resultRect.sizeDelta = Vector2.zero;
+            }
 
             victoryPanel = EnsureChild(resultPanel.transform, "VictoryPanel", created, reused);
             Image victoryImage = EnsureComponent<Image>(victoryPanel, created, reused, out bool addedVictoryImage);
             if (IsNew(victoryPanel, created) || addedVictoryImage) victoryImage.color = new Color(0.08f, 0.22f, 0.17f, 0.98f);
             ConfigureRectIfNew(victoryPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(520f, 260f), created);
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 340f), created);
+            ResizeDefaultResultCard(victoryPanel);
             victoryText = EnsureText(victoryPanel.transform, "VictoryText", "CHIẾN THẮNG!\nĐã cắm 8/8 dao",
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 36, TextAnchor.MiddleCenter, created, reused);
 
@@ -996,7 +1074,8 @@ namespace MiniGames.KnifeHit.Editor
             Image defeatImage = EnsureComponent<Image>(defeatPanel, created, reused, out bool addedDefeatImage);
             if (IsNew(defeatPanel, created) || addedDefeatImage) defeatImage.color = new Color(0.27f, 0.08f, 0.12f, 0.98f);
             ConfigureRectIfNew(defeatPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(520f, 260f), created);
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 340f), created);
+            ResizeDefaultResultCard(defeatPanel);
             defeatText = EnsureText(defeatPanel.transform, "DefeatText", "THẤT BẠI\nHãy thử lại!",
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 36, TextAnchor.MiddleCenter, created, reused);
 
@@ -1013,14 +1092,36 @@ namespace MiniGames.KnifeHit.Editor
             {
                 retry.interactable = false;
             }
-            ConfigureRectIfNew(retryObject, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 130f), new Vector2(260f, 64f), created);
+            ConfigureRectIfNew(retryObject, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -112f), new Vector2(280f, 68f), created);
+            RectTransform retryRect = retryObject.GetComponent<RectTransform>();
+            if (!IsNew(retryObject, created) && retryRect != null &&
+                retryRect.sizeDelta == new Vector2(220f, 54f) && retryRect.anchorMin == new Vector2(0.5f, 0f))
+            {
+                retryRect.anchorMin = new Vector2(0.5f, 0.5f);
+                retryRect.anchorMax = new Vector2(0.5f, 0.5f);
+                retryRect.anchoredPosition = new Vector2(0f, -112f);
+                retryRect.sizeDelta = new Vector2(280f, 68f);
+            }
             Text retryLabel = EnsureText(retryObject.transform, "RetryLabel", "CHƠI LẠI", Vector2.zero,
                 Vector2.one, Vector2.zero, Vector2.zero, 24, TextAnchor.MiddleCenter, created, reused);
+            if (IsNew(retryLabel.gameObject, created) || retryLabel.text == "CHƠI LẠI")
+            {
+                retryLabel.color = new Color(1f, 0.91f, 0.69f, 1f);
+                retryLabel.fontSize = 26;
+            }
             if (retryLabel.text == "Chơi lại (KH-05)") retryLabel.text = "CHƠI LẠI";
             if (IsNew(resultPanel, created)) resultPanel.SetActive(false);
             if (IsNew(victoryPanel, created)) victoryPanel.SetActive(false);
             if (IsNew(defeatPanel, created)) defeatPanel.SetActive(false);
+        }
+
+        private static void ResizeDefaultResultCard(GameObject panel)
+        {
+            RectTransform rect = panel.GetComponent<RectTransform>();
+            if (rect == null || rect.sizeDelta != new Vector2(520f, 260f)) return;
+            if (rect.anchoredPosition == new Vector2(0f, 40f)) rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(560f, 340f);
         }
 
         private static Text EnsureText(Transform parent, string name, string value, Vector2 anchorMin,
@@ -1044,7 +1145,40 @@ namespace MiniGames.KnifeHit.Editor
                 text.color = Color.white;
                 text.raycastTarget = false;
             }
+            else if (name == "KnifeCounter" && text.text.StartsWith("Dao còn:"))
+            {
+                text.fontSize = 34;
+                text.color = new Color(0.94f, 0.88f, 0.68f, 1f);
+            }
+            else if (name == "SuccessfulThrowCounter" && text.text.StartsWith("Đã cắm:"))
+            {
+                text.fontSize = 32;
+                text.color = new Color(0.67f, 0.92f, 0.78f, 1f);
+            }
             return text;
+        }
+
+        private static void EnsureUiEventSystem(Transform root, List<string> created, List<string> reused)
+        {
+            EventSystem[] systems = root.GetComponentsInChildren<EventSystem>(true);
+            if (systems.Length > 1)
+                throw new InvalidOperationException("KnifeHit scene có nhiều EventSystem; builder giữ nguyên để tránh nhân đôi input module.");
+
+            GameObject eventSystemObject;
+            if (systems.Length == 1)
+            {
+                eventSystemObject = systems[0].gameObject;
+                reused.Add("EventSystem");
+            }
+            else
+            {
+                eventSystemObject = EnsureChild(root, "KnifeHitEventSystem", created, reused);
+                EnsureComponent<EventSystem>(eventSystemObject, created, reused);
+            }
+
+            if (eventSystemObject.GetComponent<StandaloneInputModule>() != null)
+                throw new InvalidOperationException("KnifeHitEventSystem đang dùng StandaloneInputModule; không thêm input module thứ hai.");
+            EnsureComponent<InputSystemUIInputModule>(eventSystemObject, created, reused);
         }
 
         private static void ConfigureRectIfNew(GameObject gameObject, Vector2 anchorMin,
@@ -1170,13 +1304,28 @@ namespace MiniGames.KnifeHit.Editor
             return sprite;
         }
 
-        private static void EnsureProjectilePrefab(Sprite knifeSprite, List<string> created,
+        private static void EnsureProjectilePrefab(Sprite knifeSprite, Sprite placeholderKnife, List<string> created,
             List<string> reused)
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectilePath);
             if (existing != null)
             {
                 reused.Add(ProjectilePath);
+                SpriteRenderer existingRenderer = existing.GetComponent<SpriteRenderer>();
+                if (existingRenderer != null && existingRenderer.sprite == placeholderKnife)
+                {
+                    GameObject contents = PrefabUtility.LoadPrefabContents(ProjectilePath);
+                    try
+                    {
+                        SpriteRenderer prefabRenderer = contents.GetComponent<SpriteRenderer>();
+                        if (prefabRenderer != null && prefabRenderer.sprite == placeholderKnife)
+                        {
+                            prefabRenderer.sprite = knifeSprite;
+                            PrefabUtility.SaveAsPrefabAsset(contents, ProjectilePath);
+                        }
+                    }
+                    finally { PrefabUtility.UnloadPrefabContents(contents); }
+                }
                 return;
             }
             if (File.Exists(ToFullPath(ProjectilePath)))
@@ -1191,6 +1340,36 @@ namespace MiniGames.KnifeHit.Editor
             Undo.DestroyObjectImmediate(projectile);
             if (prefab == null) throw new IOException("Không lưu được prefab " + ProjectilePath);
             created.Add(ProjectilePath);
+        }
+
+        private static Sprite BackgroundPlaceholder() => AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundSpritePath);
+
+        private static Sprite LoadAuthoredSprite(string path, Sprite fallback, List<string> created,
+            List<string> reused)
+        {
+            if (!File.Exists(ToFullPath(path))) return fallback;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) throw new InvalidOperationException("Không tạo được TextureImporter cho " + path);
+            bool changed = importer.textureType != TextureImporterType.Sprite ||
+                           importer.spriteImportMode != SpriteImportMode.Single ||
+                           !Mathf.Approximately(importer.spritePixelsPerUnit, 100f) ||
+                           importer.filterMode != FilterMode.Point ||
+                           importer.textureCompression != TextureImporterCompression.Uncompressed ||
+                           importer.mipmapEnabled || !importer.alphaIsTransparency;
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = 100f;
+            importer.filterMode = FilterMode.Point;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            if (changed) importer.SaveAndReimport();
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) throw new InvalidOperationException("Không import được art Sprite " + path);
+            if (changed) created.Add("Importer settings: " + path);
+            else reused.Add(path);
+            return sprite;
         }
 
         private static void EnsureFolder(string assetFolder)
@@ -1312,6 +1491,16 @@ namespace MiniGames.KnifeHit.Editor
                 if (scaler == null || scaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize ||
                     scaler.referenceResolution != new Vector2(1920f, 1080f))
                     failures.Add("UI cần CanvasScaler Scale With Screen Size, 1920×1080.");
+            }
+
+            EventSystem[] eventSystems = root.GetComponentsInChildren<EventSystem>(true);
+            if (eventSystems.Length != 1) failures.Add("KnifeHit cần đúng một EventSystem trong scene.");
+            else
+            {
+                if (eventSystems[0].GetComponent<InputSystemUIInputModule>() == null)
+                    failures.Add("KnifeHitEventSystem thiếu InputSystemUIInputModule.");
+                if (eventSystems[0].GetComponent<StandaloneInputModule>() != null)
+                    failures.Add("KnifeHit không được dùng StandaloneInputModule với Input System.");
             }
 
             if (config == null) failures.Add("Thiếu Config asset: " + ConfigPath);

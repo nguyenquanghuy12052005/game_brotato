@@ -9,6 +9,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -22,8 +24,8 @@ namespace MiniGames.KnifeHit.EditorTests
         private const string ScenePath = "Assets/Scenes/KnifeHit.unity";
         private const string ConfigPath = "Assets/Resources/Minigame/KnifeHit/Configs/KnifeHitConfig.asset";
         private const string ProjectilePath = "Assets/Resources/Minigame/KnifeHit/Prefabs/KnifeHitProjectile.prefab";
-        private const string KnifeSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/KnifePlaceholder.png";
-        private const string TargetSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/TargetPlaceholder.png";
+        private const string KnifeSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/FantasyDagger.png";
+        private const string TargetSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/EnchantedLog.png";
         private const string EvidenceDirectory = "Assets/Resources/Minigame/KnifeHit/Evidence";
         private const string SessionPath = "Temp/KnifeHitRegressionSession.txt";
         private const string PerformancePath = "Temp/KnifeHitPerformance.csv";
@@ -59,6 +61,9 @@ namespace MiniGames.KnifeHit.EditorTests
 
             try
             {
+                if (!EditorApplication.ExecuteMenuItem("Tools/Minigame/Knife Hit/Build Foundation"))
+                    throw new InvalidOperationException("Could not run the explicit Knife Hit Build Foundation command before testing.");
+                AssetDatabase.SaveAssets();
                 RunEditModeCases();
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 SessionState.SetBool(PendingKey, true);
@@ -283,7 +288,10 @@ namespace MiniGames.KnifeHit.EditorTests
         private static void TestActualSpriteMetrics()
         {
             Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(KnifeSpritePath);
-            Check(sprite != null, "Knife placeholder sprite is loaded from the module");
+            Check(sprite != null, "Fantasy dagger sprite is loaded from the module");
+            Check(sprite != null && sprite.rect.width == 46f && sprite.rect.height == 189f &&
+                  Mathf.Approximately(sprite.pixelsPerUnit, 100f) && sprite.texture.filterMode == FilterMode.Point,
+                "Fantasy dagger keeps the KH04 collision silhouette size at 100 PPU with Point filtering");
             Check(KnifeHitCollision.BladeShape.TryFromSprite(sprite,
                 out KnifeHitCollision.BladeShape shape, out string failure), "Loaded Sprite rect/pivot/PPU/bounds validate: " + failure);
             Vector2 expectedMin = -sprite.pivot / sprite.pixelsPerUnit;
@@ -293,6 +301,15 @@ namespace MiniGames.KnifeHit.EditorTests
                 "Sprite.bounds matches pixel pivot and pixels-per-unit conversion");
             Check(KnifeHitCollision.IsFinite(shape.TipOffset) && shape.TipOffset.y > shape.BaseOffset.y,
                 "Loaded knife tip local point is finite and above its handle base");
+            Sprite target = AssetDatabase.LoadAssetAtPath<Sprite>(TargetSpritePath);
+            KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+            Check(target != null && target.rect.width == 256f && target.rect.height == 256f &&
+                  Mathf.Approximately(target.pixelsPerUnit, 100f) && target.texture.filterMode == FilterMode.Point,
+                "Enchanted log sprite is square, 100 PPU and Point filtered");
+            Check(target != null && config != null &&
+                  Mathf.Abs(target.bounds.extents.x - config.TargetRadius) < 0.001f &&
+                  Mathf.Abs(target.bounds.extents.y - config.TargetRadius) < 0.001f,
+                "Enchanted log Sprite bounds match configured collision radius");
         }
 
         private static void TestSweptCircleGeometry()
@@ -454,6 +471,9 @@ namespace MiniGames.KnifeHit.EditorTests
             Check(controller != null && controller.Target.EmbeddedKnifeCount == 2,
                 "Saved scene contains exactly two initial embedded knives");
             Check(Camera.main != null && Camera.main.orthographic, "Saved KnifeHit camera is orthographic");
+            EventSystem[] eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
+            Check(eventSystems.Length == 1 && eventSystems[0].GetComponent<InputSystemUIInputModule>() != null,
+                "Saved scene provides exactly one EventSystem with the Input System UI module");
 
             int missingScripts = 0;
             int duplicateRequiredNames = 0;
@@ -1137,15 +1157,15 @@ namespace MiniGames.KnifeHit.EditorTests
                 if (fields.Length < 4) continue;
                 report.AppendLine("| " + fields[0] + " | " + fields[1] + " | " + fields[2] + " | " + fields[3].Replace("|", "/") + " |");
             }
-            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH04_Automated_Test_Report.md"), report.ToString());
-            WriteXml(Path.Combine(EvidenceDirectory, "KH04_EditMode_Results.xml"), lines, "EDIT");
-            WriteXml(Path.Combine(EvidenceDirectory, "KH04_PlayMode_Results.xml"), lines, "PLAY");
-            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH04_Regression_Report.md"),
-                "# KH-04 Regression Summary\n\n" +
-                "Automated suites cover saved-scene wiring, runtime success/defeat/attachment/victory, reverse and boundary rotation, input, cleanup, pivot and swept geometry. See `KH04_Automated_Test_Report.md` for the per-assertion output.\n\n" +
+            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH06_Automated_Test_Report.md"), report.ToString());
+            WriteXml(Path.Combine(EvidenceDirectory, "KH06_EditMode_Results.xml"), lines, "EDIT");
+            WriteXml(Path.Combine(EvidenceDirectory, "KH06_PlayMode_Results.xml"), lines, "PLAY");
+            File.WriteAllText(Path.Combine(EvidenceDirectory, "KH06_Regression_Report.md"),
+                "# KH-06 Art and Collision Regression Summary\n\n" +
+                "Automated suites cover saved-scene wiring, runtime success/defeat/attachment/victory, reverse and boundary rotation, input, cleanup, pivot and swept geometry. See `KH06_Automated_Test_Report.md` for the per-assertion output.\n\n" +
                 "User-reported manual result: 12/12 PASS for KH-04-FIX-01. Automated and manual evidence are kept separate.\n");
             if (File.Exists(PerformancePath))
-                File.Copy(PerformancePath, Path.Combine(EvidenceDirectory, "KH04_Performance_Report.csv"), true);
+                File.Copy(PerformancePath, Path.Combine(EvidenceDirectory, "KH06_Performance_Report.csv"), true);
             AssetDatabase.Refresh();
         }
 

@@ -72,8 +72,20 @@ Implemented Ready → Playing → Victory/Defeat → Retry → Ready. `ThrowReso
 
 Verification: Unity 6000.3.25f1 refreshed/compiled in the open Editor. `Tools > Minigame > Knife Hit > Build Foundation` returned PASS for `Assets/Scenes/KnifeHit.unity` (27 GameObjects, config/sprite/prefab preserved). The full KH04+KH05 regression returned **815 PASS, 0 FAIL, 0 SKIP**. KH05 Play Mode runner completed 20 full Victory→Retry cycles, a real collision Defeat→Retry, event uniqueness and cleanup. Evidence is `Evidence/KH05_*`. Existing KH04 evidence was restored unchanged. Computer Use inspected the existing Unity window and observed the baseline Game View; actual gameplay was exercised by the production Play Mode regression, while physical mouse/keyboard end-to-end remains unverified.
 
-KH-05 commit: pending.
+KH-05 commit: `ee8a0682` (`feat(knife-hit): complete game states and retry`).
 
-## KH-06 to KH-10 — IN PROGRESS
+## KH-06 — FANTASY PIXEL ART (verified)
 
-No completion claims yet. Continue with generated fantasy pixel art, UI polish, feedback, balancing, and final regression. Keep each acceptance and commit separate; update this handoff after each task.
+Added original pixel art sprites: `Sprites/FantasyDagger.png` (46×189), `Sprites/EnchantedLog.png` (256×256) and `Sprites/EnchantedForest.png` (1920×1080). Builder imports them as Sprite/Single, 100 PPU, Point, uncompressed, no mipmaps. It upgrades only the known placeholder references and preserves customized sprites/assets. Target visual retains configured radius 1.28; dagger sprite keeps the existing 46×189 geometry. Automated import/geometry checks pass. Batch regression: `Evidence/KH06_Automated_Test_Report.md`, **818 PASS, 0 FAIL, 0 SKIP**; full performance matrix (2/5/10 embedded knives × 15/30/60 speed) is in `Evidence/KH06_Performance_Report.csv`, observed mean 0.044–0.159 ms, GC allocation not captured. Unity Computer Use visually confirmed the new target/background and physical mouse throws. No standalone player build/profile was produced.
+
+KH-06 commit: pending.
+
+## KH-07 — UI/UX (in progress)
+
+Improved top HUD/title, progress bar and instruction readability, and added one Input System UI EventSystem. In Editor Play Mode, physical mouse input completed an 8/8 run and displayed the Victory result. The Retry button did not respond in the first physical check; builder now expands the result overlay/card and places a larger button in the card, while `KnifeHitController` has a pointer-rectangle fallback for the button. Batch regression after these edits compiled and returned **819 PASS, 0 FAIL, 0 SKIP**; Build Foundation and Validate Foundation both PASS. Needs a fresh physical Retry click after recompiling/reopening Unity. UI evidence screenshot still to be captured.
+
+KH-07 commit: pending.
+
+## KH-08 to KH-10 — IN PROGRESS
+
+Feedback/audio, balancing assessment and final verification/report remain. Do not mark complete until each has specific evidence and its requested atomic commit.

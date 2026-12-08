@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run name="KH04 PLAY" total="14" passed="14" failed="0" result="Passed">
+  <test-case name="KH04-P01 saved scene wiring and initialization" result="Passed"><output></output></test-case>
+  <test-case name="KH-03 input binding configuration and same-frame deduplication" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P02 gameplay throw request and successful attachment" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P03 two initial knives and defeat on knife collision" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P04 collision with a newly attached knife" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P05 eight successful hits reach Victory" result="Passed"><output></output></test-case>
+  <test-case name="KH05 result events, Retry after Victory/Defeat and 20 reset cycles" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P06 reverse rotation and successful hit" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P07 projectile speeds 15, 30 and 60 units/s" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P08 angles 359, 0 and 1 degrees in both rotation directions" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P09 cooldown and result uniqueness" result="Passed"><output></output></test-case>
+  <test-case name="KH04-P10 controller disable and fixture teardown" result="Passed"><output></output></test-case>
+  <test-case name="KH04 performance samples for 2, 5 and 10 embedded knives" result="Passed"><output></output></test-case>
+  <test-case name="No Unity runtime Console errors" result="Passed"><output>No Error, Exception or Assert logs captured.</output></test-case>
+</test-run>
