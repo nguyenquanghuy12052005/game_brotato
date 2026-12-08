@@ -109,3 +109,14 @@ Collision timing matrix (40 samples per cell, Editor Batch Mode) had mean **0.04
 Evidence: `Evidence/KH10_Automated_Test_Report.md`, `Evidence/KH10_EditMode_Results.xml`, `Evidence/KH10_PlayMode_Results.xml`, `Evidence/KH10_Performance_Report.csv` and `Evidence/KH10_Regression_Report.md`. Unity Batch Mode exited 0. Startup log included license/network handshake warnings, but compilation completed and the runner captured no gameplay runtime errors.
 
 KH-10 commit: `6bbdb9dd` (`test(knife-hit): verify complete standalone minigame`).
+
+
+## KH-10-FIX — PARTICLE RENDERING (verified)
+
+The original solid quads were caused by an untextured `Sprites/Default` particle material. The Editor Builder now creates `Sprites/ParticleSpark.png` (16×16 white circular alpha, Point/Clamp), migrates the generated particle material to URP Particles/Unlit with transparent alpha blending, and assigns the module material to runtime bursts when the field is empty. Throw sparks are limited to 3 particles, 0.08 units and 0.09s; impact, clash and victory bursts are capped at 6/7/14 particles with maximum size 0.11/0.12/0.16 units and lifetime 0.14/0.16/0.24s. Bursts shrink/fade and sort at order 12. Gameplay/collision code was not changed.
+
+In the open Unity 6000.3.25f1 Editor: Assets → Refresh compiled the scripts; Build Foundation PASS; Validate Foundation PASS. The in-Editor regression completed **885 PASS, 0 FAIL, 0 SKIP**, including saved scene/material/texture validation, scene references, particle alpha, URP shader/blend, particle count/size/lifetime/sorting/fade, lifecycle/cleanup and the prior gameplay suite. Runtime captured 0 Error/Exception/Assert logs. One physical mouse throw in Game View succeeded (counter 8→7; attached 1/8); the next frame showed no magenta/yellow square blob. The sub-0.24s burst is too brief for the screenshot API to retain a transient frame, so its shape was confirmed by asset alpha checks plus particle parameter assertions rather than a saved impact-frame screenshot. Unity returned to Edit Mode.
+
+The scene's only VFX wiring change is the `KnifeHitFeedback.particleMaterial` reference. Updated/generated assets: `Materials/KnifeHitParticles.mat`, `Sprites/ParticleSpark.png`, and their `.meta` files. Runtime feedback objects remain `KnifeHitController` (with `KnifeHitFeedback`) and its `FeedbackVfxRoot`; bursts are short-lived runtime children, not separately authored prefabs. The Builder and regression runner remain in the repository. No commit was created for this follow-up.
+
+Current-run evidence is retained separately as `Evidence/KH10_VFX_Automated_Test_Report.md`, `Evidence/KH10_VFX_EditMode_Results.xml`, `Evidence/KH10_VFX_PlayMode_Results.xml`, `Evidence/KH10_VFX_Performance_Report.csv`, and `Evidence/KH10_VFX_Regression_Report.md`. Original `KH10_*` evidence has been restored unchanged.

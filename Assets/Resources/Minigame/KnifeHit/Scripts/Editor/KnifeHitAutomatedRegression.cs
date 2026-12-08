@@ -8,6 +8,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.EventSystems;
@@ -27,6 +28,8 @@ namespace MiniGames.KnifeHit.EditorTests
         private const string KnifeSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/FantasyDagger.png";
         private const string TargetSpritePath = "Assets/Resources/Minigame/KnifeHit/Sprites/EnchantedLog.png";
         private const string AudioPath = "Assets/Resources/Minigame/KnifeHit/Audio";
+        private const string ParticleTexturePath = "Assets/Resources/Minigame/KnifeHit/Sprites/ParticleSpark.png";
+        private const string ParticleMaterialPath = "Assets/Resources/Minigame/KnifeHit/Materials/KnifeHitParticles.mat";
         private const string EvidenceDirectory = "Assets/Resources/Minigame/KnifeHit/Evidence";
         private const string SessionPath = "Temp/KnifeHitRegressionSession.txt";
         private const string PerformancePath = "Temp/KnifeHitPerformance.csv";
@@ -38,6 +41,7 @@ namespace MiniGames.KnifeHit.EditorTests
         private static Stack<IEnumerator> playRoutineStack;
         private static double deadline;
         private static bool runtimeError;
+        private static string evidencePrefixOverride;
 
         static KnifeHitAutomatedRegression()
         {
@@ -48,6 +52,23 @@ namespace MiniGames.KnifeHit.EditorTests
         {
             if (!Application.isBatchMode)
                 throw new InvalidOperationException("RunBatch is intended for Unity -batchmode.");
+            BeginRegression();
+        }
+
+        [MenuItem("Tools/Minigame/Knife Hit/Run Regression")]
+        private static void RunInteractiveRegression()
+        {
+            if (Application.isBatchMode)
+            {
+                BeginRegression();
+                return;
+            }
+            evidencePrefixOverride = "KH10_VFX";
+            BeginRegression();
+        }
+
+        private static void BeginRegression()
+        {
             if (EditorApplication.isPlaying)
                 throw new InvalidOperationException("Stop Play Mode before starting Knife Hit regression.");
 
@@ -147,6 +168,7 @@ namespace MiniGames.KnifeHit.EditorTests
             bool passed = failures == 0 && !runtimeError;
             if (passed) UnityEngine.Debug.Log("[KnifeHit Regression] PASS — " + passes + " assertions; evidence: " + EvidenceDirectory);
             else UnityEngine.Debug.LogError("[KnifeHit Regression] FAIL — " + failures + " failures; evidence: " + EvidenceDirectory);
+            evidencePrefixOverride = null;
             if (Application.isBatchMode) EditorApplication.Exit(passed ? 0 : 1);
         }
 
@@ -519,6 +541,7 @@ namespace MiniGames.KnifeHit.EditorTests
             SetField(feedback, "controller", fixture.Controller);
             SetField(feedback, "audioSource", audioSource);
             SetField(feedback, "feedbackRoot", effectRoot.transform);
+            SetField(feedback, "particleMaterial", AssetDatabase.LoadAssetAtPath<Material>(ParticleMaterialPath));
             SetField(feedback, "throwClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeThrow.wav"));
             SetField(feedback, "embedClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeEmbed.wav"));
             SetField(feedback, "clashClip", AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + "/KnifeClash.wav"));
@@ -528,11 +551,32 @@ namespace MiniGames.KnifeHit.EditorTests
 
             TriggerGameplayThrow(fixture);
             Check(effectRoot.transform.childCount == 1, "ThrowStarted emits one throw particle burst");
+            ParticleSystemRenderer burstRenderer = effectRoot.transform.GetChild(0).GetComponent<ParticleSystemRenderer>();
+            Check(burstRenderer != null && burstRenderer.sharedMaterial == feedback.ParticleMaterial &&
+                  burstRenderer.sharedMaterial.shader.name == "Universal Render Pipeline/Particles/Unlit" &&
+                  burstRenderer.sharedMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") &&
+                  Mathf.Approximately(burstRenderer.sharedMaterial.GetFloat("_Surface"), 1f) &&
+                  Mathf.Approximately(burstRenderer.sharedMaterial.GetFloat("_ZWrite"), 0f) &&
+                  burstRenderer.sharedMaterial.renderQueue == (int)RenderQueue.Transparent,
+                "Throw burst uses the module URP particle shader with transparent alpha blending");
+            Texture2D particleTexture = burstRenderer.sharedMaterial.mainTexture as Texture2D;
+            Check(particleTexture != null && particleTexture.name == "ParticleSpark" && particleTexture.isReadable &&
+                  particleTexture.GetPixel(0, 0).a <= 0.02f &&
+                  particleTexture.GetPixel(particleTexture.width / 2, particleTexture.height / 2).a >= 0.9f,
+                "Burst material uses a readable circular alpha texture, not a solid square");
+            ParticleSystem.MainModule burstMain = effectRoot.transform.GetChild(0).GetComponent<ParticleSystem>().main;
+            ParticleSystem.EmissionModule throwEmission = effectRoot.transform.GetChild(0).GetComponent<ParticleSystem>().emission;
+            Check(burstMain.startSize.constantMax <= 0.08f && burstMain.startLifetime.constantMax <= 0.09f &&
+                  Mathf.Approximately(throwEmission.GetBurst(0).count.constant, 3f) &&
+                  burstRenderer.sortingOrder == 12,
+                "Throw spark count, size, lifetime and sprite sorting stay subtle");
             Check(audioSource.isPlaying, "ThrowStarted plays its short audio cue");
             int resultBefore = fixture.ResultCount;
             yield return WaitForResult(fixture, resultBefore, 3f);
             Check(fixture.LastResult.Outcome == KnifeHitOutcome.SuccessfulHit && effectRoot.transform.childCount >= 3,
                 "Successful attachment and Victory emit independent hit and result effects");
+            Check(FeedbackBurstsMeetPresentationBudget(effectRoot.transform),
+                "Impact and Victory bursts use transparent URP material, restrained count/size/lifetime and shrink/fade");
             Check(fixture.Controller.VictoryPanel.transform.localScale.x < 1f,
                 "Victory panel starts its short unscaled result animation");
 
@@ -554,6 +598,31 @@ namespace MiniGames.KnifeHit.EditorTests
             TriggerGameplayThrow(fixture);
             Check(effectRoot.transform.childCount == 1, "Re-enabling feedback subscribes once without duplicate bursts");
             DestroyFixtures();
+        }
+
+        private static bool FeedbackBurstsMeetPresentationBudget(Transform root)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                ParticleSystem particles = root.GetChild(i).GetComponent<ParticleSystem>();
+                ParticleSystemRenderer renderer = root.GetChild(i).GetComponent<ParticleSystemRenderer>();
+                if (particles == null || renderer == null || renderer.sharedMaterial == null ||
+                    renderer.sharedMaterial.shader == null ||
+                    renderer.sharedMaterial.shader.name != "Universal Render Pipeline/Particles/Unlit" ||
+                    !renderer.sharedMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") ||
+                    renderer.sortingLayerName != "Default" || renderer.sortingOrder != 12)
+                    return false;
+
+                ParticleSystem.MainModule main = particles.main;
+                ParticleSystem.EmissionModule emission = particles.emission;
+                var bursts = new ParticleSystem.Burst[1];
+                int burstCount = emission.GetBursts(bursts);
+                if (main.startSize.constantMax > 0.16f || main.startLifetime.constantMax > 0.24f ||
+                    !particles.sizeOverLifetime.enabled || !particles.colorOverLifetime.enabled ||
+                    burstCount != 1 || bursts[0].count.constant > 14f)
+                    return false;
+            }
+            return root.childCount >= 3;
         }
 
         private static IEnumerator TestDifficultySimulation()
@@ -1289,8 +1358,8 @@ namespace MiniGames.KnifeHit.EditorTests
 
         private static string EvidencePrefix()
         {
-            string requested = Environment.GetEnvironmentVariable("KNIFE_HIT_EVIDENCE_PREFIX");
-            return !string.IsNullOrWhiteSpace(requested) && requested.All(char.IsLetterOrDigit)
+            string requested = evidencePrefixOverride ?? Environment.GetEnvironmentVariable("KNIFE_HIT_EVIDENCE_PREFIX");
+            return !string.IsNullOrWhiteSpace(requested) && requested.All(character => char.IsLetterOrDigit(character) || character == '_')
                 ? requested.ToUpperInvariant() : "KH10";
         }
 

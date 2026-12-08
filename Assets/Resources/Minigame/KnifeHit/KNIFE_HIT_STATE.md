@@ -69,3 +69,14 @@ Performance: collision mean 0.044–0.152 ms ở ma trận 2/5/10 dao và 15/30/
 Evidence `Evidence/KH10_*` gồm assertion report, Edit/Play XML, performance CSV và regression summary.
 
 KH-10 commit: `6bbdb9dd` (`test(knife-hit): verify complete standalone minigame`).
+
+
+## KH-10-FIX — PARTICLE RENDERING (verified)
+
+Nguyên nhân ô vuông vàng là material `Sprites/Default` không có texture alpha; particle quad bị vẽ đặc và burst cũ quá lớn. Builder nay tạo sprite hạt trắng tròn alpha 16×16 (`Sprites/ParticleSpark.png`, Point/Clamp) và material `Materials/KnifeHitParticles.mat` dùng URP Particles/Unlit với alpha blending trong suốt. `KnifeHitFeedback` gán material này cho burst; giảm throw còn 3 hạt / 0.08 unit / 0.09s, impact 6 / 0.11 / 0.14s, clash 7 / 0.12 / 0.16s, victory 14 / 0.16 / 0.24s. Hạt co và fade, sorting order 12. Không sửa logic collision/gameplay.
+
+Editor 6000.3.25f1: compile sau Assets → Refresh thành công; Build Foundation PASS; Validate Foundation PASS. Regression chạy ngay trong Editor, kết quả **885 PASS / 0 FAIL / 0 SKIP**; kiểm tra scene wiring, material URP/blend, texture alpha góc/tâm, burst count/size/lifetime/sorting/fade, lifecycle và toàn bộ suite gameplay trước đó. Không bắt được runtime Error/Exception/Assert. Thử chuột thật trong Game View: ném thành công, số dao còn 7 và đã cắm 1/8; sau va chạm không còn ô vuông magenta/vàng. Burst dưới 0.24 giây nên không giữ được frame thoáng qua bằng screenshot API; hình sprite alpha và thông số burst được xác nhận bằng test tự động. Editor đã về Edit Mode.
+
+Scene chỉ đổi reference `KnifeHitFeedback.particleMaterial`. Object/component feedback liên quan: `KnifeHitController` + `KnifeHitFeedback`, `FeedbackVfxRoot`; burst tạo/hủy trong runtime, không có prefab riêng. Asset thay/thêm: material hạt, `ParticleSpark.png` và `.meta`. Builder và runner được giữ lại. Không tạo commit follow-up.
+
+Evidence: `Evidence/KH10_VFX_Automated_Test_Report.md`, `Evidence/KH10_VFX_EditMode_Results.xml`, `Evidence/KH10_VFX_PlayMode_Results.xml`, `Evidence/KH10_VFX_Performance_Report.csv`, `Evidence/KH10_VFX_Regression_Report.md`. Bộ `KH10_*` gốc đã được khôi phục nguyên trạng.

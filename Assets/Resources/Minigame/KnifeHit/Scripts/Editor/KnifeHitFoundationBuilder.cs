@@ -5,6 +5,7 @@ using MiniGames.KnifeHit;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering.Universal;
@@ -20,8 +21,10 @@ namespace MiniGames.KnifeHit.Editor
         private const string SpritesPath = ModulePath + "/Sprites";
         private const string AudioPath = ModulePath + "/Audio";
         private const string ConfigsPath = ModulePath + "/Configs";
+        private const string MaterialsPath = ModulePath + "/Materials";
         private const string PrefabsPath = ModulePath + "/Prefabs";
         private const string ConfigPath = ConfigsPath + "/KnifeHitConfig.asset";
+        private const string ParticleMaterialPath = MaterialsPath + "/KnifeHitParticles.mat";
         private const string ProjectilePath = PrefabsPath + "/KnifeHitProjectile.prefab";
         private const string TargetSpritePath = SpritesPath + "/TargetPlaceholder.png";
         private const string KnifeSpritePath = SpritesPath + "/KnifePlaceholder.png";
@@ -29,6 +32,7 @@ namespace MiniGames.KnifeHit.Editor
         private const string ArtTargetSpritePath = SpritesPath + "/EnchantedLog.png";
         private const string ArtKnifeSpritePath = SpritesPath + "/FantasyDagger.png";
         private const string ArtBackgroundSpritePath = SpritesPath + "/EnchantedForest.png";
+        private const string ParticleTexturePath = SpritesPath + "/ParticleSpark.png";
 
         [MenuItem("Tools/Minigame/Knife Hit/Build Foundation")]
         private static void BuildFoundation()
@@ -47,6 +51,7 @@ namespace MiniGames.KnifeHit.Editor
                 EnsureFolder(SpritesPath);
                 EnsureFolder(AudioPath);
                 EnsureFolder(ConfigsPath);
+                EnsureFolder(MaterialsPath);
                 EnsureFolder(PrefabsPath);
                 var createdAssets = new List<string>();
                 var reusedAssets = new List<string>();
@@ -61,6 +66,8 @@ namespace MiniGames.KnifeHit.Editor
                 Sprite artKnife = LoadAuthoredSprite(ArtKnifeSpritePath, knifeSprite, createdAssets, reusedAssets);
                 Sprite artBackground = LoadAuthoredSprite(ArtBackgroundSpritePath, backgroundSprite, createdAssets, reusedAssets);
                 KnifeHitConfig config = LoadOrCreateConfig(createdAssets, reusedAssets);
+                Texture2D particleTexture = LoadOrCreateParticleTexture(createdAssets, reusedAssets);
+                Material particleMaterial = LoadOrCreateParticleMaterial(particleTexture, createdAssets, reusedAssets);
                 AudioClip throwClip = LoadModuleAudio("KnifeThrow", createdAssets, reusedAssets);
                 AudioClip embedClip = LoadModuleAudio("KnifeEmbed", createdAssets, reusedAssets);
                 AudioClip clashClip = LoadModuleAudio("KnifeClash", createdAssets, reusedAssets);
@@ -73,7 +80,7 @@ namespace MiniGames.KnifeHit.Editor
                 var createdObjects = new List<string>();
                 var reusedObjects = new List<string>();
                 BuildSceneObjects(scene, artTarget, artKnife, artBackground, targetSprite, knifeSprite, config,
-                    throwClip, embedClip, clashClip, victoryClip, defeatClip,
+                    throwClip, embedClip, clashClip, victoryClip, defeatClip, particleMaterial,
                     createdObjects, reusedObjects);
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -785,6 +792,7 @@ namespace MiniGames.KnifeHit.Editor
         private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
             Sprite backgroundSprite, Sprite placeholderTarget, Sprite placeholderKnife, KnifeHitConfig config,
             AudioClip throwClip, AudioClip embedClip, AudioClip clashClip, AudioClip victoryClip, AudioClip defeatClip,
+            Material particleMaterial,
             List<string> created, List<string> reused)
         {
             GameObject root = FindUniqueByName(scene, "KnifeHitRoot");
@@ -889,6 +897,7 @@ namespace MiniGames.KnifeHit.Editor
             SetReferenceIfEmpty(feedback, "controller", controller);
             SetReferenceIfEmpty(feedback, "audioSource", audioSource);
             SetReferenceIfEmpty(feedback, "feedbackRoot", feedbackRootObject.transform);
+            SetReferenceIfEmpty(feedback, "particleMaterial", particleMaterial);
             SetReferenceIfEmpty(feedback, "throwClip", throwClip);
             SetReferenceIfEmpty(feedback, "embedClip", embedClip);
             SetReferenceIfEmpty(feedback, "clashClip", clashClip);
@@ -1303,6 +1312,114 @@ namespace MiniGames.KnifeHit.Editor
             return config;
         }
 
+        private static Texture2D LoadOrCreateParticleTexture(List<string> created, List<string> reused)
+        {
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(ParticleTexturePath);
+            if (texture != null)
+            {
+                reused.Add(ParticleTexturePath);
+                return texture;
+            }
+            if (File.Exists(ToFullPath(ParticleTexturePath)))
+                throw new InvalidOperationException("Particle texture đã tồn tại nhưng không load được; builder không ghi đè: " + ParticleTexturePath);
+
+            const int size = 16;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - size * 0.5f) / (size * 0.5f);
+                float dy = (y + 0.5f - size * 0.5f) / (size * 0.5f);
+                float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                byte alpha = distance <= 0.60f ? (byte)255 :
+                    distance <= 0.82f ? (byte)180 :
+                    distance <= 1f ? (byte)72 : (byte)0;
+                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+            }
+
+            var generated = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "ParticleSpark",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            generated.SetPixels32(pixels);
+            generated.Apply(false, false);
+            File.WriteAllBytes(ToFullPath(ParticleTexturePath), generated.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(generated);
+            AssetDatabase.ImportAsset(ParticleTexturePath, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(ParticleTexturePath) as TextureImporter;
+            if (importer == null) throw new InvalidOperationException("Không tạo được TextureImporter cho particle texture.");
+            importer.textureType = TextureImporterType.Default;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = true;
+            importer.filterMode = FilterMode.Point;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.mipmapEnabled = false;
+            importer.isReadable = true;
+            importer.SaveAndReimport();
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(ParticleTexturePath);
+            if (texture == null) throw new InvalidOperationException("Không import được particle texture.");
+            created.Add(ParticleTexturePath);
+            return texture;
+        }
+
+        private static Material LoadOrCreateParticleMaterial(Texture2D particleTexture,
+            List<string> created, List<string> reused)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(ParticleMaterialPath);
+            Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (particleShader == null)
+                throw new InvalidOperationException("Không tìm thấy URP Particles/Unlit shader cho hiệu ứng 2D.");
+            if (material != null)
+            {
+                bool isPreviousGeneratedMaterial = material.shader != null &&
+                    material.shader.name == "Sprites/Default" && material.mainTexture == null;
+                bool isUnconfiguredUrpMaterial = material.shader == particleShader && material.mainTexture == null;
+                if (isPreviousGeneratedMaterial || isUnconfiguredUrpMaterial)
+                {
+                    material.shader = particleShader;
+                    material.mainTexture = particleTexture;
+                    ConfigureTransparentParticleMaterial(material);
+                    EditorUtility.SetDirty(material);
+                    AssetDatabase.SaveAssetIfDirty(material);
+                    created.Add("Particle material URP/alpha configuration: " + ParticleMaterialPath);
+                }
+                else
+                {
+                    reused.Add(ParticleMaterialPath);
+                }
+                return material;
+            }
+            if (File.Exists(ToFullPath(ParticleMaterialPath)))
+                throw new InvalidOperationException("Particle material đã tồn tại nhưng không load được; builder không ghi đè: " + ParticleMaterialPath);
+
+            material = new Material(particleShader) { name = "KnifeHitParticles" };
+            material.mainTexture = particleTexture;
+            ConfigureTransparentParticleMaterial(material);
+            AssetDatabase.CreateAsset(material, ParticleMaterialPath);
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            created.Add(ParticleMaterialPath);
+            return material;
+        }
+
+        private static void ConfigureTransparentParticleMaterial(Material material)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.DisableKeyword("_ALPHAMODULATE_ON");
+        }
+
         private static Sprite LoadOrCreateSprite(string path, Func<Texture2D> createTexture,
             List<string> created, List<string> reused)
         {
@@ -1467,6 +1584,19 @@ namespace MiniGames.KnifeHit.Editor
             GameObject controllerObject = RequireUniqueChild(scene, root.transform, "KnifeHitController", failures);
             GameObject ui = RequireUniqueChild(scene, root.transform, "UI", failures);
             KnifeHitConfig config = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
+            Material particleMaterial = AssetDatabase.LoadAssetAtPath<Material>(ParticleMaterialPath);
+            if (particleMaterial == null || particleMaterial.shader == null ||
+                particleMaterial.shader.name != "Universal Render Pipeline/Particles/Unlit")
+                failures.Add("KnifeHitParticles.mat cần dùng URP Particles/Unlit shader.");
+            else if (!particleMaterial.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") ||
+                     !Mathf.Approximately(particleMaterial.GetFloat("_Surface"), 1f) ||
+                     !Mathf.Approximately(particleMaterial.GetFloat("_ZWrite"), 0f) ||
+                     particleMaterial.renderQueue != (int)RenderQueue.Transparent)
+                failures.Add("URP particle material phải dùng Alpha/Transparent blend, ZWrite tắt và Transparent queue.");
+            else if (!(particleMaterial.mainTexture is Texture2D particleTexture) || !particleTexture.isReadable ||
+                     particleTexture.GetPixel(0, 0).a > 0.02f ||
+                     particleTexture.GetPixel(particleTexture.width / 2, particleTexture.height / 2).a < 0.9f)
+                failures.Add("Particle material cần texture RGBA đọc được, trong suốt ở góc và đặc ở tâm để không vẽ ô vuông.");
 
             GameObject cameraObject = FindUniqueByName(scene, "Main Camera", failures);
             Camera camera = cameraObject != null ? cameraObject.GetComponent<Camera>() : null;
@@ -1523,6 +1653,8 @@ namespace MiniGames.KnifeHit.Editor
                 failures.Add("KnifeHitFeedback thiếu component hoặc sai Controller/AudioSource/FeedbackVfxRoot reference.");
             if (feedback != null && !feedback.HasCompleteAudioSet)
                 failures.Add("KnifeHitFeedback cần đủ năm AudioClip của Knife Hit.");
+            if (feedback != null && feedback.ParticleMaterial == null)
+                failures.Add("KnifeHitFeedback thiếu material particle; burst có thể hiện magenta.");
             if (audioSource != null && (audioSource.playOnAwake || audioSource.loop || audioSource.spatialBlend != 0f))
                 failures.Add("KnifeHitAudio cần AudioSource 2D, không loop và không tự phát.");
 

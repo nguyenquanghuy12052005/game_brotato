@@ -14,13 +14,16 @@ namespace MiniGames.KnifeHit
         [SerializeField] private AudioClip clashClip;
         [SerializeField] private AudioClip victoryClip;
         [SerializeField] private AudioClip defeatClip;
+        [SerializeField] private Material particleMaterial;
 
         private Coroutine resultAnimation;
 
         public KnifeHitController Controller => controller;
         public AudioSource Source => audioSource;
         public Transform FeedbackRoot => feedbackRoot;
-        public bool IsConfigured => controller != null && audioSource != null && feedbackRoot != null;
+        public Material ParticleMaterial => particleMaterial;
+        public bool IsConfigured => controller != null && audioSource != null && feedbackRoot != null &&
+                                    particleMaterial != null;
         public bool HasCompleteAudioSet => throwClip != null && embedClip != null && clashClip != null &&
                                            victoryClip != null && defeatClip != null;
 
@@ -54,7 +57,7 @@ namespace MiniGames.KnifeHit
         private void OnThrowStarted(Vector3 position)
         {
             Play(throwClip);
-            Burst(position, new Color(1f, 0.78f, 0.32f), 5, 0.35f, 0.65f, 0.14f);
+            Burst(position, new Color(0.96f, 0.92f, 0.72f), 3, 0.45f, 0.08f, 0.09f);
         }
 
         private void OnThrowResolved(KnifeHitThrowResult result)
@@ -65,12 +68,12 @@ namespace MiniGames.KnifeHit
             if (result.Outcome == KnifeHitOutcome.SuccessfulHit)
             {
                 Play(embedClip);
-                Burst(position, new Color(1f, 0.82f, 0.38f), 9, 0.55f, 0.9f, 0.18f);
+                Burst(position, new Color(0.72f, 0.43f, 0.22f), 6, 0.5f, 0.11f, 0.14f);
             }
             else
             {
                 Play(clashClip);
-                Burst(position, new Color(1f, 0.28f, 0.12f), 12, 0.75f, 1.2f, 0.22f);
+                Burst(position, new Color(0.9f, 0.48f, 0.2f), 7, 0.65f, 0.12f, 0.16f);
             }
         }
 
@@ -84,7 +87,7 @@ namespace MiniGames.KnifeHit
             resultAnimation = StartCoroutine(AnimateResult(panel));
 
             if (won && controller.Target != null)
-                Burst(controller.Target.transform.position, new Color(0.76f, 0.43f, 0.19f), 22, 1.4f, 2.4f, 0.32f);
+                Burst(controller.Target.transform.position, new Color(0.82f, 0.58f, 0.3f), 14, 0.85f, 0.16f, 0.24f);
         }
 
         private IEnumerator AnimateResult(Transform panel)
@@ -125,6 +128,17 @@ namespace MiniGames.KnifeHit
             main.startColor = color;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0.12f;
+            ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = particles.sizeOverLifetime;
+            sizeOverLifetime.enabled = true;
+            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f,
+                new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.15f)));
+            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = particles.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            var alphaFade = new Gradient();
+            alphaFade.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
+            colorOverLifetime.color = new ParticleSystem.MinMaxGradient(alphaFade);
             ParticleSystem.EmissionModule emission = particles.emission;
             emission.rateOverTime = 0f;
             emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
@@ -132,6 +146,15 @@ namespace MiniGames.KnifeHit
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.radius = 0.12f;
             ParticleSystemRenderer renderer = effect.GetComponent<ParticleSystemRenderer>();
+            if (particleMaterial == null)
+            {
+                Debug.LogError("KnifeHitFeedback thiếu material cho particle burst.", this);
+                Destroy(effect);
+                return;
+            }
+            renderer.sharedMaterial = particleMaterial;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.sortingLayerName = "Default";
             renderer.sortingOrder = 12;
             effect.SetActive(true);
             particles.Play();
