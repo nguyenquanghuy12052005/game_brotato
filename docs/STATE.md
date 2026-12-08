@@ -1,5 +1,12 @@
 # Current project state
 
+## Minigame Vượt Cổng Gió (2026-12-08)
+
+- Mở scene `Assets/Scenes/WindGates.unity` để test riêng. Cảnh dùng nền gỗ và âm thanh có sẵn của FruitSlice.
+- Space hoặc chuột trái để bay. Qua 10 cổng thì thắng. Va cổng hoặc chạm biên thì thua. Lượt đầu miễn phí, chơi lại tốn 50 xu từ ví thử 150 xu.
+- Dễ giữ bố cục cũ. Vừa dùng khe cao thấp xen kẽ. Khó có thêm cột co giãn khi chim đến gần, hình vẽ và vùng va chạm dùng chung mép cột. Chọn ở sảnh hoặc khi chơi lại bằng nút hay phím 1/2/3. Chim sử dụng 8 khung từ `public/bird.png`, với hình và vùng va chạm ở kích thước 2×.
+- C# biên dịch thành công với tham chiếu Unity 6000.3.22f1. Kiểm tra 256 bố cục mỗi mức và mô phỏng thắng 32 bố cục mỗi mức. Đã thử va chạm với cột động. Hình ảnh và thao tác trong Unity Play Mode còn cần kiểm tra.
+
 ## Fruit Slice — scene Unity và demo web (2026-12-07)
 
 - Mục tiêu hiện tại là 480 điểm trong 20 giây ở scene Unity, giá trị mặc định của C# và demo HTML.
