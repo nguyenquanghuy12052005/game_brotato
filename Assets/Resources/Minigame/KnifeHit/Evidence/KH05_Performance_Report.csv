@@ -1,0 +1,10 @@
+embedded_knives,projectile_speed_units_s,samples,mean_ms,p95_ms,max_ms,substeps_estimate,gc_allocation_bytes
+2,15,40,0.044323,0.050800,0.060600,25,not-captured
+2,30,40,0.043553,0.046700,0.050600,50,not-captured
+2,60,40,0.043863,0.047400,0.052000,100,not-captured
+5,15,40,0.083570,0.090500,0.091600,25,not-captured
+5,30,40,0.083390,0.092600,0.101600,50,not-captured
+5,60,40,0.081628,0.086400,0.093200,100,not-captured
+10,15,40,0.156275,0.188200,0.318200,25,not-captured
+10,30,40,0.148525,0.160300,0.166900,50,not-captured
+10,60,40,0.150753,0.175200,0.247200,100,not-captured

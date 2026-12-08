@@ -65,3 +65,15 @@ Input limitation: action binding paths and same-frame callback deduplication are
 Evidence is saved under `Evidence/`: `KH04_Automated_Test_Report.md`, Edit/Play XML results, `KH04_Regression_Report.md` and `KH04_Performance_Report.csv`. Unity command logs and raw session details remain under ignored `Temp/`.
 
 For KH-05 through KH-12, prefer this automated Batch Mode workflow, keep checks inside the Knife Hit module, run compilation and regression after changes, and retain evidence. Visual presentation and player-build profiling still require appropriate later verification.
+
+## KH-05 — COMPLETE GAME LOOP (verified)
+
+Implemented Ready → Playing → Victory/Defeat → Retry → Ready. `ThrowResolved` remains the per-throw result event; new immutable `KnifeHitRunResult` and `RunCompleted` publish one run summary. Terminal states stop target rotation, hide the preview, disable input, show the matching result panel and enable Retry. Retry resets counters/progress/cooldown, restores the initial target angle and the two original knives, removes run attachments/projectiles and re-enables input. Listener subscription is lifecycle paired; Retry does not issue a throw.
+
+Verification: Unity 6000.3.25f1 refreshed/compiled in the open Editor. `Tools > Minigame > Knife Hit > Build Foundation` returned PASS for `Assets/Scenes/KnifeHit.unity` (27 GameObjects, config/sprite/prefab preserved). The full KH04+KH05 regression returned **815 PASS, 0 FAIL, 0 SKIP**. KH05 Play Mode runner completed 20 full Victory→Retry cycles, a real collision Defeat→Retry, event uniqueness and cleanup. Evidence is `Evidence/KH05_*`. Existing KH04 evidence was restored unchanged. Computer Use inspected the existing Unity window and observed the baseline Game View; actual gameplay was exercised by the production Play Mode regression, while physical mouse/keyboard end-to-end remains unverified.
+
+KH-05 commit: pending.
+
+## KH-06 to KH-10 — IN PROGRESS
+
+No completion claims yet. Continue with generated fantasy pixel art, UI polish, feedback, balancing, and final regression. Keep each acceptance and commit separate; update this handoff after each task.

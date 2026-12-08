@@ -713,9 +713,15 @@ namespace MiniGames.KnifeHit.Editor
                 { "KnifeHitController", "KnifeHitRoot" },
                 { "UI", "KnifeHitRoot" },
                 { "KnifeCounter", "UI" },
+                { "SuccessfulThrowCounter", "UI" },
                 { "InstructionText", "UI" },
+                { "ThrowProgressBar", "UI" },
+                { "Fill", "ThrowProgressBar" },
                 { "ResultPanel", "UI" },
-                { "ResultText", "ResultPanel" },
+                { "VictoryPanel", "ResultPanel" },
+                { "VictoryText", "VictoryPanel" },
+                { "DefeatPanel", "ResultPanel" },
+                { "DefeatText", "DefeatPanel" },
                 { "RetryButton", "ResultPanel" },
                 { "RetryLabel", "RetryButton" },
                 { "Global Light 2D", "KnifeHitRoot" }
@@ -813,7 +819,9 @@ namespace MiniGames.KnifeHit.Editor
             }
 
             CreateOrReuseUI(root.transform, created, reused, out Text counter,
-                out Text instruction, out GameObject resultPanel, out Button retry);
+                out Text successfulCounter, out Text instruction, out Image progressFill,
+                out GameObject resultPanel, out GameObject victoryPanel, out Text victoryText,
+                out GameObject defeatPanel, out Text defeatText, out Button retry);
             GameObject controllerObject = EnsureChild(root.transform, "KnifeHitController", created, reused);
             KnifeHitController controller = EnsureComponent<KnifeHitController>(controllerObject, created, reused);
             SetReferenceIfEmpty(controller, "config", config);
@@ -821,8 +829,14 @@ namespace MiniGames.KnifeHit.Editor
             SetReferenceIfEmpty(controller, "throwOrigin", throwOrigin.transform);
             SetReferenceIfEmpty(controller, "projectileRoot", projectileRoot.transform);
             SetReferenceIfEmpty(controller, "knifeCounter", counter);
+            SetReferenceIfEmpty(controller, "successfulThrowCounter", successfulCounter);
             SetReferenceIfEmpty(controller, "instructionText", instruction);
+            SetReferenceIfEmpty(controller, "throwProgressFill", progressFill);
             SetReferenceIfEmpty(controller, "resultPanel", resultPanel);
+            SetReferenceIfEmpty(controller, "victoryPanel", victoryPanel);
+            SetReferenceIfEmpty(controller, "victoryText", victoryText);
+            SetReferenceIfEmpty(controller, "defeatPanel", defeatPanel);
+            SetReferenceIfEmpty(controller, "defeatText", defeatText);
             SetReferenceIfEmpty(controller, "retryButton", retry);
             if (camera == null) throw new InvalidOperationException("Không tạo/cấu hình được Main Camera.");
         }
@@ -917,7 +931,9 @@ namespace MiniGames.KnifeHit.Editor
         }
 
         private static void CreateOrReuseUI(Transform root, List<string> created, List<string> reused,
-            out Text counter, out Text instruction, out GameObject resultPanel, out Button retry)
+            out Text counter, out Text successfulCounter, out Text instruction, out Image progressFill,
+            out GameObject resultPanel, out GameObject victoryPanel, out Text victoryText,
+            out GameObject defeatPanel, out Text defeatText, out Button retry)
         {
             GameObject canvasObject = EnsureChild(root, "UI", created, reused);
             Canvas canvas = EnsureComponent<Canvas>(canvasObject, created, reused, out bool addedCanvas);
@@ -932,23 +948,57 @@ namespace MiniGames.KnifeHit.Editor
             }
             EnsureComponent<GraphicRaycaster>(canvasObject, created, reused);
 
-            counter = EnsureText(canvasObject.transform, "KnifeCounter", "Dao cần ném: 8",
+            counter = EnsureText(canvasObject.transform, "KnifeCounter", "Dao còn: 8",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -34f),
                 new Vector2(400f, 56f), 30, TextAnchor.MiddleLeft, created, reused);
+            successfulCounter = EnsureText(canvasObject.transform, "SuccessfulThrowCounter", "Đã cắm: 0/8",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-52f, -34f),
+                new Vector2(360f, 56f), 28, TextAnchor.MiddleRight, created, reused);
             instruction = EnsureText(canvasObject.transform, "InstructionText",
-                "Điều khiển: chuột trái hoặc Space (sắp có).", new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(900f, 48f),
-                25, TextAnchor.MiddleCenter, created, reused);
+                "Chuột trái hoặc Space để ném dao.", new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 25f), new Vector2(900f, 48f),
+                24, TextAnchor.MiddleCenter, created, reused);
+
+            GameObject progressBar = EnsureChild(canvasObject.transform, "ThrowProgressBar", created, reused);
+            Image progressBarImage = EnsureComponent<Image>(progressBar, created, reused, out bool addedProgressBarImage);
+            if (IsNew(progressBar, created) || addedProgressBarImage)
+                progressBarImage.color = new Color(0.07f, 0.1f, 0.14f, 0.95f);
+            ConfigureRectIfNew(progressBar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(640f, 18f), created);
+            GameObject fillObject = EnsureChild(progressBar.transform, "Fill", created, reused);
+            progressFill = EnsureComponent<Image>(fillObject, created, reused, out bool addedProgressFill);
+            if (IsNew(fillObject, created) || addedProgressFill)
+            {
+                progressFill.color = new Color(0.45f, 0.83f, 0.63f, 1f);
+                progressFill.type = Image.Type.Filled;
+                progressFill.fillMethod = Image.FillMethod.Horizontal;
+                progressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+                progressFill.fillAmount = 0f;
+            }
+            ConfigureRectIfNew(fillObject, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f),
+                Vector2.zero, Vector2.zero, created);
 
             resultPanel = EnsureChild(canvasObject.transform, "ResultPanel", created, reused);
             Image panelImage = EnsureComponent<Image>(resultPanel, created, reused, out bool addedPanelImage);
-            if (IsNew(resultPanel, created) || addedPanelImage)
-                panelImage.color = new Color(0.08f, 0.07f, 0.11f, 0.94f);
-            ConfigureRectIfNew(resultPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 220f), created);
-            EnsureText(resultPanel.transform, "ResultText", "KẾT QUẢ", new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(420f, 58f),
-                34, TextAnchor.MiddleCenter, created, reused);
+            if (IsNew(resultPanel, created) || addedPanelImage) panelImage.color = new Color(0.015f, 0.03f, 0.07f, 0.72f);
+            ConfigureRectIfNew(resultPanel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, created);
+
+            victoryPanel = EnsureChild(resultPanel.transform, "VictoryPanel", created, reused);
+            Image victoryImage = EnsureComponent<Image>(victoryPanel, created, reused, out bool addedVictoryImage);
+            if (IsNew(victoryPanel, created) || addedVictoryImage) victoryImage.color = new Color(0.08f, 0.22f, 0.17f, 0.98f);
+            ConfigureRectIfNew(victoryPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(520f, 260f), created);
+            victoryText = EnsureText(victoryPanel.transform, "VictoryText", "CHIẾN THẮNG!\nĐã cắm 8/8 dao",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 36, TextAnchor.MiddleCenter, created, reused);
+
+            defeatPanel = EnsureChild(resultPanel.transform, "DefeatPanel", created, reused);
+            Image defeatImage = EnsureComponent<Image>(defeatPanel, created, reused, out bool addedDefeatImage);
+            if (IsNew(defeatPanel, created) || addedDefeatImage) defeatImage.color = new Color(0.27f, 0.08f, 0.12f, 0.98f);
+            ConfigureRectIfNew(defeatPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(520f, 260f), created);
+            defeatText = EnsureText(defeatPanel.transform, "DefeatText", "THẤT BẠI\nHãy thử lại!",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 36, TextAnchor.MiddleCenter, created, reused);
 
             GameObject retryObject = EnsureChild(resultPanel.transform, "RetryButton", created, reused);
             Image buttonImage = EnsureComponent<Image>(retryObject, created, reused, out bool addedButtonImage);
@@ -964,10 +1014,13 @@ namespace MiniGames.KnifeHit.Editor
                 retry.interactable = false;
             }
             ConfigureRectIfNew(retryObject, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 42f), new Vector2(220f, 54f), created);
-            EnsureText(retryObject.transform, "RetryLabel", "Chơi lại (KH-05)", Vector2.zero,
-                Vector2.one, Vector2.zero, Vector2.zero, 22, TextAnchor.MiddleCenter, created, reused);
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 130f), new Vector2(260f, 64f), created);
+            Text retryLabel = EnsureText(retryObject.transform, "RetryLabel", "CHƠI LẠI", Vector2.zero,
+                Vector2.one, Vector2.zero, Vector2.zero, 24, TextAnchor.MiddleCenter, created, reused);
+            if (retryLabel.text == "Chơi lại (KH-05)") retryLabel.text = "CHƠI LẠI";
             if (IsNew(resultPanel, created)) resultPanel.SetActive(false);
+            if (IsNew(victoryPanel, created)) victoryPanel.SetActive(false);
+            if (IsNew(defeatPanel, created)) defeatPanel.SetActive(false);
         }
 
         private static Text EnsureText(Transform parent, string name, string value, Vector2 anchorMin,
@@ -1064,6 +1117,8 @@ namespace MiniGames.KnifeHit.Editor
             if (property == null || property.objectReferenceValue != null) return;
             property.objectReferenceValue = value;
             serialized.ApplyModifiedProperties();
+            EditorUtility.SetDirty(component);
+            EditorSceneManager.MarkSceneDirty(component.gameObject.scene);
         }
 
         private static KnifeHitConfig LoadOrCreateConfig(List<string> created, List<string> reused)
@@ -1209,8 +1264,14 @@ namespace MiniGames.KnifeHit.Editor
                     controller.ProjectileRoot != root.transform.Find("ProjectileRoot"))
                     failures.Add("KnifeHitController đang trỏ sai config/target/throw origin/projectile root.");
                 if (ui != null && (controller.KnifeCounter != ui.transform.Find("KnifeCounter")?.GetComponent<Text>() ||
+                    controller.SuccessfulThrowCounter != ui.transform.Find("SuccessfulThrowCounter")?.GetComponent<Text>() ||
                     controller.InstructionText != ui.transform.Find("InstructionText")?.GetComponent<Text>() ||
+                    controller.ThrowProgressFill != ui.transform.Find("ThrowProgressBar/Fill")?.GetComponent<Image>() ||
                     controller.ResultPanel != ui.transform.Find("ResultPanel")?.gameObject ||
+                    controller.VictoryPanel != ui.transform.Find("ResultPanel/VictoryPanel")?.gameObject ||
+                    controller.VictoryText != ui.transform.Find("ResultPanel/VictoryPanel/VictoryText")?.GetComponent<Text>() ||
+                    controller.DefeatPanel != ui.transform.Find("ResultPanel/DefeatPanel")?.gameObject ||
+                    controller.DefeatText != ui.transform.Find("ResultPanel/DefeatPanel/DefeatText")?.GetComponent<Text>() ||
                     controller.RetryButton != ui.transform.Find("ResultPanel/RetryButton")?.GetComponent<Button>()))
                     failures.Add("KnifeHitController đang trỏ sai UI references.");
                 if (controller.Config != config)
@@ -1220,19 +1281,28 @@ namespace MiniGames.KnifeHit.Editor
             if (ui != null)
             {
                 RequireUniqueChild(scene, ui.transform, "KnifeCounter", failures);
+                RequireUniqueChild(scene, ui.transform, "SuccessfulThrowCounter", failures);
                 RequireUniqueChild(scene, ui.transform, "InstructionText", failures);
+                GameObject progressBar = RequireUniqueChild(scene, ui.transform, "ThrowProgressBar", failures);
+                if (progressBar != null && progressBar.transform.Find("Fill")?.GetComponent<Image>() == null)
+                    failures.Add("ThrowProgressBar cần child Fill với Image.");
                 GameObject panel = RequireUniqueChild(scene, ui.transform, "ResultPanel", failures);
                 if (panel != null)
                 {
-                    RequireUniqueChild(scene, panel.transform, "ResultText", failures);
+                    GameObject victory = RequireUniqueChild(scene, panel.transform, "VictoryPanel", failures);
+                    GameObject defeat = RequireUniqueChild(scene, panel.transform, "DefeatPanel", failures);
+                    if (victory == null || victory.transform.Find("VictoryText")?.GetComponent<Text>() == null)
+                        failures.Add("VictoryPanel cần VictoryText.");
+                    if (defeat == null || defeat.transform.Find("DefeatText")?.GetComponent<Text>() == null)
+                        failures.Add("DefeatPanel cần DefeatText.");
                     GameObject retryObject = RequireUniqueChild(scene, panel.transform, "RetryButton", failures);
                     if (retryObject == null || retryObject.GetComponent<Button>() == null)
                         failures.Add("RetryButton cần Button component.");
                     else if (retryObject.GetComponent<Button>().interactable)
-                        failures.Add("RetryButton phải disabled trong foundation vì retry chưa được triển khai.");
+                        failures.Add("RetryButton phải disabled khi lượt mới chưa có kết quả.");
                     if (retryObject != null && retryObject.GetComponentInChildren<Text>(true) == null)
                         failures.Add("RetryButton thiếu nhãn Text.");
-                    if (panel != null && panel.activeSelf)
+                    if (panel.activeSelf || (victory != null && victory.activeSelf) || (defeat != null && defeat.activeSelf))
                         failures.Add("ResultPanel cần inactive cho tới khi gameplay kết thúc.");
                 }
                 Canvas canvas = ui.GetComponent<Canvas>();
@@ -1323,7 +1393,8 @@ namespace MiniGames.KnifeHit.Editor
                 "KnifeHitRoot", "Main Camera", "Global Light 2D", "Background", "TargetRoot", "TargetVisual",
                 "EmbeddedKnives", "ThrowOrigin", "ProjectileRoot", "KnifePreview",
                 "KnifeHitController", "UI", "KnifeCounter", "InstructionText", "ResultPanel",
-                "ResultText", "RetryButton", "RetryLabel"
+                "SuccessfulThrowCounter", "ThrowProgressBar", "Fill", "VictoryPanel", "VictoryText",
+                "DefeatPanel", "DefeatText", "RetryButton", "RetryLabel"
             };
             foreach (string name in requiredNames)
             {

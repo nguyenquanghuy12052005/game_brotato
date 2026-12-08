@@ -432,6 +432,7 @@ namespace MiniGames.KnifeHit.EditorTests
             yield return PlayCase("KH04-P03 two initial knives and defeat on knife collision", TestInitialKnifeCollision());
             yield return PlayCase("KH04-P04 collision with a newly attached knife", TestNewKnifeCollision());
             yield return PlayCase("KH04-P05 eight successful hits reach Victory", TestFullVictory());
+            yield return PlayCase("KH05 result events, Retry after Victory/Defeat and 20 reset cycles", TestGameLoopAndRetry());
             yield return PlayCase("KH04-P06 reverse rotation and successful hit", TestReverseRotation());
             yield return PlayCase("KH04-P07 projectile speeds 15, 30 and 60 units/s", TestHighSpeeds());
             yield return PlayCase("KH04-P08 angles 359, 0 and 1 degrees in both rotation directions", TestBoundaryAngles());
@@ -508,9 +509,7 @@ namespace MiniGames.KnifeHit.EditorTests
 
         private static IEnumerator TestInitialKnifeCollision()
         {
-            Fixture fixture = CreateFixture(2, 8, 60f, 0.001f, 0.01f, false);
-            AddEmbeddedKnife(fixture, -90f);
-            AddEmbeddedKnife(fixture, 60f);
+            Fixture fixture = CreateFixture(2, 8, 60f, 0.001f, 0.01f, true, new[] { -90f, 60f });
             yield return null;
             int startCount = fixture.Target.EmbeddedKnives.childCount;
             int resultsBefore = fixture.ResultCount;
@@ -574,6 +573,85 @@ namespace MiniGames.KnifeHit.EditorTests
             yield return WaitFrames(3);
             Check(fixture.ResultCount == resultCount && CountFlying(fixture.ProjectileRoot) == 0,
                 "Victory cannot accept another throw or publish another result");
+        }
+
+        private static IEnumerator TestGameLoopAndRetry()
+        {
+            Fixture fixture = CreateFixture(2, 2, 120f, 0.001f, 0.01f);
+            yield return null;
+            Quaternion initialRotation = fixture.Target.TargetRoot.localRotation;
+            int runResultStart = fixture.RunResultCount;
+
+            for (int cycle = 0; cycle < 20; cycle++)
+            {
+                for (int throwIndex = 0; throwIndex < 2; throwIndex++)
+                {
+                    Check(FindSafeTargetAngle(fixture, 2f, out float safeAngle),
+                        "Retry cycle " + (cycle + 1) + " finds a safe target lane for throw " + (throwIndex + 1));
+                    SetTargetAngle(fixture.Target, safeAngle);
+                    yield return null;
+                    int resultBefore = fixture.ResultCount;
+                    TriggerGameplayThrow(fixture);
+                    yield return WaitForResult(fixture, resultBefore, 3f);
+                    Check(fixture.LastResult.Outcome == KnifeHitOutcome.SuccessfulHit,
+                        "Retry cycle " + (cycle + 1) + " completes throw " + (throwIndex + 1) + " through real collision");
+                }
+
+                Check(fixture.Controller.State == KnifeHitController.GameState.Victory &&
+                      fixture.Controller.SuccessfulThrowCount == 2 && fixture.Controller.RemainingKnives == 0,
+                    "Run " + (cycle + 1) + " reaches Victory from actual throws");
+                Check(fixture.RunResultCount == runResultStart + cycle + 1 &&
+                      fixture.LastRunResult.Outcome == KnifeHitRunOutcome.Victory &&
+                      fixture.LastRunResult.SuccessfulThrowCount == 2,
+                    "RunCompleted publishes one Victory summary with the successful throw count");
+                Check(fixture.Controller.ResultPanel.activeSelf && fixture.Controller.VictoryPanel.activeSelf &&
+                      !fixture.Controller.DefeatPanel.activeSelf && fixture.Controller.RetryButton.interactable,
+                    "Victory displays only its result panel and enables Retry");
+                Check(!fixture.Target.enabled && !fixture.Input.enabled && CountFlying(fixture.ProjectileRoot) == 0,
+                    "Victory stops target rotation, disables input and leaves no flying projectile");
+
+                fixture.Controller.RetryButton.onClick.Invoke();
+                yield return null;
+                Check(fixture.Controller.State == KnifeHitController.GameState.Ready &&
+                      fixture.Controller.RemainingKnives == 2 && fixture.Controller.SuccessfulThrowCount == 0,
+                    "Retry returns Victory to Ready and resets the counters");
+                Check(fixture.Target.enabled && Quaternion.Angle(fixture.Target.TargetRoot.localRotation, initialRotation) < 0.01f,
+                    "Retry re-enables rotation at the original target angle");
+                Check(fixture.Target.EmbeddedKnives.childCount == 2 && fixture.Target.EmbeddedKnifeCount == 2,
+                    "Retry removes only the run's attachments and restores the two original knives");
+                Check(!fixture.Controller.ResultPanel.activeSelf && !fixture.Controller.VictoryPanel.activeSelf &&
+                      !fixture.Controller.DefeatPanel.activeSelf && fixture.Controller.ThrowProgressFill.fillAmount == 0f &&
+                      fixture.Controller.RetryButton.onClick.GetPersistentEventCount() == 0,
+                    "Retry hides result UI, clears progress and uses no serialized duplicate listener");
+                Check(fixture.Input.enabled && CountFlying(fixture.ProjectileRoot) == 0,
+                    "Retry restores input and clears all previous projectiles");
+            }
+
+            Check(FindCollidingTargetAngle(fixture, out float collisionAngle),
+                "The initial embedded knives provide a real Defeat collision lane after repeated resets");
+            SetTargetAngle(fixture.Target, collisionAngle);
+            yield return null;
+            int throwBefore = fixture.ResultCount;
+            TriggerGameplayThrow(fixture);
+            yield return WaitForResult(fixture, throwBefore, 3f);
+            Check(fixture.Controller.State == KnifeHitController.GameState.Defeat &&
+                  fixture.LastRunResult.Outcome == KnifeHitRunOutcome.Defeat &&
+                  fixture.RunResultCount == runResultStart + 21,
+                "Defeat publishes one independent RunResult after a real knife collision");
+            Check(fixture.Controller.DefeatPanel.activeSelf && !fixture.Controller.VictoryPanel.activeSelf &&
+                  fixture.Controller.SuccessfulThrowCount == 0 && fixture.Controller.RemainingKnives == 2,
+                "Defeat presents its own panel and preserves run progress/counters");
+            Check(!fixture.Target.enabled && !fixture.Input.enabled && CountFlying(fixture.ProjectileRoot) == 0,
+                "Defeat stops rotation/input and cleans the colliding projectile");
+
+            fixture.Controller.RetryButton.onClick.Invoke();
+            yield return null;
+            Check(fixture.Controller.State == KnifeHitController.GameState.Ready &&
+                  fixture.Target.EmbeddedKnives.childCount == 2 && fixture.Input.enabled &&
+                  !fixture.Controller.ResultPanel.activeSelf,
+                "Retry after Defeat restores the original scene gameplay setup");
+            Check(fixture.RunResultCount == runResultStart + 21,
+                "Retry itself does not emit a duplicate RunCompleted callback");
         }
 
         private static IEnumerator TestReverseRotation()
@@ -741,13 +819,15 @@ namespace MiniGames.KnifeHit.EditorTests
             public Transform KnifePreview;
             public KnifeHitProjectile ProjectilePrefab;
             public int ResultCount;
+            public int RunResultCount;
             public KnifeHitThrowResult LastResult;
+            public KnifeHitRunResult LastRunResult;
         }
 
         private static Fixture activeFixture;
 
         private static Fixture CreateFixture(int initialKnives, int requiredKnives, float projectileSpeed,
-            float rotationSpeed, float cooldown, bool addInitialKnives = true)
+            float rotationSpeed, float cooldown, bool addInitialKnives = true, float[] initialAngles = null)
         {
             DestroyFixtures();
             KnifeHitConfig sourceConfig = AssetDatabase.LoadAssetAtPath<KnifeHitConfig>(ConfigPath);
@@ -800,9 +880,27 @@ namespace MiniGames.KnifeHit.EditorTests
             canvasObject.AddComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             GameObject counterObject = NewChild(canvasObject.transform, "KnifeCounter");
             Text counter = counterObject.AddComponent<Text>();
+            GameObject successCounterObject = NewChild(canvasObject.transform, "SuccessfulThrowCounter");
+            Text successCounter = successCounterObject.AddComponent<Text>();
             GameObject instructionObject = NewChild(canvasObject.transform, "InstructionText");
             Text instruction = instructionObject.AddComponent<Text>();
+            GameObject progressBarObject = NewChild(canvasObject.transform, "ThrowProgressBar");
+            progressBarObject.AddComponent<Image>();
+            GameObject progressFillObject = NewChild(progressBarObject.transform, "Fill");
+            Image progressFill = progressFillObject.AddComponent<Image>();
+            progressFill.type = Image.Type.Filled;
+            progressFill.fillMethod = Image.FillMethod.Horizontal;
+            progressFill.fillAmount = 0f;
             GameObject resultPanel = NewChild(canvasObject.transform, "ResultPanel");
+            resultPanel.AddComponent<Image>();
+            GameObject victoryPanel = NewChild(resultPanel.transform, "VictoryPanel");
+            victoryPanel.AddComponent<Image>();
+            GameObject victoryTextObject = NewChild(victoryPanel.transform, "VictoryText");
+            Text victoryText = victoryTextObject.AddComponent<Text>();
+            GameObject defeatPanel = NewChild(resultPanel.transform, "DefeatPanel");
+            defeatPanel.AddComponent<Image>();
+            GameObject defeatTextObject = NewChild(defeatPanel.transform, "DefeatText");
+            Text defeatText = defeatTextObject.AddComponent<Text>();
             GameObject buttonObject = NewChild(resultPanel.transform, "RetryButton");
             buttonObject.AddComponent<Image>();
             Button retry = buttonObject.AddComponent<Button>();
@@ -819,19 +917,30 @@ namespace MiniGames.KnifeHit.EditorTests
             SetField(fixture.Controller, "input", fixture.Input);
             SetField(fixture.Controller, "projectilePrefab", fixture.ProjectilePrefab);
             SetField(fixture.Controller, "knifeCounter", counter);
+            SetField(fixture.Controller, "successfulThrowCounter", successCounter);
             SetField(fixture.Controller, "instructionText", instruction);
+            SetField(fixture.Controller, "throwProgressFill", progressFill);
             SetField(fixture.Controller, "resultPanel", resultPanel);
+            SetField(fixture.Controller, "victoryPanel", victoryPanel);
+            SetField(fixture.Controller, "victoryText", victoryText);
+            SetField(fixture.Controller, "defeatPanel", defeatPanel);
+            SetField(fixture.Controller, "defeatText", defeatText);
             SetField(fixture.Controller, "retryButton", retry);
             fixture.Controller.ThrowResolved += result =>
             {
                 fixture.ResultCount++;
                 fixture.LastResult = result;
             };
+            fixture.Controller.RunCompleted += result =>
+            {
+                fixture.RunResultCount++;
+                fixture.LastRunResult = result;
+            };
             activeFixture = fixture;
             if (addInitialKnives)
             {
-                float[] initialAngles = { 60f, 120f, 30f, 150f, 0f, 180f, 45f, 135f, 15f, 165f };
-                for (int i = 0; i < initialKnives; i++) AddEmbeddedKnife(fixture, initialAngles[i % initialAngles.Length]);
+                float[] defaults = initialAngles ?? new[] { 60f, 120f, 30f, 150f, 0f, 180f, 45f, 135f, 15f, 165f };
+                for (int i = 0; i < initialKnives; i++) AddEmbeddedKnife(fixture, defaults[i % defaults.Length]);
             }
             fixture.Root.SetActive(true);
             return fixture;
@@ -887,6 +996,36 @@ namespace MiniGames.KnifeHit.EditorTests
             probe.StopFlight();
             Object.Destroy(probe.gameObject);
             safeAngle = 0f;
+            return false;
+        }
+
+        private static bool FindCollidingTargetAngle(Fixture fixture, out float collisionAngle)
+        {
+            KnifeHitProjectile probe = Object.Instantiate(fixture.ProjectilePrefab,
+                fixture.ThrowOrigin.position, Quaternion.identity, fixture.ProjectileRoot);
+            probe.Initialize(fixture.Config.ProjectileSpeed);
+            Vector3 start = fixture.ThrowOrigin.position;
+            Vector3 end = new Vector3(0f, 0.5f, start.z);
+            SetAutoProperty(probe, "PreviousPosition", start);
+            SetAutoProperty(probe, "CurrentPosition", end);
+            SetField(fixture.Target, "rotationStepDegrees", 0f);
+
+            for (float angle = -180f; angle < 180f; angle += 1f)
+            {
+                SetTargetAngle(fixture.Target, angle);
+                if (fixture.Target.TryFindFirstHit(probe, out KnifeHitCollision.SweepHit hit) &&
+                    hit.Kind == KnifeHitCollision.HitKind.EmbeddedKnife)
+                {
+                    collisionAngle = angle;
+                    probe.StopFlight();
+                    Object.Destroy(probe.gameObject);
+                    return true;
+                }
+            }
+
+            probe.StopFlight();
+            Object.Destroy(probe.gameObject);
+            collisionAngle = 0f;
             return false;
         }
 

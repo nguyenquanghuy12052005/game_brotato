@@ -25,8 +25,14 @@ namespace MiniGames.KnifeHit
 
         [Header("UI")]
         [SerializeField] private Text knifeCounter;
+        [SerializeField] private Text successfulThrowCounter;
         [SerializeField] private Text instructionText;
+        [SerializeField] private Image throwProgressFill;
         [SerializeField] private GameObject resultPanel;
+        [SerializeField] private GameObject victoryPanel;
+        [SerializeField] private Text victoryText;
+        [SerializeField] private GameObject defeatPanel;
+        [SerializeField] private Text defeatText;
         [SerializeField] private Button retryButton;
 
         public GameState State { get; private set; } = GameState.Ready;
@@ -38,24 +44,39 @@ namespace MiniGames.KnifeHit
         public KnifeHitInput Input => input;
         public KnifeHitProjectile ProjectilePrefab => projectilePrefab;
         public Text KnifeCounter => knifeCounter;
+        public Text SuccessfulThrowCounter => successfulThrowCounter;
         public Text InstructionText => instructionText;
+        public Image ThrowProgressFill => throwProgressFill;
         public GameObject ResultPanel => resultPanel;
+        public GameObject VictoryPanel => victoryPanel;
+        public Text VictoryText => victoryText;
+        public GameObject DefeatPanel => defeatPanel;
+        public Text DefeatText => defeatText;
         public Button RetryButton => retryButton;
         public bool IsFoundationReady => config != null && config.IsValid &&
                                          target != null && target.IsConfigured &&
                                          throwOrigin != null && projectileRoot != null &&
-                                         knifeCounter != null && instructionText != null &&
-                                         resultPanel != null && retryButton != null;
+                                         knifeCounter != null && successfulThrowCounter != null &&
+                                         instructionText != null && throwProgressFill != null &&
+                                         resultPanel != null && victoryPanel != null && victoryText != null &&
+                                         defeatPanel != null && defeatText != null && retryButton != null;
         public bool IsCoreGameplayReady => IsFoundationReady && knifePreview != null &&
                                            input != null && projectilePrefab != null;
 
         private KnifeHitProjectile activeProjectile;
         private float nextThrowTime;
         private int remainingKnives;
+        private int successfulThrowCount;
         private bool inputSubscribed;
+        private bool runResultPublished;
+        private bool runHasStarted;
+        private float runStartedAt;
 
         public int RemainingKnives => remainingKnives;
+        public int SuccessfulThrowCount => successfulThrowCount;
+        public event Action<Vector3> ThrowStarted;
         public event Action<KnifeHitThrowResult> ThrowResolved;
+        public event Action<KnifeHitRunResult> RunCompleted;
 
         private void Awake()
         {
@@ -66,21 +87,18 @@ namespace MiniGames.KnifeHit
                 return;
             }
 
-            knifeCounter.text = $"Dao còn lại: {config.RequiredKnifeCount}";
-            instructionText.text = "Điều khiển: chuột trái hoặc Space để ném dao.";
-            resultPanel.SetActive(false);
-            retryButton.interactable = false;
-            remainingKnives = config.RequiredKnifeCount;
-            nextThrowTime = Time.time;
+            ResetRunUiAndState();
         }
 
         private void OnEnable()
         {
+            if (retryButton != null) retryButton.onClick.AddListener(OnRetryClicked);
             EnableInputForState();
         }
 
         private void OnDisable()
         {
+            if (retryButton != null) retryButton.onClick.RemoveListener(OnRetryClicked);
             DisableInput();
             ClearActiveProjectile();
             if (knifePreview != null) knifePreview.gameObject.SetActive(true);
@@ -111,13 +129,19 @@ namespace MiniGames.KnifeHit
                 activeProjectile != null || remainingKnives <= 0 || Time.time < nextThrowTime)
                 return;
 
-            State = GameState.Playing;
+            if (State == GameState.Ready)
+            {
+                State = GameState.Playing;
+                runHasStarted = true;
+                runStartedAt = Time.unscaledTime;
+            }
             nextThrowTime = Time.time + config.ThrowCooldown;
             knifePreview.gameObject.SetActive(false);
 
             Vector3 spawnPosition = throwOrigin.position;
             activeProjectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity, projectileRoot);
             activeProjectile.Initialize(config.ProjectileSpeed);
+            ThrowStarted?.Invoke(spawnPosition);
         }
 
         private void ResolveSuccessfulHit(KnifeHitProjectile projectile, KnifeHitCollision.SweepHit hit)
@@ -134,14 +158,15 @@ namespace MiniGames.KnifeHit
 
             activeProjectile = null;
             remainingKnives = Mathf.Max(0, remainingKnives - 1);
-            knifeCounter.text = $"Dao còn lại: {remainingKnives}";
+            successfulThrowCount++;
+            UpdateProgressUi();
             bool completed = remainingKnives == 0;
             State = completed ? GameState.Victory : GameState.Playing;
             if (knifePreview != null) knifePreview.gameObject.SetActive(!completed);
-            instructionText.text = completed ? "Hoàn thành!" : "Dao đã gắn. Ném tiếp!";
-            if (completed) DisableInput();
             ThrowResolved?.Invoke(new KnifeHitThrowResult(KnifeHitOutcome.SuccessfulHit,
                 projectileId, hit.Point, remainingKnives));
+            if (completed) CompleteRun(KnifeHitRunOutcome.Victory, "Bạn đã hoàn thành lượt chơi!");
+            else instructionText.text = "Dao đã cắm! Tiếp tục ném.";
         }
 
         private void ResolveFailure(KnifeHitProjectile projectile, KnifeHitOutcome outcome,
@@ -153,11 +178,71 @@ namespace MiniGames.KnifeHit
             activeProjectile = null;
             State = GameState.Defeat;
             if (knifePreview != null) knifePreview.gameObject.SetActive(false);
-            instructionText.text = instruction;
-            DisableInput();
             Destroy(projectile.gameObject);
             ThrowResolved?.Invoke(new KnifeHitThrowResult(outcome, projectileId,
                 contactPoint, remainingKnives));
+            CompleteRun(KnifeHitRunOutcome.Defeat, instruction);
+        }
+
+        private void CompleteRun(KnifeHitRunOutcome outcome, string message)
+        {
+            if (runResultPublished) return;
+            runResultPublished = true;
+            State = outcome == KnifeHitRunOutcome.Victory ? GameState.Victory : GameState.Defeat;
+            if (target != null) target.enabled = false;
+            if (knifePreview != null) knifePreview.gameObject.SetActive(false);
+            instructionText.text = message;
+            victoryText.text = $"VICTORY\nĐã cắm {successfulThrowCount}/{config.RequiredKnifeCount} dao";
+            defeatText.text = $"DEFEAT\nĐã cắm {successfulThrowCount}/{config.RequiredKnifeCount} dao";
+            victoryPanel.SetActive(outcome == KnifeHitRunOutcome.Victory);
+            defeatPanel.SetActive(outcome == KnifeHitRunOutcome.Defeat);
+            resultPanel.SetActive(true);
+            retryButton.interactable = true;
+            DisableInput();
+            RunCompleted?.Invoke(new KnifeHitRunResult(outcome, successfulThrowCount,
+                config.RequiredKnifeCount, remainingKnives, runHasStarted ? Time.unscaledTime - runStartedAt : 0f));
+        }
+
+        private void OnRetryClicked()
+        {
+            if (State != GameState.Victory && State != GameState.Defeat) return;
+
+            ClearActiveProjectile();
+            if (target != null)
+            {
+                target.enabled = false;
+                target.ResetForNewRun();
+                target.enabled = true;
+            }
+            ResetRunUiAndState();
+            EnableInputForState();
+        }
+
+        private void ResetRunUiAndState()
+        {
+            State = GameState.Ready;
+            remainingKnives = config.RequiredKnifeCount;
+            successfulThrowCount = 0;
+            nextThrowTime = Time.time;
+            runStartedAt = 0f;
+            runHasStarted = false;
+            runResultPublished = false;
+            if (knifePreview != null) knifePreview.gameObject.SetActive(true);
+            knifeCounter.text = $"Dao còn: {remainingKnives}";
+            successfulThrowCounter.text = $"Đã cắm: 0/{config.RequiredKnifeCount}";
+            instructionText.text = "Chuột trái hoặc Space để ném dao.";
+            throwProgressFill.fillAmount = 0f;
+            victoryPanel.SetActive(false);
+            defeatPanel.SetActive(false);
+            resultPanel.SetActive(false);
+            retryButton.interactable = false;
+        }
+
+        private void UpdateProgressUi()
+        {
+            knifeCounter.text = $"Dao còn: {remainingKnives}";
+            successfulThrowCounter.text = $"Đã cắm: {successfulThrowCount}/{config.RequiredKnifeCount}";
+            throwProgressFill.fillAmount = Mathf.Clamp01((float)successfulThrowCount / config.RequiredKnifeCount);
         }
 
         private void EnableInputForState()

@@ -25,3 +25,15 @@ Performance: 40 collision-query samples for each of 2/5/10 embedded knives at 15
 - KH-03: `0d00936542171b530d737af4fb938e102abe0c00` (`feat(knife-hit): add target rotation and knife throwing`), người dùng xác minh 15/15.
 - KH-04 đã được commit riêng dưới message `feat(knife-hit): detect hits and attach knives`; chỉ stage thay đổi trong module Knife Hit và `.meta` tương ứng.
 - Không stage công việc balancing hoặc ProjectSettings có sẵn.
+
+## KH-05 — COMPLETE GAME LOOP (verified)
+
+Đã hoàn thiện luồng Ready → Playing → Victory/Defeat → Retry → Ready. `ThrowResolved` là event từng lần ném; `KnifeHitRunResult`/`RunCompleted` cung cấp kết quả toàn lượt và phát đúng một lần. Kết thúc lượt khóa input/dừng target, hiện đúng panel; Retry dọn projectile/dao gắn trong lượt, trả config/count/góc target/hai dao ban đầu/cooldown/UI/input về trạng thái Ready. Listener Button được gắn và tháo theo lifecycle; Retry không phát yêu cầu ném.
+
+Unity 6000.3.25f1 compile sau Assets → Refresh. Menu Build Foundation: PASS, scene có 27 GameObjects. Regression baseline + KH-05: **815 PASS, 0 FAIL, 0 SKIP**; gồm 20 chu kỳ Victory → Retry bằng collision thật và Defeat → Retry. Bằng chứng mới tại `Evidence/KH05_*`; evidence KH-04 gốc được giữ lại. Computer Use đã quan sát Unity/Game View và gửi input Space thủ công ở baseline; kiểm thử gameplay mới xác minh qua production Play Mode runner. Kiểm thử chuột/bàn phím end-to-end trong lượt mới vẫn Needs verification.
+
+KH-05 commit: pending.
+
+## KH-06 đến KH-10 — ĐANG THỰC HIỆN
+
+Chưa đánh dấu hoàn tất trước khi có acceptance/evidence riêng cho art, UI, feedback, balancing và regression cuối.

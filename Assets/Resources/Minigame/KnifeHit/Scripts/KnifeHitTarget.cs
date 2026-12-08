@@ -13,6 +13,8 @@ namespace MiniGames.KnifeHit
         [SerializeField] private KnifeHitConfig config;
 
         private readonly List<Transform> embeddedKnifeObjects = new List<Transform>();
+        private readonly List<Transform> initialEmbeddedKnives = new List<Transform>();
+        private Quaternion initialRootLocalRotation;
         private Vector3 previousRootPosition;
         private Vector3 currentRootPosition;
         private Quaternion previousRootRotation;
@@ -33,6 +35,10 @@ namespace MiniGames.KnifeHit
         private void Awake()
         {
             RefreshEmbeddedKnives();
+            initialRootLocalRotation = targetRoot.localRotation;
+            initialEmbeddedKnives.Clear();
+            for (int i = 0; i < embeddedKnifeObjects.Count && i < config.InitialEmbeddedKnifeCount; i++)
+                initialEmbeddedKnives.Add(embeddedKnifeObjects[i]);
             CaptureCurrentPose();
         }
 
@@ -198,6 +204,37 @@ namespace MiniGames.KnifeHit
             if (renderer == null || renderer.sprite == null) return false;
             embeddedKnifeObjects.Add(knife);
             return true;
+        }
+
+        public void ResetForNewRun()
+        {
+            if (targetRoot == null || embeddedKnives == null) return;
+
+            for (int i = embeddedKnives.childCount - 1; i >= 0; i--)
+            {
+                Transform child = embeddedKnives.GetChild(i);
+                bool isInitial = initialEmbeddedKnives.Contains(child);
+                if (isInitial) continue;
+
+                child.gameObject.SetActive(false);
+                child.SetParent(null, false);
+                Destroy(child.gameObject);
+            }
+
+            embeddedKnifeObjects.Clear();
+            foreach (Transform knife in initialEmbeddedKnives)
+            {
+                if (knife == null || !knife.IsChildOf(embeddedKnives)) continue;
+                SpriteRenderer renderer = knife.GetComponent<SpriteRenderer>();
+                if (renderer != null && renderer.sprite != null) embeddedKnifeObjects.Add(knife);
+            }
+
+            targetRoot.localRotation = initialRootLocalRotation;
+            rotationStepDegrees = 0f;
+            hasLastAttachment = false;
+            lastAttachmentWorldPoint = Vector3.zero;
+            poseInitialized = false;
+            CaptureCurrentPose();
         }
 
         public bool IsBeyondUpperBoundary(KnifeHitProjectile projectile)
