@@ -108,4 +108,4 @@ Collision timing matrix (40 samples per cell, Editor Batch Mode) had mean **0.04
 
 Evidence: `Evidence/KH10_Automated_Test_Report.md`, `Evidence/KH10_EditMode_Results.xml`, `Evidence/KH10_PlayMode_Results.xml`, `Evidence/KH10_Performance_Report.csv` and `Evidence/KH10_Regression_Report.md`. Unity Batch Mode exited 0. Startup log included license/network handshake warnings, but compilation completed and the runner captured no gameplay runtime errors.
 
-KH-10 commit: pending.
+KH-10 commit: `6bbdb9dd` (`test(knife-hit): verify complete standalone minigame`).

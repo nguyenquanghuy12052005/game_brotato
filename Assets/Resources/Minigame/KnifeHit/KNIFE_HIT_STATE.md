@@ -68,4 +68,4 @@ Performance: collision mean 0.044–0.152 ms ở ma trận 2/5/10 dao và 15/30/
 
 Evidence `Evidence/KH10_*` gồm assertion report, Edit/Play XML, performance CSV và regression summary.
 
-KH-10 commit: đang chờ atomic commit.
+KH-10 commit: `6bbdb9dd` (`test(knife-hit): verify complete standalone minigame`).
