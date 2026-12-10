@@ -205,8 +205,11 @@ public sealed class GunSkillTestArena : MonoBehaviour
     internal static string SecondCoreChoice(int b, int i) => CoreTwoNames[b + 1, i];
     internal static string UltimateChoice(int i) => UltimateNames[i + 1];
 
+    internal bool IntegratedCastMissingTarget { get; private set; }
+
     internal bool UseIntegratedSkill(int slot, int choice)
     {
+        IntegratedCastMissingTarget = false;
         if (!PlayerStanding || branch == GunBranch.Basic) return false;
         UpdateMouseAim();
         if (slot == 2) return ultimate.Cast((HexcoreUltimate)(choice + 1), lastAimPoint);
@@ -220,6 +223,16 @@ public sealed class GunSkillTestArena : MonoBehaviour
             target = enemy;
             best = distance;
         }
+        bool needsTarget = slot == 0
+            ? (branch == GunBranch.Spread ? choice == 1
+                : branch == GunBranch.Burst ? choice == 0 : choice != 0)
+            : branch == GunBranch.Piercing || choice == 1;
+        if (target == null && needsTarget)
+        {
+            IntegratedCastMissingTarget = true;
+            return false;
+        }
+
         return slot == 0
             ? level11.TryIntegratedCast(branch, choice, target, weapon.MuzzlePosition, weaponAim.transform.right)
             : coreTwo.TryIntegratedCast(branch, choice, target, weaponAim.transform.right);

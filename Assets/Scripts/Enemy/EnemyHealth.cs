@@ -70,6 +70,17 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
+    internal void ApplyMinigameDamage()
+    {
+        int remaining = Mathf.CeilToInt(TotalEncounterHealth * .25f);
+        while (remaining > 0 && !dying && currentHealth > 0)
+        {
+            int damage = Mathf.Min(remaining, currentHealth);
+            TakeDamage(damage);
+            remaining -= damage;
+        }
+    }
+
     public void InitializeHealth(int health)
     {
         maxHealth = Mathf.Max(1, health);

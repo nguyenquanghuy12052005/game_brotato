@@ -20,6 +20,11 @@ namespace BalancingTestEnemies
         private Vector2 direction;
         private bool launched;
 
+        // Object con chứa hình quả cầu; xoay nó để lăn, không xoay cả object
+        // (xoay cả object sẽ làm lệch hướng bay nếu sau này cần).
+        private Transform rollVisual;
+        private float rollRadius = 0.95f;
+
         /// <summary>Chọn hướng bay ngay lúc ném — không đổi giữa đường.</summary>
         public void Launch(Vector2 fromPosition, Vector2 targetPosition, int dmg)
         {
@@ -32,12 +37,29 @@ namespace BalancingTestEnemies
             Destroy(gameObject, lifeTime);
         }
 
+        /// <summary>SpriteRenderer hiển thị quả cầu, dùng để xoay lăn.</summary>
+        public void SetRollVisual(Transform visual, float radius)
+        {
+            rollVisual = visual;
+            rollRadius = Mathf.Max(0.1f, radius);
+        }
+
         private void Update()
         {
             if (!launched) return;
 
             // Bay thẳng theo hướng đã chốt.
+            Vector2 previous = transform.position;
             transform.position += (Vector3)(direction * (speed * Time.deltaTime));
+
+            // Lăn theo hướng bay: quãng đường đi được quy ra góc xoay.
+            // Bán kính dùng để tính vòng lăn — 0,95 unit là bán kính quả cầu.
+            if (rollVisual != null)
+            {
+                float travelled = Vector2.Distance(previous, transform.position);
+                float degrees = travelled / Mathf.Max(0.1f, rollRadius) * Mathf.Rad2Deg;
+                rollVisual.Rotate(0f, 0f, -degrees);
+            }
 
             // Trúng Player thì gây sát thương.
             PlayerHealth target = FindFirstObjectByType<PlayerHealth>();

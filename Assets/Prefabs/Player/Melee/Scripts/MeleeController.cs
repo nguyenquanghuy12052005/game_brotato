@@ -512,6 +512,8 @@ public sealed partial class MeleeController : MonoBehaviour
     private int turnFrom;
     public bool InFreePlay => freeMode;
     public bool CastingInFreePlay => freeMode && freeCasting;
+    internal float IntegratedCastRemaining => CastingInFreePlay
+        ? Mathf.Max(0f, CurrentSkillDuration - clock) : 0f;
     public Vector3 ActorPosition => swordsman.transform.position;
 
     public void EnableFreePlay()

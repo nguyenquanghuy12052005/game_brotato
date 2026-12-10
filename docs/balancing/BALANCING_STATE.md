@@ -724,3 +724,12 @@ No owned implementation blocker is currently known. Remaining verification is bo
 - `MainMenu` dùng ảnh sảnh của mục Audio 138 và bản nhạc `138-1`. Nút Bắt đầu → Vào game dẫn đến `BalancingTest` theo Build Settings.
 - Hạ boss phát nhạc chiến thắng `141-1` và hiện lời nhắc nhặt sao. Sau khi nhặt sao và hoạt ảnh chết kết thúc, hiện màn Qua màn. Forest mở màn này khi hết pha cuối. Bấm Tiếp tục mới chuyển map và phát nhạc map mới. Map cuối dùng màn Chiến thắng có nút Về sảnh.
 - Đã so sánh nội dung hai WAV với nguồn Audio, biên dịch runtime và Editor, kiểm thử logic tạm dừng/tiếp tục. Chưa xác nhận giao diện hoặc nghe nhạc trực tiếp trong Play Mode.
+
+## Cập nhật hoạt ảnh boss từ bot-play fe11549b
+
+- Skeleton dùng hiệu ứng bung và tan, Golem dùng lưới lửa neo ở miệng, Yeti dùng tuyết lăn, vòng cảnh báo đóng băng và bão tuyết mới. Giữ chỉ số và lịch thi triển của BalancingTest. Đã biên dịch runtime/Editor và kiểm tra cả ba prefab nối tới script riêng mới. Chưa kiểm chứng hình ảnh trong Play Mode.
+
+## Cập nhật boss từ bot-play 144e2fef
+
+- Đã nhập combo lao nối xoay của Skeleton, khạc lửa khớp vùng hiệu ứng, điểm phóng ở tay và bẫy dung nham của Golem, cùng clip đi lặp mượt và thứ tự chiêu của Yeti. Giữ HP, số mạng, sát thương, chỉ số hồi chiêu và thời gian gây sát thương của bẫy từ BalancingTest.
+- Đã biên dịch runtime và Editor. Năm kiểm tra tĩnh của bot-play đã chạy với đường dẫn bộ boss BalancingTest và thời lượng bẫy hiện hành. Chưa kiểm tra trong Play Mode.

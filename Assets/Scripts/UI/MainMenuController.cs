@@ -25,6 +25,7 @@ public sealed partial class MainMenuController : MonoBehaviour
     private RawImage[] streaks;
     private RectTransform[] streakRects;
     private Button[] homeButtons;
+    private CanvasScaler scaler;
     private Font font;
     private AudioSource music;
     private AudioClip confirmSound;
@@ -38,6 +39,9 @@ public sealed partial class MainMenuController : MonoBehaviour
     private void Awake()
     {
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        canvas.pixelPerfect = true;
+        scaler = canvas.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
         music = GetComponent<AudioSource>();
         music.clip = Resources.Load<AudioClip>(Root + "Home/Music");
         confirmSound = Resources.Load<AudioClip>(Root + "Home/Confirm");
@@ -80,8 +84,9 @@ public sealed partial class MainMenuController : MonoBehaviour
     private void ScaleFrame()
     {
         lastScreen = new Vector2(Screen.width, Screen.height);
-        var size = ((RectTransform)canvas.transform).rect.size;
-        frame.localScale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
+        float scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1920f, Screen.height / 1080f));
+        scaler.scaleFactor = scale;
+        canvas.scaleFactor = scale;
     }
 
     private void BuildHome()
@@ -101,24 +106,30 @@ public sealed partial class MainMenuController : MonoBehaviour
 
         var home = Read<HomeLayout>("Home/Layout");
         var labels = new[] { "Bắt đầu", "Chơi tiếp", "Chọn màn", "Hướng dẫn", "Cài đặt", "Thoát" };
-        var actions = new Action[] { OpenStart, null, () => OpenStages(0), OpenGuide, OpenSettings, OpenExit };
-        homeButtons = new Button[labels.Length];
-        for (int i = 0; i < home.items.Length; i++)
+        var actions = new Action[] { OpenStart, OpenContinue, () => OpenStages(0), OpenGuide, OpenSettings, OpenExit };
+        homeButtons = new Button[labels.Length + 1];
+        var logo = home.items[0];
+        Picture(frame, "Logo BROTATO 2D", "Home/" + logo.name, logo.x, logo.y, logo.width, logo.height);
+        for (int i = 0; i < labels.Length; i++)
         {
-            var item = home.items[i];
-            var image = Picture(frame, i == 0 ? "Logo BROTATO 2D" : labels[i - 1],
-                "Home/" + item.name, item.x, item.y, item.width, item.height);
-            if (i == 0) continue;
-            image.raycastTarget = true;
-            var button = AttachButton(image, actions[i - 1], Color.white);
-            if (i == 2) button.interactable = false;
-            homeButtons[i - 1] = button;
+            var item = home.items[i + 1];
+            homeButtons[i] = Control(frame, labels[i], item.x, 929, item.width, 82, actions[i], i == 0);
         }
-        var order = new[] { homeButtons[0], homeButtons[2], homeButtons[3], homeButtons[4], homeButtons[5] };
-        for (int i = 0; i < order.Length; i++)
+        homeButtons[6] = Control(frame, "Lịch sử chơi", 1500, 840, 342, 64, () => OpenHistory(0));
+        RefreshHomeButtons();
+    }
+
+    private void RefreshHomeButtons()
+    {
+        bool saved = BalancingRunSave.Checkpoint() != null;
+        for (int i = 0; i < homeButtons.Length; i++)
+            homeButtons[i].interactable = i != 1 || saved;
+        var order = new System.Collections.Generic.List<Button>(homeButtons);
+        if (!saved) order.Remove(homeButtons[1]);
+        for (int i = 0; i < order.Count; i++)
         {
-            var previous = order[(i + order.Length - 1) % order.Length];
-            var next = order[(i + 1) % order.Length];
+            var previous = order[(i + order.Count - 1) % order.Count];
+            var next = order[(i + 1) % order.Count];
             order[i].navigation = new Navigation
             {
                 mode = Navigation.Mode.Explicit, selectOnLeft = previous, selectOnRight = next,
@@ -154,7 +165,9 @@ public sealed partial class MainMenuController : MonoBehaviour
     private void OpenStart()
     {
         OpenWindow("Bắt đầu", 680, 285);
-        Label(window, "Forest · Hành trình mới", 30, 70, 114, 540, 50, Ink);
+        string detail = BalancingRunSave.Checkpoint() == null ? "Forest · Hành trình mới"
+            : "Bắt đầu mới sẽ thay điểm lưu hiện tại.";
+        Label(window, detail, 29, 45, 112, 590, 56, Ink);
         WindowAction("Vào game", 422, 205, 215, LoadGame);
     }
 
@@ -172,7 +185,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         Label(window, biome.lead, 24, 588, 275, 386, 68, Ink, true);
         Label(window, biome.story, 22, 588, 352, 386, 125, Muted);
         Label(window, index == 0 ? "Có thể vào màn" : "Đang khóa", 21, 40, 526, 505, 40, Muted, true);
-        WindowAction("Vào màn", 770, 591, 213, index == 0 ? LoadGame : null);
+        WindowAction("Vào màn", 770, 591, 213, index == 0 ? OpenStart : null);
     }
 
     private void OpenSettings()
@@ -219,7 +232,46 @@ public sealed partial class MainMenuController : MonoBehaviour
         WindowAction("Thoát game", 432, 220, 224, Application.Quit);
     }
 
-    private void LoadGame()
+    private void OpenContinue()
+    {
+        var save = BalancingRunSave.Checkpoint();
+        if (save == null) return;
+        OpenWindow("Chơi tiếp", 810, 300);
+        Label(window, $"Đầu map {BalancingRunSave.MapName(save.map)}", 32, 45, 101, 700, 45, Gold, true);
+        Label(window, $"{save.character} · Cấp {save.level} · {save.gold} xu", 26, 45, 153, 700, 42, Ink);
+        WindowAction("Chơi tiếp", 548, 220, 215, () => OpenGameplay(true));
+    }
+
+    private void OpenHistory(int page)
+    {
+        const int pageSize = 6;
+        var entries = BalancingRunSave.History();
+        OpenWindow("Lịch sử chơi", 1180, 720);
+        if (entries.Length == 0)
+        {
+            Label(window, "Chưa có lượt chơi đã kết thúc.", 29, 44, 110, 1060, 56, Ink);
+            return;
+        }
+        for (int i = 0; i < pageSize && page * pageSize + i < entries.Length; i++)
+        {
+            var entry = entries[page * pageSize + i];
+            float y = 98 + i * 83;
+            Box(window, "Lượt chơi", 31, y, 1118, 72, Plate);
+            string when = DateTimeOffset.FromUnixTimeSeconds(entry.timestamp).ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+            Label(window, entry.result, 24, 52, y + 9, 230, 45,
+                entry.result == "Chiến thắng" ? Gold : Ink, true);
+            Label(window, $"{BalancingRunSave.MapName(entry.map)} · {entry.character} · Cấp {entry.level} · {entry.gold} xu",
+                23, 298, y + 9, 650, 53, Ink);
+            Label(window, when, 22, 922, y + 9, 205, 50, Muted, false, TextAnchor.UpperRight);
+        }
+        Control(window, "Trang trước", 696, 650, 208, 46, page > 0 ? () => OpenHistory(page - 1) : null);
+        Control(window, "Trang sau", 918, 650, 231, 46,
+            (page + 1) * pageSize < entries.Length ? () => OpenHistory(page + 1) : null);
+    }
+
+    private void LoadGame() => OpenGameplay(false);
+
+    private void OpenGameplay(bool resume)
     {
         if (loading) return;
         if (!Application.CanStreamedLevelBeLoaded(gameplayScene))
@@ -228,8 +280,11 @@ public sealed partial class MainMenuController : MonoBehaviour
             Label(window, "Scene đích cần có trong Scene List của Build Profiles.", 24, 45, 116, 685, 74, Ink);
             return;
         }
-        OpenWindow("Đang vào Forest", 685, 250);
-        Label(window, "Bắt đầu hành trình", 27, 45, 115, 590, 55, Ink);
+        if (resume && BalancingRunSave.Checkpoint() == null) return;
+        if (!resume) BalancingRunSave.Abandon();
+        BalancingRunSave.ResumeRequested = resume;
+        OpenWindow("Đang tải", 685, 250);
+        Label(window, resume ? "Đang mở điểm lưu" : "Bắt đầu hành trình", 27, 45, 115, 590, 55, Ink);
         loading = true;
         Time.timeScale = 1f;
         SceneManager.LoadSceneAsync(gameplayScene);
@@ -253,7 +308,7 @@ public sealed partial class MainMenuController : MonoBehaviour
     private void CloseWindow()
     {
         DiscardModal();
-        for (int i = 0; i < homeButtons.Length; i++) homeButtons[i].interactable = i != 1;
+        RefreshHomeButtons();
         PlayerPrefs.Save();
         eventSystem.SetSelectedGameObject(previousFocus != null ? previousFocus : homeButtons[0].gameObject);
         previousFocus = null;
@@ -308,7 +363,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         var view = Rect(text, parent, x, y, w, h).gameObject.AddComponent<Text>();
         view.font = font;
         view.color = color;
-        view.fontSize = size;
+        view.fontSize = Mathf.Max(21, size);
         view.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
         view.alignment = anchor;
         view.text = text;
@@ -321,7 +376,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         var color = primary ? Gold : ColorOf("#5C435D");
         var image = Box(root, label, x, y, width, height, color);
         image.raycastTarget = true;
-        Label(image.transform, label, 22, 4, 1, width - 8, height - 2, primary ? Deep : Ink, true, TextAnchor.MiddleCenter);
+        Label(image.transform, label, height >= 70 ? 32 : 24, 4, 1, width - 8, height - 2, primary ? Deep : Ink, true, TextAnchor.MiddleCenter);
         return AttachButton(image, click, Color.white);
     }
 

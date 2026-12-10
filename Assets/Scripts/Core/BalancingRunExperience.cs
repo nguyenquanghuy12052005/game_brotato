@@ -26,8 +26,8 @@ public sealed class BalancingRunExperience : MonoBehaviour
         weaponAim = GetComponentInChildren<WeaponAim>(true);
         experience = GetComponent<MageExperience>();
         if (experience == null) experience = gameObject.AddComponent<MageExperience>();
-        experience.ConfigureCurve(GameplayProgressionRules.FirstLevelXp,
-            GameplayProgressionRules.XpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
+        experience.ConfigureCurve(GameplayProgressionRules.LiveFirstLevelXp,
+            GameplayProgressionRules.LiveXpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
         experience.LevelReached += OnLevelReached;
     }
 

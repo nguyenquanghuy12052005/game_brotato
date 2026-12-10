@@ -17,7 +17,25 @@ public class GameManager : MonoBehaviour
     [SerializeField] private WaveManager waveManager;
 
     public GameState State { get; private set; } = GameState.Playing;
-    public bool IsPlaying => State == GameState.Playing;
+    public bool IsPlaying => State == GameState.Playing && !MinigameOpen;
+    internal bool MinigameOpen { get; private set; }
+
+    internal bool PauseForMinigame()
+    {
+        if (!IsPlaying || Time.timeScale <= 0f)
+            return false;
+        MinigameOpen = true;
+        Time.timeScale = 0f;
+        return true;
+    }
+
+    internal void ResumeAfterMinigame(float previousScale)
+    {
+        if (!MinigameOpen)
+            return;
+        MinigameOpen = false;
+        Time.timeScale = previousScale;
+    }
     internal bool UseProgressionHud { get; set; }
     internal string RunStatusText => waveManager != null
         ? $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps} · {waveManager.StageLabel} · {Mathf.CeilToInt(waveManager.RemainingTime)}s"
@@ -101,6 +119,7 @@ public class GameManager : MonoBehaviour
     {
         if (!IsPlaying || Time.timeScale <= 0f) return false;
         State = GameState.MapClear;
+        waveManager?.SaveNextMapCheckpoint();
         Time.timeScale = 0f;
         return true;
     }
@@ -140,7 +159,10 @@ public class GameManager : MonoBehaviour
 
         State = result;
         if (result is GameState.GameOver or GameState.Victory)
+        {
+            waveManager?.FinishSavedRun(result == GameState.Victory);
             waveManager?.StopMapMusic();
+        }
 
         if (enemySpawner != null)
         {
@@ -227,10 +249,16 @@ public class GameManager : MonoBehaviour
             }
             else waveManager.ContinueAfterMapClear();
         }
+        if (!victory && GUI.Button(new Rect(panel.center.x + 96, panel.y + 120f, 105f, 34f), "Về sảnh"))
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
+        }
     }
 
     private void OnGUI()
     {
+        if (MinigameOpen) return;
         if (playerHealth == null || waveManager == null)
         {
             return;
@@ -278,6 +306,12 @@ public class GameManager : MonoBehaviour
         if (GUI.Button(new Rect(x + 60f, y + 80f, 180f, 35f), "PLAY AGAIN"))
         {
             RestartRound();
+        }
+        if (State == GameState.GameOver && waveManager.UsesMapClearScreen &&
+            GUI.Button(new Rect(x + 60f, y + 123f, 180f, 32f), "Về sảnh"))
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
         }
     }
 }

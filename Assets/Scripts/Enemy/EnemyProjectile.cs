@@ -33,6 +33,8 @@ public class EnemyProjectile : MonoBehaviour
         if (newDirection.sqrMagnitude > 0.0001f)
         {
             direction = newDirection.normalized;
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            projectileRigidbody.rotation = angle;
         }
     }
 

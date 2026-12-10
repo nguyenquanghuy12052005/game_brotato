@@ -4,15 +4,14 @@ using UnityEngine;
 namespace BalancingTestEnemies
 {
     /// <summary>
-    /// Trùm Xương khô cầm kiếm (map 2). Di chuyển và chém cơ bản do
-    /// EnemyController + EnemyMeleeAttack lo; script này thêm 3 chiêu đặc biệt:
+    /// Trùm Xương khô cầm kiếm (map 2, 2 mạng). Ba chiêu:
     ///
-    ///   1. Lướt tới áp sát      — hồi 8s
+    ///   1. Lướt tới áp sát      — hồi 3s  (ĐÒN THƯỜNG, dùng nhiều nhất)
     ///   2. Xoay kiếm vòng tròn  — hồi 10s
     ///   3. Nhảy tới rồi gầm     — hồi 14s
     ///
-    /// Chiêu 1 là mặc định: dùng được bất cứ lúc nào, kể cả khi 2 chiêu kia
-    /// chưa hồi xong. Các chiêu còn lại chỉ dùng khi đã hồi.
+    /// Giữ chém cận chiến có sẵn; lướt là chiêu chủ lực trong ba chiêu.
+    /// Xoay kiếm và gầm chỉ dùng khi đã hồi.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
     [RequireComponent(typeof(Animator))]
@@ -62,17 +61,19 @@ namespace BalancingTestEnemies
         private float nextDash;
         private float nextSpin;
         private float nextRoar;
-        private float nextMelee;
         private bool busy;
+        private int basicStreak;
 
-        [Header("Chém thường")]
+        private float nextMelee;
+
+        [Header("Chém cận chiến")]
         [SerializeField, Min(0.5f)] private float meleeRange = 1.4f;
         [SerializeField, Min(1)] private int meleeDamage = 25;
         [SerializeField, Min(0.2f)] private float meleeCooldown = 1.6f;
+        private static readonly int AttackState = Animator.StringToHash("Attack");
 
         private static readonly int IdleState = Animator.StringToHash("Idle");
         private static readonly int WalkState = Animator.StringToHash("Walk");
-        private static readonly int AttackState = Animator.StringToHash("Attack");
         private static readonly int DashState = Animator.StringToHash("Dash");
         private static readonly int SpinState = Animator.StringToHash("SpinSlash");
         private static readonly int JumpState = Animator.StringToHash("Jump");
@@ -89,7 +90,7 @@ namespace BalancingTestEnemies
             movement = GetComponent<EnemyController>();
 
             // Không dùng EnemyMeleeAttack: nó ghi đè animation mỗi frame và giết
-            // animation chiêu của trùm. Boss tự lo cả chém thường lẫn chiêu.
+            // animation chiêu của trùm. Boss tự điều phối chém cận chiến và các chiêu.
             EnemyMeleeAttack oldMelee = GetComponent<EnemyMeleeAttack>();
             if (oldMelee != null) oldMelee.enabled = false;
 
@@ -118,6 +119,7 @@ namespace BalancingTestEnemies
             nextSpin = 0f;
             nextRoar = 0f;
             nextMelee = 0f;
+            basicStreak = 0;
         }
 
         private void Update()
@@ -139,62 +141,66 @@ namespace BalancingTestEnemies
 
             float distance = Vector2.Distance(transform.position, player.position);
 
-            // Ngoài tầm chiêu thì để EnemyController tự đuổi, chạy animation Walk.
+            // Ở xa: chạy đuổi giữa các lần lướt, không chặn Dash theo approachRange.
             if (distance > approachRange)
             {
-                Play(WalkState);
+                if (Time.time >= nextDash)
+                {
+                    basicStreak++;
+                    StartCoroutine(Dash());
+                }
+                else Play(WalkState);
                 return;
             }
 
-            // Chọn chiêu: ưu tiên chiêu hồi lâu; nhiều chiêu cùng sẵn sàng thì ngẫu nhiên.
-            if (Time.time >= nextRoar && Random.value < 0.5f)
+            // Chọn chiêu. Đòn thường (lướt) phải xuất hiện nhiều nhất, nên dùng
+            // 2 lần liền rồi mới nhường 1 lượt cho chiêu phụ đã hồi.
+            bool spinReady = distance <= spinRadius && Time.time >= nextSpin;
+            bool roarReady = Time.time >= nextRoar;
+
+            if (basicStreak >= 2 && (roarReady || spinReady))
             {
-                StartCoroutine(Roar());
-                return;
-            }
-            if (Time.time >= nextSpin && Random.value < 0.5f)
-            {
+                basicStreak = 0;
+                if (roarReady) { StartCoroutine(Roar()); return; }
                 StartCoroutine(SpinSlash());
                 return;
             }
-            if (Time.time >= nextDash && distance > meleeRange * 1.5f)
+
+            if (Time.time >= nextDash)
             {
+                basicStreak++;
                 StartCoroutine(Dash());
                 return;
             }
 
-            // Trong tầm chém thì chém thường.
+            // Đòn thường đang hồi: dùng chiêu phụ để không đứng không.
+            if (roarReady) { basicStreak = 0; StartCoroutine(Roar()); return; }
+            if (spinReady) { basicStreak = 0; StartCoroutine(SpinSlash()); return; }
+
             if (distance <= meleeRange)
             {
                 if (Time.time >= nextMelee) StartCoroutine(MeleeAttack());
                 else Play(IdleState);
                 return;
             }
-
             Play(WalkState);
         }
 
-        // ---- Chém thường ----
         private IEnumerator MeleeAttack()
         {
             busy = true;
             nextMelee = Time.time + meleeCooldown;
             Play(AttackState);
-
             yield return new WaitForSeconds(0.35f);
-
             if (player != null && playerHealth != null &&
                 Vector2.Distance(transform.position, player.position) <= meleeRange)
-            {
                 playerHealth.TakeCombatDamage(meleeDamage, transform.position);
-            }
-
             yield return new WaitForSeconds(0.2f);
             busy = false;
             currentState = 0;
         }
 
-        // ---- Chiêu 1: lướt tới áp sát ----
+        // ---- Chiêu 1: lướt tới áp sát (đòn thường, dùng nhiều nhất) ----
         private IEnumerator Dash()
         {
             busy = true;
@@ -222,6 +228,14 @@ namespace BalancingTestEnemies
                 yield return new WaitForFixedUpdate();
             }
 
+            // Chỉ nối xoay nếu lướt đã đưa boss vào tầm; còn xa thì tiếp tục đuổi.
+            // Chiêu xoay trong combo không phải chờ cooldown của lần xoay trước.
+            if (player != null && health != null && health.CurrentHealth > 0 &&
+                Vector2.Distance(body.position, player.position) <= spinRadius)
+            {
+                yield return SpinSlash();
+                yield break;
+            }
             SetMovement(true);
             busy = false;
         }
@@ -291,24 +305,18 @@ namespace BalancingTestEnemies
             if (movement != null) movement.enabled = on;
         }
 
-        // Hiện hiệu ứng tại vị trí trùm rồi tự tắt. Tạo object con nên đi theo
-        // trùm nếu nó di chuyển, và tự mất khi trùm chết.
+        // Hiện hiệu ứng tại vị trí trùm. Tạo object con nên đi theo trùm nếu nó
+        // di chuyển, và tự mất khi trùm chết. Nở ra + mờ dần cho mượt.
         private void ShowVfx(Sprite sprite, float scale = 1f)
         {
             if (sprite == null) return;
 
             var go = new GameObject("VFX_" + sprite.name);
-
-            go.transform.SetParent(transform.parent, true);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = Vector3.zero;
             go.transform.localScale = Vector3.one * scale;
 
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = sprite;
-            sr.sortingOrder = 100;   // vẽ đè lên quái và nền
-
-            Destroy(go, vfxDuration);
+            go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.35f);
         }
 
         // Chỉ gọi Play khi đổi state, gọi mỗi frame sẽ reset animation về frame 0.

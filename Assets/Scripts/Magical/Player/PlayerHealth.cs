@@ -9,11 +9,16 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private int currentHealth;
 
     private float nextDamageTime;
-    private float combatSlowUntil, combatFreezeUntil;
+    private float combatSlowUntil, combatFreezeUntil, minigameSlowUntil;
     private float combatSlow = 1f;
 
+    internal float TerrainMoveMultiplier { get; set; } = 1f;
+
     internal float CombatMoveMultiplier => Time.time < combatFreezeUntil ? 0f
-        : Time.time < combatSlowUntil ? combatSlow : 1f;
+        : Mathf.Min(TerrainMoveMultiplier, Mathf.Min(Time.time < combatSlowUntil ? combatSlow : 1f,
+            Time.time < minigameSlowUntil ? .1f : 1f));
+
+    internal void ApplyMinigamePenalty() => minigameSlowUntil = Time.time + 3f;
 
     internal void ApplyCombatSlow(float multiplier, float duration)
     {
@@ -94,8 +99,9 @@ public class PlayerHealth : MonoBehaviour
         isDead = false;
         canTakeDamage = true;
         nextDamageTime = 0f;
-        combatSlowUntil = combatFreezeUntil = 0f;
+        combatSlowUntil = combatFreezeUntil = minigameSlowUntil = 0f;
         combatSlow = 1f;
+        TerrainMoveMultiplier = 1f;
     }
 
     public bool Heal(int amount)

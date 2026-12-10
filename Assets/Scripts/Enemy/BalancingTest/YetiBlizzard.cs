@@ -32,14 +32,18 @@ namespace BalancingTestEnemies
             public Vector2 Speed;
             public float SwayPhase;
             public float SwayAmount;
+            public float Opacity;
         }
 
         private readonly List<Flake> flakes = new List<Flake>();
         private float minX, maxX, minY, maxY;
-        private Transform fog;
+        private SpriteRenderer fog;
+        private float startedAt, visualDuration;
 
         public void Setup(float duration, float centerX, float halfWidth, float halfHeight)
         {
+            startedAt = Time.time;
+            visualDuration = Mathf.Max(0.01f, duration);
             minX = centerX - halfWidth;
             maxX = centerX + halfWidth;
             minY = -halfHeight;
@@ -50,25 +54,24 @@ namespace BalancingTestEnemies
             SpawnFlakes(smallFlakes, 1);
             SpawnFlakes(tinyFlakes, 2);
 
-            Destroy(gameObject, duration);
+            Destroy(gameObject, visualDuration);
         }
 
         // Lớp sương: 1 sprite gradient trắng, alpha thấp, phủ kín map.
         private void CreateFog(float centerX, float width, float height)
         {
             var go = new GameObject("Fog");
-            go.transform.SetParent(transform.parent, true);
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(centerX, 0f, 0f);
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = GetFogSprite();
-            sr.color = new Color(0.82f, 0.90f, 1f, fogOpacity);
+            sr.color = new Color(0.82f, 0.90f, 1f, 0f);
             sr.sortingOrder = 250;                                 // dưới hạt tuyết
 
             // Sprite 32px tạo với PPU 32 -> rộng đúng 1 unit. Scale = kích thước map.
             go.transform.localScale = new Vector3(width, height, 1f);
-            fog = go.transform;
+            fog = sr;
         }
 
         /// <summary>Spawn một lớp hạt. tier: 0 = lớn, 1 = vừa, 2 = li ti.</summary>
@@ -101,7 +104,6 @@ namespace BalancingTestEnemies
             for (int i = 0; i < count; i++)
             {
                 var go = new GameObject("Flake");
-                go.transform.SetParent(transform.parent, true);
                 go.transform.SetParent(transform, false);
 
                 var sr = go.AddComponent<SpriteRenderer>();
@@ -113,8 +115,8 @@ namespace BalancingTestEnemies
                 // Kéo dài theo chiều rơi cho thành vệt, không phải chấm tròn.
                 go.transform.localScale = new Vector3(size, size * Random.Range(1.5f, 3f), 1f);
 
-                sr.color = new Color(1f, 1f, 1f,
-                    flakeOpacity * Random.Range(minAlpha, maxAlpha));
+                float opacity = flakeOpacity * Random.Range(minAlpha, maxAlpha);
+                sr.color = new Color(1f, 1f, 1f, 0f);
 
                 go.transform.position = new Vector3(
                     Random.Range(minX, maxX), Random.Range(minY, maxY), 0f);
@@ -136,7 +138,8 @@ namespace BalancingTestEnemies
                         -windSpeed * Random.Range(0.7f, 1.3f),
                         -fallSpeed * speedScale),
                     SwayPhase = Random.Range(0f, 6.28f),
-                    SwayAmount = Random.Range(0.3f, 1.2f)
+                    SwayAmount = Random.Range(0.3f, 1.2f),
+                    Opacity = opacity
                 });
             }
         }
@@ -145,6 +148,12 @@ namespace BalancingTestEnemies
         {
             float dt = Time.deltaTime;
             float t = Time.time;
+            float age = t - startedAt;
+            float fadeTime = Mathf.Min(0.3f, visualDuration * 0.5f);
+            float fade = Mathf.SmoothStep(0f, 1f,
+                Mathf.Min(age, visualDuration - age) / fadeTime);
+            float gust = 1f + 0.22f * Mathf.Sin(age * 2.4f);
+            if (fog != null) fog.color = new Color(0.82f, 0.90f, 1f, fogOpacity * fade);
 
             for (int i = 0; i < flakes.Count; i++)
             {
@@ -154,17 +163,15 @@ namespace BalancingTestEnemies
 
                 // Trôi chéo + lắc nhẹ ngang cho tự nhiên.
                 float sway = Mathf.Sin(t * 2f + flakes[i].SwayPhase) * flakes[i].SwayAmount;
-                p.x += (flakes[i].Speed.x + sway) * dt;
+                p.x += (flakes[i].Speed.x * gust + sway) * dt;
                 p.y += flakes[i].Speed.y * dt;
 
-                // Ra khỏi biên thì tái sinh ở mép trên / mép phải.
-                if (p.y < minY || p.x < minX)
-                {
-                    p.x = Random.Range(minX, maxX) + Random.Range(0f, maxX - minX) * 0.3f;
-                    p.y = maxY + Random.Range(0f, (maxY - minY) * 0.6f);
-                }
+                // Quấn qua biên đối diện ngay, không để hạt nằm ngoài map gây khoảng trống.
+                p.x = minX + Mathf.Repeat(p.x - minX, maxX - minX);
+                p.y = minY + Mathf.Repeat(p.y - minY, maxY - minY);
 
                 flakes[i].Body.position = p;
+                flakes[i].View.color = new Color(1f, 1f, 1f, flakes[i].Opacity * fade);
             }
         }
 

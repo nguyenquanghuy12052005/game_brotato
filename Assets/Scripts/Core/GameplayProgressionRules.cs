@@ -2,7 +2,10 @@
 internal static class GameplayProgressionRules
 {
     // Cấp tối đa của một lượt chơi.
-    internal const int MaxLevel = 50;
+    internal const int MaxLevel = 60;
+    internal const int PracticeMaxLevel = 50;
+    internal const int LiveFirstLevelXp = 24;
+    internal const int LiveXpIncreasePerLevel = 5;
     // EXP cần để lên từ cấp 1 đến cấp 2.
     internal const int FirstLevelXp = 10;
     // Số EXP cộng thêm vào ngưỡng của mỗi cấp kế tiếp.
