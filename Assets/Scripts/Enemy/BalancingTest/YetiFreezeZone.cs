@@ -1,28 +1,19 @@
+using System.Collections;
 using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Vòng tuyết quanh Player. Đứng yên trong vòng suốt thời gian cảnh báo thì bị
-    /// đông cứng; chạy ra ngoài kịp thì thoát.
-    ///
-    /// Đây là chiêu "né được": vòng hiện ra, Player có freezeWarning giây để chạy ra
-    /// khỏi bán kính trước khi bị khoá di chuyển.
-    /// </summary>
+    /// <summary>Biên nguy hiểm cố định; vòng đếm ngược khép vào rồi băng trồi lên.</summary>
     public class YetiFreezeZone : MonoBehaviour
     {
-        private float radius = 2.2f;
-        private float warningTime = 1f;
-        private float freezeDuration = 2f;
+        private float radius, warningTime, freezeDuration, startTime;
         private Sprite prisonSprite;
-
-        private float startTime;
         private PlayerHealth player;
+        private SpriteRenderer view, countdown;
+        private Vector3 startScale;
         private bool resolved;
-        private SpriteRenderer view;
 
-        public void Setup(Vector2 center, float zoneRadius, float warning, float freeze,
-                          Sprite prison)
+        public void Setup(Vector2 center, float zoneRadius, float warning, float freeze, Sprite prison)
         {
             transform.position = center;
             radius = Mathf.Max(0.5f, zoneRadius);
@@ -30,67 +21,76 @@ namespace BalancingTestEnemies
             freezeDuration = Mathf.Max(0.1f, freeze);
             prisonSprite = prison;
             startTime = Time.time;
-
             view = GetComponent<SpriteRenderer>();
+            startScale = transform.localScale;
             player = FindFirstObjectByType<PlayerHealth>();
+
+            if (view != null && view.sprite != null)
+            {
+                var ring = new GameObject("Countdown");
+                ring.transform.SetParent(transform, false);
+                countdown = ring.AddComponent<SpriteRenderer>();
+                countdown.sprite = view.sprite;
+                countdown.sortingOrder = view.sortingOrder + 1;
+            }
         }
 
         private void Update()
         {
             if (resolved) return;
-
-            // Nhấp nháy cảnh báo để Player biết phải chạy.
-            if (view != null)
+            float progress = Mathf.Clamp01((Time.time - startTime) / warningTime);
+            // Biên ngoài không co lại: hình ảnh luôn khớp bán kính kiểm tra trúng.
+            if (view != null) view.color = new Color(0.6f, 0.85f, 1f, 0.45f + progress * 0.4f);
+            if (countdown != null)
             {
-                float pulse = 0.35f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 9f));
-                Color c = view.color;
-                c.a = pulse;
-                view.color = c;
+                countdown.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.12f, progress);
+                countdown.transform.localRotation = Quaternion.Euler(0f, 0f, progress * 60f);
+                countdown.color = new Color(0.85f, 0.97f, 1f, 0.55f * (1f - progress));
             }
-
-            if (Time.time - startTime < warningTime) return;
-
+            if (progress < 1f) return;
             resolved = true;
-
-            // Hết thời gian cảnh báo: ai còn trong vòng thì bị đông cứng.
-            if (player != null &&
-                Vector2.Distance(player.transform.position, transform.position) <= radius)
+            if (player != null && Vector2.Distance(player.transform.position, transform.position) <= radius)
             {
                 player.FreezeCombatMovement(freezeDuration);
-                ShowPrison(player.transform.position);
+                StartCoroutine(Prison());
             }
-            else
-            {
-                // Thoát kịp: hiện vòng vỡ rồi biến mất.
-                if (view != null) view.color = new Color(1f, 1f, 1f, 0.2f);
-                Destroy(gameObject, 0.2f);
-                return;
-            }
+            else StartCoroutine(Dissolve());
+        }
 
+        private IEnumerator Dissolve()
+        {
+            for (float age = 0f; age < 0.2f; age += Time.deltaTime)
+            {
+                if (view != null) view.color = new Color(0.7f, 0.9f, 1f, 1f - age / 0.2f);
+                yield return null;
+            }
             Destroy(gameObject);
         }
 
-        // Lồng băng hiện quanh Player trong suốt thời gian bị đông cứng.
-        private void ShowPrison(Vector3 at)
+        private IEnumerator Prison()
         {
-            if (prisonSprite == null) return;
-
-            var go = new GameObject("IcePrison");
-
-            go.transform.SetParent(transform.parent, true);
-            go.transform.position = at;
-
-            var sr = go.AddComponent<SpriteRenderer>();
+            if (view != null) view.enabled = false;
+            if (countdown != null) countdown.enabled = false;
+            // Dùng chính zone làm chủ vòng đời: không để lồng băng mồ côi.
+            var ice = new GameObject("IcePrison");
+            ice.transform.SetParent(transform, false);
+            ice.transform.position = player.transform.position;
+            var sr = ice.AddComponent<SpriteRenderer>();
             sr.sprite = prisonSprite;
-            sr.sortingOrder = 150;   // trên Player
-            sr.color = new Color(1f, 1f, 1f, 0.9f);
-
-            // Phủ vừa thân Player.
-            float w = Mathf.Max(0.01f, prisonSprite.bounds.size.x);
-            float scale = 2.6f / w;
-            go.transform.localScale = Vector3.one * scale;
-
-            Destroy(go, freezeDuration);
+            sr.sortingOrder = 150;
+            float scale = prisonSprite != null ? 2.6f / Mathf.Max(0.01f, prisonSprite.bounds.size.x) : 1f;
+            // Zone đã scale để phủ vòng; đặt world scale của băng độc lập với vòng.
+            Vector3 full = new Vector3(scale / startScale.x, scale / startScale.y, 1f);
+            for (float age = 0f; age < freezeDuration; age += Time.deltaTime)
+            {
+                float emerge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.14f));
+                float fade = Mathf.Clamp01((freezeDuration - age) / 0.2f);
+                ice.transform.localScale = new Vector3(full.x * Mathf.Lerp(0.8f, 1f, emerge),
+                    full.y * Mathf.Lerp(0.15f, 1f, emerge), 1f);
+                sr.color = new Color(1f, 1f, 1f, emerge * fade);
+                yield return null;
+            }
+            Destroy(gameObject);
         }
     }
 }

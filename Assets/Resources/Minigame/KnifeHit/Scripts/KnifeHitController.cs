@@ -77,6 +77,7 @@ namespace MiniGames.KnifeHit
         public event Action<Vector3> ThrowStarted;
         public event Action<KnifeHitThrowResult> ThrowResolved;
         public event Action<KnifeHitRunResult> RunCompleted;
+        internal bool BossAttempt { get; set; }
 
         private void Awake()
         {
@@ -138,7 +139,7 @@ namespace MiniGames.KnifeHit
         private void HandleThrowRequested()
         {
             if (!IsCoreGameplayReady || (State != GameState.Ready && State != GameState.Playing) ||
-                activeProjectile != null || remainingKnives <= 0 || Time.time < nextThrowTime ||
+                activeProjectile != null || remainingKnives <= 0 || Time.unscaledTime < nextThrowTime ||
                 Time.frameCount <= retryInputBlockedThroughFrame)
                 return;
 
@@ -148,7 +149,7 @@ namespace MiniGames.KnifeHit
                 runHasStarted = true;
                 runStartedAt = Time.unscaledTime;
             }
-            nextThrowTime = Time.time + config.ThrowCooldown;
+            nextThrowTime = Time.unscaledTime + config.ThrowCooldown;
             knifePreview.gameObject.SetActive(false);
 
             Vector3 spawnPosition = throwOrigin.position;
@@ -210,7 +211,8 @@ namespace MiniGames.KnifeHit
             victoryPanel.SetActive(outcome == KnifeHitRunOutcome.Victory);
             defeatPanel.SetActive(outcome == KnifeHitRunOutcome.Defeat);
             resultPanel.SetActive(true);
-            retryButton.interactable = true;
+            retryButton.interactable = !BossAttempt;
+            if (BossAttempt) retryButton.gameObject.SetActive(false);
             DisableInput();
             RunCompleted?.Invoke(new KnifeHitRunResult(outcome, successfulThrowCount,
                 config.RequiredKnifeCount, remainingKnives, runHasStarted ? Time.unscaledTime - runStartedAt : 0f));
@@ -218,7 +220,7 @@ namespace MiniGames.KnifeHit
 
         private void OnRetryClicked()
         {
-            if (State != GameState.Victory && State != GameState.Defeat) return;
+            if (BossAttempt || (State != GameState.Victory && State != GameState.Defeat)) return;
 
             retryInputBlockedThroughFrame = Time.frameCount;
             ClearActiveProjectile();
@@ -237,7 +239,7 @@ namespace MiniGames.KnifeHit
             State = GameState.Ready;
             remainingKnives = config.RequiredKnifeCount;
             successfulThrowCount = 0;
-            nextThrowTime = Time.time;
+            nextThrowTime = Time.unscaledTime;
             runStartedAt = 0f;
             runHasStarted = false;
             runResultPublished = false;

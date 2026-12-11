@@ -196,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 300
+  maxHealth: 3000
   maxLives: 2
   experienceReward: 0
   deathDelay: 1.2

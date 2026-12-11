@@ -57,7 +57,7 @@ namespace MiniGames.KnifeHit
             if (!initialized || ended) return;
 
             PreviousPosition = transform.position;
-            transform.position += Vector3.up * (speed * Time.deltaTime);
+            transform.position += Vector3.up * (speed * Time.unscaledDeltaTime);
             CurrentPosition = transform.position;
         }
 

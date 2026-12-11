@@ -53,7 +53,7 @@ namespace MiniGames.KnifeHit
             if (targetRoot == null || config == null || !config.IsValid) return;
 
             CaptureCurrentPose();
-            rotationStepDegrees = config.RotationSpeedDegreesPerSecond * Time.deltaTime;
+            rotationStepDegrees = config.RotationSpeedDegreesPerSecond * Time.unscaledDeltaTime;
             targetRoot.Rotate(0f, 0f, rotationStepDegrees, Space.Self);
             currentRootPosition = targetRoot.position;
             currentRootRotation = targetRoot.rotation;

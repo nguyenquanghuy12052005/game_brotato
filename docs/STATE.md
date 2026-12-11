@@ -1,5 +1,41 @@
 # Current project state
 
+## Cung thủ và Băng đạn cộng hưởng
+
+- Cung thủ BalancingTest có capsule đứng sát thân. Collider dài và hình mũi tên xoay chung theo hướng bắn. Các prefab đạn cũ và BalancingTest đều dùng collider mỏng theo thân tên.
+- Băng đạn cộng hưởng sao chép một loạt SMG đầy đủ. Mỗi viên của súng chính sinh một tia ở mỗi súng phụ, theo cùng hướng ngắm lúc viên đó rời nòng. Loạt đang bắn dở khi kích hoạt sẽ được bỏ qua.
+
+## Sảnh, điểm lưu và lịch sử BalancingTest
+
+- Canvas sảnh dùng hệ số theo độ phân giải vùng 16:9 và căn pixel. Nút sảnh dùng chữ UI thay ảnh chữ. Các cửa sổ dùng chung thiết lập font.
+- Tự lưu ở đầu Forest và khi hoàn thành từng map. Chơi tiếp khôi phục ở đầu map lưu với cấp, EXP, các lựa chọn nâng cấp, vàng và thứ tự minigame. Máu được hồi đầy như khi qua map; trạng thái quái, chìa và các lượt minigame của phần map đang dở bắt đầu lại.
+- Lịch sử cục bộ giữ 30 lượt kết thúc gần nhất, gồm thắng, thua hoặc bỏ dở khi xác nhận bắt đầu mới. Đã kiểm tra vòng lưu/đọc và giới hạn lịch sử ngoài Unity. Game View và tiếp tục nguyên lượt còn cần kiểm tra trực tiếp.
+
+## Tiến trình và địa hình BalancingTest
+
+- Cấp tối đa 60. Ngưỡng lên cấp là 24 + 5 × (cấp hiện tại − 1). Cấp 51–60 chỉ cộng chỉ số. Mô phỏng farm 75% số lượt spawn theo lịch, bỏ qua quái hỗ trợ, cho các mốc cuối map 12/26/39/58 với Súng và Cận chiến, 14/31/50/60 với Pháp sư.
+- Forest không rơi chìa. Ba map boss ưu tiên sinh đủ tinh anh trong pha farm. Ba chìa rơi ở ba lượt hạ ngẫu nhiên trong năm tinh anh đầu mỗi map. Quái thường có HP 40/85/150/250 và sát thương 10/13/17/22; tinh anh có 160% HP và 125% sát thương so với quái thường cùng map.
+- Moon thử spawn ở hố với xác suất 24%, có kiểm tra khoảng cách và vật cản. Inferno gây 8 sát thương mỗi giây trên vùng dung nham. Tundra còn 70% tốc chạy trên mảng tuyết. Mặt nạ dung nham/tuyết được tạo từ alpha và màu bề mặt của 21 sprite địa hình trong Tilesets/Roboden/Sprites.
+- Đã biên dịch C# và xác minh các liên kết sprite/mặt nạ trực tiếp từ scene. Cần xác nhận gameplay trực tiếp vì một Unity Editor khác đang mở cùng project.
+
+## Phản hồi điều khiển BalancingTest
+
+- HUD đầu trận nhắc WASD, ngắm chuột và tự bắn. Cận chiến nhận trước một lệnh Q/E/R trong 0,16 giây cuối của chiêu đang thi triển. Lõi Súng cần mục tiêu sẽ báo hướng ngắm nếu không tìm thấy địch quanh con trỏ.
+- HUD minigame báo số chìa còn thiếu trước khi gặp boss, trạng thái đã đủ chìa chờ boss và trạng thái hết lượt. Luật và giá minigame giữ nguyên.
+- Giảm quầng alpha ở 36 khung đạn Hỏa trong atlas runtime. Chưa cân lại Forest hay HP boss. Hiệu năng bản build vẫn cần đo riêng.
+
+## Minigame trong trận boss BalancingTest (2026-12-08)
+
+- Đã nhập các file runtime KnifeHit từ `201c8c94`. Ba scene FruitSlice, WindGates và KnifeHit đã có trong Build Settings.
+- Unity 6000.3.22f1 Play Mode chạy tự động qua cả ba map boss. Xác nhận mỗi map nhận một trò khác nhau, mỗi lượt trừ đúng một chìa và 10/20/30 xu, quay lại đúng scene và phục hồi thời gian. Kết quả tiêm vào từng minigame để kiểm tra sát thương boss, làm chậm 90% trong 3 giây và chặn lượt thứ tư. KnifeHit vẫn xoay mục tiêu khi trận chính dừng. Cần kiểm tra thao tác chơi bằng chuột và hình ảnh trong Game View.
+
+## Minigame Vượt Cổng Gió (2026-12-08)
+
+- Mở scene `Assets/Scenes/WindGates.unity` để test riêng. Cảnh dùng nền gỗ và âm thanh có sẵn của FruitSlice.
+- Space hoặc chuột trái để bay. Qua 10 cổng thì thắng. Va cổng hoặc chạm biên thì thua. Lượt đầu miễn phí, chơi lại tốn 50 xu từ ví thử 150 xu.
+- Dễ giữ bố cục cũ. Vừa dùng khe cao thấp xen kẽ. Khó có thêm cột co giãn khi chim đến gần, hình vẽ và vùng va chạm dùng chung mép cột. Chọn ở sảnh hoặc khi chơi lại bằng nút hay phím 1/2/3. Chim sử dụng 8 khung từ `public/bird.png`.
+- C# biên dịch thành công với tham chiếu Unity 6000.3.22f1. Kiểm tra 256 bố cục mỗi mức và mô phỏng thắng 32 bố cục mỗi mức. Đã thử va chạm với cột động. Hình ảnh và thao tác trong Unity Play Mode còn cần kiểm tra.
+
 ## Hiển thị nhân vật và kỹ năng trong Audio Preview (2026-12-06)
 
 - Audio Preview dùng sheet Pháp sư gốc để lấy pose quay phải, vì slot sprite trong prefab được gán lúc chạy. Sân dùng vật liệu unlit cho sprite, chỉnh kích cỡ diễn viên và khung camera Cận chiến để dễ thấy nhân vật.

@@ -54,6 +54,9 @@ public class WaveManager : MonoBehaviour
     private bool bossBlocked;
     private EnemyHealth activeBoss;
     private BalancingRunPickups pickups;
+    private BalancingBossMinigames minigames;
+    private CharacterProgressionTest runProgress;
+    private bool persistRun;
     private BalancingRunMusic runMusic;
     internal EnemyHealth ActiveBoss => activeBoss;
     internal bool BossDefeated => bossDefeated;
@@ -95,8 +98,13 @@ public class WaveManager : MonoBehaviour
         if (mapManager != null) mapManager.ApplyCurrentMap();
         if (usePlayableBosses && mapManager != null)
         {
+            var terrain = gameObject.AddComponent<BalancingTerrain>();
+            terrain.Initialize(mapManager, enemySpawner, gameManager);
+            enemySpawner.BindBalancingTerrain(terrain);
             pickups = gameObject.AddComponent<BalancingRunPickups>();
             pickups.Initialize(enemySpawner, mapManager, this, gameManager);
+            minigames = gameObject.AddComponent<BalancingBossMinigames>();
+            minigames.Initialize(enemySpawner, mapManager, this, gameManager, pickups);
             runMusic = gameObject.AddComponent<BalancingRunMusic>();
             runMusic.Initialize(gameManager, mapManager.CurrentMap);
         }
@@ -105,11 +113,62 @@ public class WaveManager : MonoBehaviour
         mapStartLevel = CurrentLevel();
         if (useMapPhases) ConfigureMapPhase();
         else enemySpawner.ConfigureForWave(CurrentSettings);
+        if (usePlayableBosses && mapManager != null) StartCoroutine(LoadRunCheckpoint());
+    }
+
+    private System.Collections.IEnumerator LoadRunCheckpoint()
+    {
+        yield return null;
+        runProgress = FindFirstObjectByType<CharacterProgressionTest>();
+        if (runProgress == null || pickups == null) yield break;
+        BalancingRunSave.Entry checkpoint = BalancingRunSave.Checkpoint();
+        bool resume = BalancingRunSave.ResumeRequested;
+        BalancingRunSave.ResumeRequested = false;
+        persistRun = resume || checkpoint == null;
+        if (!persistRun) yield break;
+        if (resume && checkpoint != null && mapManager.SettingsAt(checkpoint.map) != null)
+        {
+            runProgress.RestoreProgress(checkpoint);
+            mapManager.MoveToMap(checkpoint.map);
+            pickups.RestoreGold(checkpoint.gold);
+            minigames.RestoreOrder(checkpoint.minigames);
+            runMusic.PlayMap(checkpoint.map);
+            mapStartedAt = Time.time;
+            mapStartLevel = CurrentLevel();
+            enemySpawner.ResetMapTelemetry();
+            ConfigureMapPhase();
+        }
+        else SaveRunCheckpoint(mapManager.CurrentMap);
+    }
+
+    private BalancingRunSave.Entry CaptureRun(int mapIndex)
+    {
+        var entry = new BalancingRunSave.Entry { map = mapIndex, gold = pickups.Gold,
+            minigames = minigames.CaptureOrder() };
+        runProgress.CaptureProgress(entry);
+        return entry;
+    }
+
+    internal void SaveNextMapCheckpoint()
+    {
+        if (mapManager != null && !mapManager.IsLastMap) SaveRunCheckpoint(mapManager.CurrentMap + 1);
+    }
+
+    private void SaveRunCheckpoint(int mapIndex)
+    {
+        if (persistRun) BalancingRunSave.Save(CaptureRun(mapIndex));
+    }
+
+    internal void FinishSavedRun(bool victory)
+    {
+        if (!persistRun) return;
+        persistRun = false;
+        BalancingRunSave.Finish(CaptureRun(mapManager.CurrentMap), victory ? "Chiến thắng" : "Thất bại");
     }
 
     private void Update()
     {
-        if (gameManager == null || (runMusic != null && gameManager.IsPlaying && Time.timeScale <= 0f)) return;
+        if (gameManager == null || gameManager.MinigameOpen || (runMusic != null && gameManager.IsPlaying && Time.timeScale <= 0f)) return;
 
         // Phím tắt để thử nhanh, không ảnh hưởng lúc chơi bình thường.
         // N = bỏ qua wave hiện tại, M = sang map kế ngay.

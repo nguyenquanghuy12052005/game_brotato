@@ -2,6 +2,12 @@
 
 Sources: [original plan](../ke_hoach_do_an_game_2d_brotato_like.md), scripts/prefabs/GameScene and explicit conversation decisions. Distinguish current behavior, defective intended behavior and planned scope.
 
+## Minigame trong trận boss BalancingTest
+
+Moon, Inferno và Tundra nhận một trong ba minigame Chém trái cây, Vượt Cổng Gió và Ném dao. Thứ tự được xáo một lần mỗi lượt chạy. Khi boss đang sống và người chơi đã nhặt đủ ba chìa ở map đó, HUD mở nút minigame. Ba lượt tốn lần lượt 10, 20, 30 xu và một chìa mỗi lượt.
+
+Trận chính tạm dừng khi chơi minigame. Mỗi lượt thắng làm boss mất 25% tổng máu của trận đấu. Thua hoặc bấm Esc quay về trận làm giảm tốc chạy 90% trong 3 giây.
+
 ## Ba lõi cuối Cận chiến trong sân thử
 
 Ba lõi dùng chung các nhánh Cận chiến trong `HexcoreSkillPreview` và `CharacterProgressionTest`. Các giá trị sát thương dưới đây là mốc thử ban đầu.

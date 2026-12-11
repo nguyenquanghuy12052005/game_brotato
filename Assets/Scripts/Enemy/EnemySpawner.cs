@@ -28,6 +28,12 @@ public class EnemySpawner : MonoBehaviour
     private bool liveMapSpawn;
     private Rect liveMapArea;
     private float liveMapStartedAt;
+    private BalancingTerrain terrain;
+    private int farmSpawns, farmElites;
+    private const int EliteSpacing = 3;
+    private const float MoonSpawnChance = .24f;
+
+    internal void BindBalancingTerrain(BalancingTerrain value) => terrain = value;
     private readonly Collider2D[] spawnObstacles = new Collider2D[16];
     private EnemyHealth phaseBoss;
     private GameManager gameManager;
@@ -84,7 +90,11 @@ public class EnemySpawner : MonoBehaviour
 
     internal void ConfigureLiveMap(Rect area)
     {
-        if (!liveMapSpawn || liveMapArea != area) liveMapStartedAt = Time.time;
+        if (!liveMapSpawn || liveMapArea != area)
+        {
+            liveMapStartedAt = Time.time;
+            farmSpawns = farmElites = 0;
+        }
         liveMapSpawn = true;
         liveMapArea = area;
     }
@@ -195,6 +205,12 @@ public class EnemySpawner : MonoBehaviour
     private GameObject PickPrefab()
     {
         if (phasePrefab != null) return phasePrefab;
+        if (terrain != null && terrain.HasMapBoss && liveMapSpawn &&
+            farmElites < BalancingRunPickups.KeyEliteWindow && farmSpawns >= (farmElites + 1) * EliteSpacing && enemies != null)
+        {
+            foreach (EnemySpawnEntry entry in enemies)
+                if (IsAvailable(entry) && entry.isElite) return entry.prefab;
+        }
         if (enemies == null || enemies.Length == 0)
         {
             return enemyPrefab;
@@ -228,17 +244,27 @@ public class EnemySpawner : MonoBehaviour
             return false;
         }
 
+        bool elite = liveMapSpawn && enemies != null &&
+            Array.Exists(enemies, entry => entry != null && entry.prefab == prefab && entry.isElite);
+        bool tryMoon = terrain != null && terrain.HasMoonSpawns && UnityEngine.Random.value < MoonSpawnChance;
+
         // Không sinh ngay trên Player, kể cả khi camera chưa kịp cập nhật frame đầu.
         for (int attempt = 0; attempt < 16; attempt++)
         {
-            Vector3 position = GetSpawnPosition();
+            Vector3 position = tryMoon && attempt < 3 && terrain.TryMoonSpawn(out Vector2 hole)
+                && liveMapArea.Contains(hole) ? (Vector3)hole : GetSpawnPosition();
             if (Vector2.Distance(position, player.position) < minimumPlayerDistance ||
                 (liveMapSpawn && IsBlockedSpawn(position))) continue;
             GameObject enemy = Instantiate(prefab, position, Quaternion.identity, enemiesParent);
             if (liveMapSpawn) BalancingMapBoundary.Bind(enemy, liveMapArea);
+            if (liveMapSpawn && enemy.TryGetComponent<EnemyHealth>(out var health))
+                health.IsElite = elite;
             ConfigureEnemy(enemy);
-            if (liveMapSpawn && enemies != null && enemy.TryGetComponent<EnemyHealth>(out var health))
-                health.IsElite = Array.Exists(enemies, entry => entry != null && entry.prefab == prefab && entry.isElite);
+            if (terrain != null && phasePrefab == null)
+            {
+                farmSpawns++;
+                if (elite) farmElites++;
+            }
             if (liveMapSpawn && !enemy.TryGetComponent<BalancingTestEnemies.EnemySeparation>(out _))
                 enemy.AddComponent<BalancingTestEnemies.EnemySeparation>();
             Debug.Log($"[Spawner] Sinh quái: {prefab.name}");
@@ -272,6 +298,8 @@ public class EnemySpawner : MonoBehaviour
             int healthValue = ranged != null && !liveMapSpawn
                 ? Mathf.Max(1, Mathf.RoundToInt(settings.enemyHealth * 0.8f))
                 : settings.enemyHealth;
+            if (terrain != null && health.IsElite)
+                healthValue = Mathf.RoundToInt(healthValue * 1.6f);
             health.InitializeHealth(healthValue, settings.experienceReward);
         }
 
@@ -279,16 +307,20 @@ public class EnemySpawner : MonoBehaviour
         if (attack != null)
         {
             attack.SetPlayerActor(player, player != null ? player.GetComponentInParent<PlayerHealth>() : null);
-            if (settings.enemyDamage > 0) attack.Damage = settings.enemyDamage;
+            if (settings.enemyDamage > 0) attack.Damage = ScaledDamage(enemy);
         }
 
         EnemyRangedAttack rangedAttack = enemy.GetComponent<EnemyRangedAttack>();
         if (rangedAttack != null)
         {
             rangedAttack.SetPlayerActor(player);
-            if (settings.enemyDamage > 0) rangedAttack.Damage = settings.enemyDamage;
+            if (settings.enemyDamage > 0) rangedAttack.Damage = ScaledDamage(enemy);
         }
     }
+
+    private int ScaledDamage(GameObject enemy) =>
+        terrain != null && enemy.TryGetComponent(out EnemyHealth health) && health.IsElite
+            ? Mathf.RoundToInt(settings.enemyDamage * 1.25f) : settings.enemyDamage;
 
     public void ClearEnemies()
     {

@@ -75,6 +75,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private readonly int[] skills = { -1, -1, -1 };
     private readonly string[] skillNames = { "Chưa mở", "Chưa mở", "Chưa mở" };
     private readonly float[] nextCast = new float[3];
+    private const float SkillBufferWindow = .16f;
+    private int queuedSkill = -1;
+    private int rejectedSkill = -1;
+    private float rejectedSkillUntil;
     private readonly int[] passiveRanks = new int[4];
     private int statLevels, branchStatLevels, appliedHealthBonus;
     private float lifeStealCarry;
@@ -83,6 +87,40 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private static readonly string[] MeleeBranches = { "Sát thủ", "Đao sĩ", "Kiếm khí" };
     private int selectedBranch = -1, activeChoiceLevel;
     private Stage stage;
+    private readonly List<BalancingRunSave.Pick> runPicks = new List<BalancingRunSave.Pick>();
+    private bool restoringCheckpoint;
+
+    internal void CaptureProgress(BalancingRunSave.Entry entry)
+    {
+        entry.level = experience.Level;
+        entry.xp = experience.CurrentExperience;
+        entry.character = branchName;
+        entry.picks = new List<BalancingRunSave.Pick>(runPicks);
+    }
+
+    internal void RestoreProgress(BalancingRunSave.Entry entry)
+    {
+        restoringCheckpoint = true;
+        int pick = 0;
+        for (int level = 2; level <= entry.level; level++)
+        {
+            experience.RestoreProgress(level, 0);
+            OnLevelReached(level);
+            while (choosing)
+            {
+                if (pick >= entry.picks.Count)
+                {
+                    Choose(cards[0]);
+                    continue;
+                }
+                BalancingRunSave.Pick saved = entry.picks[pick++];
+                int index = cards.FindIndex(card => saved != null && card.Choice == saved.choice);
+                Choose(cards[index >= 0 ? index : 0]);
+            }
+        }
+        experience.RestoreProgress(entry.level, entry.xp);
+        restoringCheckpoint = false;
+    }
     private Path? chosenPath;
     private bool choosing;
     private bool gameOver;
@@ -138,8 +176,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         mageHealth = mage.GetComponent<PlayerHealth>();
         experience = GetComponent<MageExperience>();
         if (experience == null) experience = gameObject.AddComponent<MageExperience>();
-        experience.ConfigureCurve(GameplayProgressionRules.FirstLevelXp,
-            GameplayProgressionRules.XpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
+        experience.ConfigureCurve(
+            liveRunMode ? GameplayProgressionRules.LiveFirstLevelXp : GameplayProgressionRules.FirstLevelXp,
+            liveRunMode ? GameplayProgressionRules.LiveXpIncreasePerLevel : GameplayProgressionRules.XpIncreasePerLevel,
+            liveRunMode ? GameplayProgressionRules.MaxLevel : GameplayProgressionRules.PracticeMaxLevel);
         experience.LevelReached += OnLevelReached;
         gun.Integrated = true;
         melee.Integrated = true;
@@ -187,7 +227,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private void Update()
     {
         if (gameOver) return;
-        if (choosing || (liveRunMode && liveGameManager != null && !liveGameManager.IsPlaying)) return;
+        if (choosing || (liveRunMode && liveGameManager != null && !liveGameManager.IsPlaying))
+        {
+            queuedSkill = -1;
+            return;
+        }
         if (PracticeHealth <= 0)
         {
             if (liveRunMode && liveGameManager != null) return;
@@ -199,11 +243,20 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
         UpdatePracticeTargets();
         if (!liveRunMode) ApplyPracticeContactDamage();
-        if (chosenPath == null || selectedBranch < 0 || Keyboard.current == null) return;
+        if (chosenPath == null || selectedBranch < 0) return;
         var keyboard = Keyboard.current;
-        if (keyboard.qKey.wasPressedThisFrame) TryCast(0);
-        if (keyboard.eKey.wasPressedThisFrame) TryCast(1);
-        if (keyboard.rKey.wasPressedThisFrame) TryCast(2);
+        bool pressQ = keyboard?.qKey.wasPressedThisFrame == true;
+        bool pressE = keyboard?.eKey.wasPressedThisFrame == true;
+        bool pressR = keyboard?.rKey.wasPressedThisFrame == true;
+        if (pressQ) RequestSkill(0);
+        if (pressE) RequestSkill(1);
+        if (pressR) RequestSkill(2);
+        if (!pressQ && !pressE && !pressR && queuedSkill >= 0 && !melee.CastingInFreePlay)
+        {
+            int slot = queuedSkill;
+            queuedSkill = -1;
+            TryCast(slot);
+        }
     }
 
     private void OnLevelReached(int reachedLevel)
@@ -233,7 +286,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 FillCards();
                 if (cards.Count > 0)
                 {
-                    GameplayAudio.Play(this, 17);
+                    if (!restoringCheckpoint) GameplayAudio.Play(this, 17);
                     targetMenuOpen = false;
                     if (!ownsPause)
                     {
@@ -255,7 +308,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         cards.Clear();
         pendingChoiceLevels.Dequeue();
-        if (stage is Stage.FirstCore or Stage.SecondCore or Stage.Ultimate) GameplayAudio.Play(this, 19);
+        if (!restoringCheckpoint && stage is (Stage.FirstCore or Stage.SecondCore or Stage.Ultimate)) GameplayAudio.Play(this, 19);
         choosing = false;
         ShowNextLevelChoice();
     }
@@ -515,6 +568,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
 
     private void OnLivePlayerRelocated(Vector3 position)
     {
+        queuedSkill = rejectedSkill = -1;
         if (chosenPath == Path.Melee && melee != null)
             melee.SetIntegratedMapPosition(position);
         BindLiveEnemies(true);
@@ -598,6 +652,26 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         Mathf.Abs(first.center.x - second.center.x) <= first.extents.x + second.extents.x &&
         Mathf.Abs(first.center.y - second.center.y) <= first.extents.y + second.extents.y;
 
+    private void RequestSkill(int slot)
+    {
+        queuedSkill = -1;
+        rejectedSkill = -1;
+        if (liveRunMode && skills[slot] >= 0 && chosenPath == Path.Melee &&
+            melee.CastingInFreePlay && melee.IntegratedCastRemaining <= SkillBufferWindow &&
+            nextCast[slot] <= Time.time + melee.IntegratedCastRemaining)
+        {
+            queuedSkill = slot;
+            return;
+        }
+
+        if (!TryCast(slot) && liveRunMode && chosenPath == Path.Gun &&
+            skills[slot] >= 0 && Time.time >= nextCast[slot] && gun.IntegratedCastMissingTarget)
+        {
+            rejectedSkill = slot;
+            rejectedSkillUntil = Time.time + 1.15f;
+        }
+    }
+
     private bool TryCast(int slot)
     {
         if (choosing || skills[slot] < 0 || Time.time < nextCast[slot]) return false;
@@ -626,7 +700,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private void Choose(Card card)
     {
         if (!choosing) return;
-        GameplayAudio.Play(this, 18);
+        if (!restoringCheckpoint) GameplayAudio.Play(this, 18);
+        if (liveRunMode) runPicks.Add(new BalancingRunSave.Pick { choice = card.Choice, name = card.Name });
         int choice = card.Choice;
         switch (stage)
         {
@@ -753,7 +828,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             case Path.Melee: FillMeleeCards(); break;
             case Path.Mage: FillMageCards(); break;
         }
-        if (stage != Stage.Branch) LimitCoreOffers();
+        if (!restoringCheckpoint && stage != Stage.Branch) LimitCoreOffers();
         for (int i = 0; i < cards.Count; i++)
         {
             Card card = cards[i];
@@ -887,6 +962,9 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         int choice = skills[slot];
         if (choice < 0) return skillNames[slot];
+        if (queuedSkill == slot) return $"{skillNames[slot]} · Đã nhận lệnh";
+        if (rejectedSkill == slot && Time.time < rejectedSkillUntil)
+            return $"{skillNames[slot]} · Nhắm vào địch";
         if (chosenPath == Path.Gun && slot == 2)
             return $"{skillNames[slot]} · {gun.IntegratedUltimateStatus(choice)}";
         if (chosenPath == Path.Mage && slot == 2 && mageUltimate.IsChargingOrb)
@@ -894,11 +972,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         float remaining = chosenPath == Path.Mage
             ? (slot == 2 ? mageUltimate.Remaining : mage.IntegratedStarterRemaining(choice))
             : Mathf.Max(0f, nextCast[slot] - Time.time);
+        if (liveRunMode && remaining <= 0f && chosenPath == Path.Melee && melee.CastingInFreePlay)
+            return $"{skillNames[slot]} · Đang thi triển";
         return $"{skillNames[slot]} · {(remaining > 0f ? $"{remaining:0.0}s" : "Sẵn sàng")}";
     }
 
     private void OnGUI()
     {
+        if (liveRunMode && liveGameManager != null && liveGameManager.MinigameOpen) return;
         if (liveRunMode && liveGameManager != null &&
             liveGameManager.State is GameManager.GameState.MapClear or GameManager.GameState.Victory) return;
         title ??= Style(GUI.skin.label, 24, FontStyle.Bold);
@@ -942,6 +1023,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             $"{runStatus}{xp}\n{branchName}{health}{branchStat}\nBị động: {passiveName ?? "Chưa mở"}\nQ: {SkillStatus(0)}\nE: {SkillStatus(1)}\nR: {SkillStatus(2)}", small);
         if (chosenPath == Path.Melee)
             GUI.Label(new Rect(10, hud.yMax + 2f, 340, 24), "WASD di chuyển · Tự đánh trong tầm · Chuột ngắm kỹ năng");
+        else if (liveRunMode && chosenPath == null && experience.Level < 4)
+            GUI.Box(new Rect(10, hud.yMax + 2f, hud.width, 24), "WASD để né · Rê chuột để ngắm · Tự bắn");
         if (!liveRunMode && GUI.Button(new Rect(Screen.width - 158, 49, 148, 34), "Chơi lại"))
         {
             ReloadGameplay();

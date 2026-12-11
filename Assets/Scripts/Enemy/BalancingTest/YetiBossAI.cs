@@ -6,7 +6,7 @@ namespace BalancingTestEnemies
     /// <summary>
     /// Trùm Yeti (map 4). Ba chiêu, không có đòn chém thường:
     ///
-    ///   1. Ném viên tuyết          — hồi 6s,  sát thương một lần
+    ///   1. Ném viên tuyết          — hồi 3s  (ĐÒN THƯỜNG, dùng nhiều nhất)
     ///   2. Vòng tuyết quanh Player — hồi 12s, né không kịp trong 1s thì đông cứng 2s
     ///   3. Gồng → bão tuyết        — hồi 20s, tăng sát thương của Yeti +50%,
     ///                                phủ bão toàn màn hình, làm chậm Player 50% trong 3s
@@ -25,7 +25,7 @@ namespace BalancingTestEnemies
 
         [Header("Hồi chiêu (giây)")]
         [SerializeField, Min(0.1f)] private float throwCooldown = 6f;
-        [Tooltip("Hồi khi Player ở ngoài tầm gần — ném dồn hơn vì khó trúng.")]
+        [Tooltip("Hồi ném tuyết khi Player ở xa.")]
         [SerializeField, Min(0.1f)] private float farThrowCooldown = 4f;
         [SerializeField, Min(0.1f)] private float freezeCooldown = 12f;
         [SerializeField, Min(0.1f)] private float blizzardCooldown = 20f;
@@ -69,6 +69,7 @@ namespace BalancingTestEnemies
         private float nextBlizzard;
         private int damageBonus;
         private bool busy;
+        private int basicStreak;
         private int currentState;
 
         private static readonly int IdleState = Animator.StringToHash("Idle");
@@ -81,6 +82,7 @@ namespace BalancingTestEnemies
         {
             health = GetComponent<EnemyHealth>();
             animator = GetComponent<Animator>();
+            GetComponent<Rigidbody2D>().interpolation = RigidbodyInterpolation2D.Interpolate;
             view = GetComponentInChildren<SpriteRenderer>();
             movement = GetComponent<EnemyController>();
 
@@ -94,11 +96,15 @@ namespace BalancingTestEnemies
                 player = playerHealth.transform;
             }
 
-            // Dừng ĐÚNG ở tầm ném. Trước đây đặt 0,6×throwRange nên Yeti còn cách
-            // Player một quãng vẫn bị EnemyController đẩy tới, trong khi AI đã phát
-            // animation Idle -> trông như trượt trên map.
-            if (movement != null) movement.SetStopDistance(throwRange);
+            // Tiến gần hơn giữa các lần ra chiêu; không đứng ném từ cách 9 unit.
+            if (movement != null) movement.SetStopDistance(3f);
             health.LifeLost += OnLifeLost;
+        }
+
+        private void Start()
+        {
+            // Chốt sau mọi Awake, tránh EnemyMeleeAttack ghi đè stopDistance.
+            if (movement != null) movement.SetStopDistance(3f);
         }
 
         private void OnDestroy()
@@ -109,6 +115,7 @@ namespace BalancingTestEnemies
         private void OnLifeLost(int livesLeft)
         {
             nextThrow = nextFreeze = nextBlizzard = 0f;
+            basicStreak = 0;
         }
 
         private void Update()
@@ -121,37 +128,38 @@ namespace BalancingTestEnemies
 
             float distance = Vector2.Distance(transform.position, player.position);
 
-            // Bão hồi lâu nhất nên ưu tiên cao nhất.
-            if (Time.time >= nextBlizzard)
+            // Animation phải khớp chuyển động: còn xa stopDistance thì Walk,
+            // tới rồi mới Idle. Nếu lệch, EnemyController vẫn đẩy mà AI phát Idle
+            // -> nhân vật trượt trên map.
+            float stopAt = 3f;
+            bool stillWalking = distance > stopAt;
+
+            // Đòn thường là ném tuyết. Dùng 2 lượt liền rồi mới nhường 1 lượt cho
+            // chiêu phụ đã hồi: đóng băng trước, bão tuyết sau.
+            bool freezeReady = Time.time >= nextFreeze;
+            bool blizzardReady = Time.time >= nextBlizzard;
+
+            if (basicStreak >= 2 && (freezeReady || blizzardReady))
             {
+                basicStreak = 0;
+                if (freezeReady) { StartCoroutine(FreezeCast()); return; }
                 StartCoroutine(Blizzard());
                 return;
             }
 
-            if (Time.time >= nextFreeze)
-            {
-                StartCoroutine(FreezeCast());
-                return;
-            }
-
-            // Ném tuyết bắn xa TOÀN MAP. Player ở xa thì hồi ngắn hơn (ném dồn hơn).
             if (Time.time >= nextThrow)
             {
+                basicStreak++;
                 float cooldown = distance > throwRange ? farThrowCooldown : throwCooldown;
                 StartCoroutine(ThrowSnowball(cooldown));
                 return;
             }
 
-            // Ngoài tầm ném thì vừa đi vừa phát Walk; trong tầm thì đứng Idle.
-            // stopDistance đặt = throwRange nên Yeti dừng đúng lúc vào tầm,
-            // animation và chuyển động khớp nhau.
-            if (distance > throwRange)
-            {
-                Play(WalkState);
-                return;
-            }
+            // Đòn thường đang hồi: dùng chiêu phụ để không đứng không.
+            if (freezeReady) { basicStreak = 0; StartCoroutine(FreezeCast()); return; }
+            if (blizzardReady) { basicStreak = 0; StartCoroutine(Blizzard()); return; }
 
-            Play(IdleState);
+            Play(stillWalking ? WalkState : IdleState);
         }
 
         // ---- Chiêu 1: ném một viên tuyết ----
@@ -167,19 +175,20 @@ namespace BalancingTestEnemies
             if (player != null)
             {
                 Vector3 from = MouthPosition();
-                ShowVfx(from, snowballVfx, 0.5f);
 
+                // Một quả cầu đặc; hình lăn riêng, vệt đuôi giữ theo đường bay.
                 var go = new GameObject("YetiSnowball");
-
                 go.transform.SetParent(transform.parent, true);
                 go.transform.position = from;
+                go.transform.localScale = Vector3.one;
 
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = snowballVfx;
-                sr.sortingOrder = 20;
+                // Quả cầu tuyết: 1 sprite duy nhất, đường kính 1,9 unit.
+                Transform roll = go.AddComponent<SnowballVfx>()
+                    .Setup(snowballVfx, 1.9f, 120);
 
-                go.AddComponent<YetiSnowball>().Launch(
-                    from, player.position, snowballDamage + damageBonus);
+                var ball = go.AddComponent<YetiSnowball>();
+                ball.Launch(from, player.position, snowballDamage + damageBonus);
+                ball.SetRollVisual(roll, 0.95f);   // lăn theo quãng đường
             }
 
             yield return new WaitForSeconds(0.4f);
@@ -271,7 +280,6 @@ namespace BalancingTestEnemies
             }
 
             var go = new GameObject("YetiBlizzard");
-
             go.transform.SetParent(transform.parent, true);
             go.AddComponent<YetiBlizzard>().Setup(
                 blizzardVisualTime, centerX, halfW, halfH);
@@ -314,10 +322,8 @@ namespace BalancingTestEnemies
             go.transform.SetParent(transform.parent, true);
             go.transform.position = position;
             go.transform.localScale = Vector3.one * scale;
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = sprite;
-            sr.sortingOrder = 100;
-            Destroy(go, vfxDuration);
+            // Nở ra + mờ dần cho mượt, không bật/tắt tĩnh.
+            go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.35f);
         }
     }
 }

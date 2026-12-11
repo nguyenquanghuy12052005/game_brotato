@@ -26,6 +26,11 @@ internal sealed class GunLevel11 : MonoBehaviour
     private readonly Dictionary<EnemyHealth, TargetState> states = new Dictionary<EnemyHealth, TargetState>();
     private Sprite echoGun;
     private bool echoActive;
+    private bool echoMirroring, echoFinished;
+    private float echoFlashUntil;
+    private float echoMuzzleOffset;
+    private SpriteRenderer echoLeft, echoRight;
+    private const float EchoWingOffset = .62f;
     private GunNewSkillArt newArt;
     private Transform visuals;
     private Transform player;
@@ -78,7 +83,8 @@ internal sealed class GunLevel11 : MonoBehaviour
             }
         }
         healActive = false;
-        echoActive = false;
+        echoActive = echoMirroring = echoFinished = false;
+        echoLeft = echoRight = null;
         states.Clear();
         if (restartCycle) shotNumber = 0;
         generation++;
@@ -134,7 +140,7 @@ internal sealed class GunLevel11 : MonoBehaviour
                 if (slot == 1 && Charge(enemy, 5))
                     StartCoroutine(Detonate(enemy));
                 if (slot == 2 && !echoActive && hits == Mathf.CeilToInt(volley.Size * 0.6f))
-                    StartCoroutine(Echo(enemy));
+                    StartCoroutine(Echo());
                 if (slot == 3 && !healActive && Charge(enemy, 8))
                     StartCoroutine(HealingCompanion());
                 break;
@@ -155,6 +161,11 @@ internal sealed class GunLevel11 : MonoBehaviour
         if (mode == GunBranch.Spread && choice == 0) StartCoroutine(Sweep(origin, heading));
         else if (mode == GunBranch.Piercing && choice == 0) StartCoroutine(Rift(origin, heading));
         else if (mode == GunBranch.Spread && choice == 2) StartCoroutine(FireBreath(heading, 1, windup: true));
+        else if (mode == GunBranch.Burst && choice == 1)
+        {
+            if (echoActive || echoGun == null) return false;
+            StartCoroutine(Echo());
+        }
         else if (mode == GunBranch.Burst && choice == 2)
         {
             if (healActive) return false;
@@ -174,12 +185,7 @@ internal sealed class GunLevel11 : MonoBehaviour
                     }
                     break;
                 case GunBranch.Burst:
-                    if (choice == 0) StartCoroutine(Detonate(enemy));
-                    else
-                    {
-                        if (echoActive) return false;
-                        StartCoroutine(Echo(enemy));
-                    }
+                    StartCoroutine(Detonate(enemy));
                     break;
                 case GunBranch.Piercing:
                     if (choice == 1) StartCoroutine(BallLightning(enemy, heading));
@@ -392,68 +398,63 @@ internal sealed class GunLevel11 : MonoBehaviour
         Destroy(fx.gameObject);
     }
 
-    private IEnumerator Echo(EnemyHealth enemy)
+    internal void MirrorSmgRound(Vector2 heading, bool first, bool last)
+    {
+        if (!echoActive || echoFinished || echoLeft == null || echoRight == null) return;
+        if (first) echoMirroring = true;
+        if (!echoMirroring) return;
+
+        AimEchoGuns(heading);
+        weapon.FireEcho((Vector2)echoLeft.transform.position + heading * echoMuzzleOffset, heading);
+        weapon.FireEcho((Vector2)echoRight.transform.position + heading * echoMuzzleOffset, heading);
+        GameplayAudio.Play(this, 34);
+        echoFlashUntil = Time.time + .09f;
+        if (last) InterruptEchoBurst();
+    }
+
+    internal void InterruptEchoBurst()
+    {
+        if (!echoMirroring) return;
+        echoMirroring = false;
+        echoFinished = true;
+    }
+
+    private void AimEchoGuns(Vector2 heading)
+    {
+        Vector2 position = player.position;
+        Vector2 offset = new Vector2(-heading.y, heading.x) * EchoWingOffset;
+        echoLeft.transform.SetPositionAndRotation(position + offset, Rotation(heading));
+        echoRight.transform.SetPositionAndRotation(position - offset, Rotation(heading));
+        echoLeft.flipY = echoRight.flipY = heading.x < 0f;
+    }
+
+    private IEnumerator Echo()
     {
         if (echoGun == null) yield break;
         GameplayAudio.Play(this, 34, GameplayAudio.Phase.Windup);
         echoActive = true;
-        const float duration = 3f, pairSpacing = 0.88f, wingOffset = 0.62f;
-        const int pairCount = 3;
-        const float spriteWidth = 0.72f, muzzlePixel = 62f;
+        echoFinished = echoMirroring = false;
+        echoFlashUntil = 0f;
+        const float spriteWidth = .72f, muzzlePixel = 62f;
         float gunScale = spriteWidth * echoGun.pixelsPerUnit / echoGun.rect.width;
-        float muzzleOffset = (muzzlePixel - echoGun.pivot.x) / echoGun.pixelsPerUnit * gunScale;
-        Vector2 axis = ((Vector2)enemy.transform.position - (Vector2)player.position).normalized;
-        if (axis == Vector2.zero) axis = Vector2.right;
-        var left = CreateVisual("Echo gun left", player.position, axis, gunScale, gunScale);
-        var right = CreateVisual("Echo gun right", player.position, axis, gunScale, gunScale);
-        left.sprite = right.sprite = echoGun;
-        Color idle = Color.white;
-        Color flash = new Color(1f, 0.82f, 0.84f);
-        float nextPair = 0.30f;
-        float bonusAt = float.PositiveInfinity;
-        float flashUntil = 0f;
-        int pairs = 0;
-        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        echoMuzzleOffset = (muzzlePixel - echoGun.pivot.x) / echoGun.pixelsPerUnit * gunScale;
+        echoLeft = CreateVisual("Echo gun left", player.position, weapon.MuzzleDirection, gunScale, gunScale);
+        echoRight = CreateVisual("Echo gun right", player.position, weapon.MuzzleDirection, gunScale, gunScale);
+        echoLeft.sprite = echoRight.sprite = echoGun;
+        float waitUntil = Time.time + 7f;
+        while (!echoFinished && (echoMirroring || Time.time < waitUntil))
         {
-            Vector2 origin = player.position;
-            bool targetAlive = Alive(enemy);
-            Vector2 target = targetAlive ? (Vector2)enemy.transform.position : origin + axis;
-            if ((target - origin).sqrMagnitude > 0.0001f) axis = (target - origin).normalized;
-            Vector2 offset = new Vector2(-axis.y, axis.x) * wingOffset;
-            Vector2 leftPosition = origin + offset;
-            Vector2 rightPosition = origin - offset;
-            Vector2 leftAim = (target - leftPosition).normalized;
-            Vector2 rightAim = (target - rightPosition).normalized;
-            left.transform.SetPositionAndRotation(leftPosition, Rotation(leftAim));
-            right.transform.SetPositionAndRotation(rightPosition, Rotation(rightAim));
-            left.flipY = leftAim.x < 0f;
-            right.flipY = rightAim.x < 0f;
-
-            bool fire = targetAlive && elapsed >= bonusAt;
-            if (fire) bonusAt = float.PositiveInfinity;
-            if (targetAlive && pairs < pairCount && elapsed >= nextPair)
-            {
-                fire = true;
-                if (pairs < ranks.z) bonusAt = elapsed + 0.07f;
-                pairs++;
-                nextPair += pairSpacing;
-            }
-            if (fire)
-            {
-                weapon.FireEcho(leftPosition + leftAim * muzzleOffset, leftAim);
-                GameplayAudio.Play(this, 34);
-                weapon.FireEcho(rightPosition + rightAim * muzzleOffset, rightAim);
-                flashUntil = elapsed + 0.09f;
-            }
-
-            Color color = elapsed < flashUntil ? flash : idle;
-            color.a = Mathf.Clamp01((duration - elapsed) / 0.24f);
-            left.color = right.color = color;
+            AimEchoGuns(weapon.MuzzleDirection);
+            echoLeft.color = echoRight.color = Time.time < echoFlashUntil
+                ? new Color(1f, .82f, .84f) : Color.white;
             yield return null;
         }
-        Destroy(left.gameObject);
-        Destroy(right.gameObject);
-        echoActive = false;
+
+        yield return new WaitForSeconds(.12f);
+        Destroy(echoLeft.gameObject);
+        Destroy(echoRight.gameObject);
+        echoLeft = echoRight = null;
+        echoActive = echoMirroring = false;
     }
 
     private IEnumerator HealingCompanion()

@@ -222,6 +222,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
     }
 
     internal Vector2 MuzzlePosition => muzzle.position;
+    internal Vector2 MuzzleDirection => muzzle.right;
 
     internal void SetLevel11(GunLevel11 prototype) => level11 = prototype;
     internal int DamageAgainst(EnemyHealth enemy, int damage) =>
@@ -247,6 +248,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
 
     public void ResetShots()
     {
+        level11?.InterruptEchoBurst();
         burstRemaining = 0;
         burstVolley = null;
         coreBurstVolley = null;
@@ -259,7 +261,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         {
             if (Time.time >= nextBurstRound)
             {
-                FireRound(muzzle.right, burstVolley, coreBurstVolley);
+                FireSmgRound(muzzle.right, first: false, last: burstRemaining == 1);
                 burstRemaining--;
                 nextBurstRound = Time.time + BurstSpacing / AttackSpeedMultiplier;
                 if (burstRemaining == 0)
@@ -294,7 +296,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 int burstCount = 5 + 2 * ranks.z;
                 burstVolley = level11?.BeginVolley(muzzle.position, heading, burstCount);
                 coreBurstVolley = coreTwo?.BeginVolley();
-                FireRound(heading, burstVolley, coreBurstVolley);
+                FireSmgRound(heading, first: true, last: burstCount == 1);
                 burstRemaining = burstCount - 1;
                 nextBurstRound = Time.time + BurstSpacing / AttackSpeedMultiplier;
                 break;
@@ -317,6 +319,12 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 nextShot = Time.time + BasicShotInterval / AttackSpeedMultiplier;
                 break;
         }
+    }
+
+    private void FireSmgRound(Vector2 heading, bool first, bool last)
+    {
+        FireRound(heading, burstVolley, coreBurstVolley);
+        level11?.MirrorSmgRound(heading, first, last);
     }
 
     private void FireRound(Vector2 heading, GunLevel11.Volley volley, GunCoreTwo.Volley coreVolley)

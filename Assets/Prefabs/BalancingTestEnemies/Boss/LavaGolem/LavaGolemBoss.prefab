@@ -196,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 400
+  maxHealth: 4000
   maxLives: 3
   experienceReward: 0
   deathDelay: 1.2
@@ -261,3 +261,4 @@ MonoBehaviour:
   lavaPoolSprite: {fileID: 21300000, guid: 2a1db3768f864f36a57fedf8fb1cfce5, type: 3}
   vfxDuration: 1
   mouthOffset: {x: 0.45, y: 1.45}
+  throwHandOffset: {x: 0.92, y: 1.45}

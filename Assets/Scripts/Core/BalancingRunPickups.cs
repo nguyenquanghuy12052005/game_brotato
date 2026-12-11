@@ -7,9 +7,9 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     private enum Kind { Key, Star, Heart, Coin }
 
     private const int KeyCap = 3;
+    internal const int KeyEliteWindow = 5;
     private const int HeartCap = 4;
     private const int CoinCap = 10;
-    private const float KeyChance = .35f;
     private const float HeartChance = .08f;
     private const float CoinChance = HeartChance * 3f;
     private const float HealFraction = .10f;
@@ -29,7 +29,21 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     private MapManager map;
     private WaveManager waves;
     private GameManager game;
-    private int keysDropped, keysCollected, goldCollected;
+    private int keysDropped, keysCollected, goldCollected, defeatedKeyElites;
+    internal int Gold => goldCollected;
+    internal void RestoreGold(int gold) => goldCollected = Mathf.Max(0, gold);
+    internal int KeysNeededForMinigame => Mathf.Max(0, KeyCap - keysCollected);
+    internal bool MinigameUnlocked { get; private set; }
+
+    internal bool TryPayMinigame(int cost)
+    {
+        if (!MinigameUnlocked || keysCollected < 1 || cost < 1 || goldCollected < cost)
+            return false;
+
+        keysCollected--;
+        goldCollected -= cost;
+        return true;
+    }
     private float keyNoticeUntil;
     private EnemyHealth displayedBoss;
     private float bossTrail;
@@ -76,7 +90,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     {
         if (!spawner.OwnsEnemy(enemy)) return;
         Vector2 position = enemy.transform.position;
-        if (enemy.IsElite && keysDropped < KeyCap && UnityEngine.Random.value < KeyChance)
+        if (enemy.IsElite && map.CurrentSettings?.bossPhase?.bossPrefab != null && RollEliteKey())
         {
             keysDropped++;
             Spawn(Kind.Key, position);
@@ -86,6 +100,16 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         if (roll < HeartChance && Count(Kind.Heart) < HeartCap) Spawn(Kind.Heart, position);
         else if (roll >= HeartChance && roll < HeartChance + CoinChance && Count(Kind.Coin) < CoinCap)
             Spawn(Kind.Coin, position);
+    }
+
+    private bool RollEliteKey()
+    {
+        int elitesLeft = KeyEliteWindow - defeatedKeyElites;
+        int keysLeft = KeyCap - keysDropped;
+        if (elitesLeft <= 0 || keysLeft <= 0) return false;
+
+        defeatedKeyElites++;
+        return UnityEngine.Random.Range(0, elitesLeft) < keysLeft;
     }
 
     internal void DropBossStar(Vector2 position) => Spawn(Kind.Star, position);
@@ -138,6 +162,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
             {
                 case Kind.Key:
                     keysCollected++;
+                    MinigameUnlocked |= keysCollected >= KeyCap;
                     keyNoticeUntil = Time.time + 2f;
                     break;
                 case Kind.Star:
@@ -160,7 +185,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     {
         foreach (Drop drop in drops) Destroy(drop.View.gameObject);
         drops.Clear();
-        keysDropped = keysCollected = 0;
+        keysDropped = keysCollected = defeatedKeyElites = 0;
+        MinigameUnlocked = false;
         keyNoticeUntil = 0f;
         StarCollected = false;
     }
@@ -172,7 +198,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     {
         if (waves == null || game == null || !game.IsPlaying) return;
 
-        GUI.Box(new Rect(Screen.width - 160f, 8f, 148f, 26f), $"Chìa khóa {keysCollected}/{KeyCap}");
+        if (map.CurrentSettings?.bossPhase?.bossPrefab != null)
+            GUI.Box(new Rect(Screen.width - 160f, 8f, 148f, 26f), $"Chìa khóa {keysCollected}/{KeyCap}");
         GUI.Box(new Rect(Screen.width - 160f, 37f, 148f, 26f), $"Vàng {goldCollected}");
         if (Time.time < keyNoticeUntil)
             GUI.Box(new Rect(Screen.width - 205f, 66f, 193f, 28f), $"Đã nhặt chìa · {keysCollected}/{KeyCap}");
