@@ -300,6 +300,7 @@ public class EnemySpawner : MonoBehaviour
                 : settings.enemyHealth;
             if (terrain != null && health.IsElite)
                 healthValue = Mathf.RoundToInt(healthValue * 1.6f);
+            if (liveMapSpawn) healthValue = ReducedCombatStat(healthValue);
             health.InitializeHealth(healthValue, settings.experienceReward);
         }
 
@@ -318,9 +319,14 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
-    private int ScaledDamage(GameObject enemy) =>
-        terrain != null && enemy.TryGetComponent(out EnemyHealth health) && health.IsElite
+    private int ScaledDamage(GameObject enemy)
+    {
+        int damage = terrain != null && enemy.TryGetComponent(out EnemyHealth health) && health.IsElite
             ? Mathf.RoundToInt(settings.enemyDamage * 1.25f) : settings.enemyDamage;
+        return liveMapSpawn ? ReducedCombatStat(damage) : damage;
+    }
+
+    private static int ReducedCombatStat(int value) => Mathf.Max(1, Mathf.FloorToInt(value * .9f + .5f));
 
     public void ClearEnemies()
     {

@@ -1,8 +1,8 @@
 # BROTATO 2D · Audio Preview
 
-Vòng Foley mới tái phối 20 mục, có **Bản phối trước** và **Loop rời** ở các cue phù hợp. Unity Studio có thêm lọc nhánh, lưu nhận xét và take nguồn cho bảy tuyệt kỹ. [Kiểm tra phiên này](../../docs/HEXCORE_AUDIO_QUALITY_REPORT.md)
+Vòng Foley mới tái phối 20 mục, có **Bản phối trước** và **Loop rời** ở các cue phù hợp. Unity Studio có thêm lọc nhánh, lưu nhận xét và take nguồn cho bảy tuyệt kỹ. [Kiểm tra phiên này](../HEXCORE_AUDIO_QUALITY_REPORT.md)
 
-Mở [index.html](index.html) bằng Chrome hoặc Edge trong thư mục dự án. Nếu mở theo đường dẫn `file://` không phát được WAV, chạy `python -m http.server 8062` từ thư mục gốc của dự án rồi truy cập [Audio Preview](http://localhost:8062/demos/brotato-audio/). Giữ cấu trúc repo khi chuyển thư mục để link ảnh, GIF và cue cũ vẫn trỏ đúng.
+Mở [index.html](../../../demos/brotato-audio/index.html) bằng Chrome hoặc Edge trong thư mục dự án. Nếu mở theo đường dẫn `file://` không phát được WAV, chạy `python -m http.server 8062` từ thư mục gốc của dự án rồi truy cập [Audio Preview](http://localhost:8062/demos/brotato-audio/). Giữ cấu trúc repo khi chuyển thư mục để link ảnh, GIF và cue cũ vẫn trỏ đúng.
 
 ## Nghe và duyệt
 
@@ -13,7 +13,7 @@ Mở [index.html](index.html) bằng Chrome hoặc Edge trong thư mục dự á
 
 ## Ba phương án nhạc Concept B
 
-Vào **Nhạc nền → Main Menu · Đại chiến sinh tồn**, hoặc mở [mục Main Menu](index.html#cue=138). Mỗi bản có loop 16 ô nhịp và stem trống, bass/hòa âm, giai điệu.
+Vào **Nhạc nền → Main Menu · Đại chiến sinh tồn**, hoặc mở [mục Main Menu](../../../demos/brotato-audio/index.html#cue=138). Mỗi bản có loop 16 ô nhịp và stem trống, bass/hòa âm, giai điệu.
 
 | Bản | BPM | Màu âm và tiết tấu |
 | --- | ---: | --- |

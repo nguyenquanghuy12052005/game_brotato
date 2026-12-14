@@ -1,6 +1,6 @@
 # BROTATO 2D — KẾ HOẠCH THIẾT KẾ VÀ TRIỂN KHAI GIAO DIỆN MENU
 
-> **Tệp đích trong repository:** `docs/HEXCORE_MENU_UI_PLAN.md`  
+> **Tệp đích trong repository:** `docs/ui/HEXCORE_MENU_UI_PLAN.md`  
 > **Trạng thái:** Đã chọn Concept B · Đại chiến sinh tồn và chuyển giao diện vào `Assets/Scenes/MainMenu.unity`. Mở scene rồi nhấn Play để duyệt trong Unity.
 > **Dự án:** Brotato-Game · Unity 2D · Top-down Action Roguelite Survival.  
 > **Tên game:** BROTATO 2D. **HEXCORE** là hệ thống nâng cấp và phát triển sức mạnh trong game, không phải tên game.
@@ -32,7 +32,7 @@ Hai ảnh tham khảo cần được người dùng đính kèm cho Codex hoặc
 
 ### 2.1. Audit bắt buộc trước khi sản xuất
 
-Đọc `AGENTS.md`, `docs/STATE.md`, `docs/ARCHITECTURE.md` và các tài liệu thực tế về menu, hệ Súng, Cận chiến, Pháp sư, HEXCORE, map, wave, nhân vật, quái vật và giấy phép tài nguyên. Nếu đường dẫn khác, tìm đúng file trong repo; không tạo tài liệu hoặc hệ thống trùng lặp.
+Đọc `AGENTS.md`, `docs/project/STATE.md`, `docs/project/ARCHITECTURE.md` và các tài liệu thực tế về menu, hệ Súng, Cận chiến, Pháp sư, HEXCORE, map, wave, nhân vật, quái vật và giấy phép tài nguyên. Nếu đường dẫn khác, tìm đúng file trong repo; không tạo tài liệu hoặc hệ thống trùng lặp.
 
 Đối chiếu `ProjectSettings/ProjectVersion.txt` để sử dụng đúng phiên bản Unity của checkout hiện tại. Plan cũ ghi 6000.3.22f1; báo cáo kỹ năng từng dùng 6000.3.25f1. Không mặc định một phiên bản nếu chưa kiểm tra.
 

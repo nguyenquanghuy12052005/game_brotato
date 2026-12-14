@@ -7,12 +7,12 @@
 - Bản duyệt Unity được giữ khi dựng lại catalog từ demo web. Studio chọn bản đối chiếu có sẵn nếu WAV chỉ dùng cục bộ chưa được phục hồi. Các clip thay trong scene Gameplay thử nghiệm được nạp đè theo ID và pha để giữ nguyên tệp âm gốc.
 
 - Dùng chung catalog và WAV của bản web để kiểm tra âm trong Unity mà không nhân bản thư viện WAV vào Assets. Giữ scene ngoài cấu hình startup và build game.
-- Lấy thời gian hiển thị từ vị trí sample của AudioSource. Chỉ rig Cận chiến chạy timeline sân thử thực. Súng, Pháp sư, quái và Boss ghi rõ khi đang dựng hình theo mốc preview. [Chi tiết](HEXCORE_UNITY_AUDIO_PREVIEW.md)
-- Vòng Foley lưu WAV mới riêng để nghe A/B, giữ take Gun/Mage đọc từ ghi hình runtime và tách nhận xét theo phiên bản. Không dùng một take hit cho bản hụt hoặc số đạn khác. [Phạm vi xác minh](HEXCORE_AUDIO_QUALITY_REPORT.md)
+- Lấy thời gian hiển thị từ vị trí sample của AudioSource. Chỉ rig Cận chiến chạy timeline sân thử thực. Súng, Pháp sư, quái và Boss ghi rõ khi đang dựng hình theo mốc preview. [Chi tiết](../audio/HEXCORE_UNITY_AUDIO_PREVIEW.md)
+- Vòng Foley lưu WAV mới riêng để nghe A/B, giữ take Gun/Mage đọc từ ghi hình runtime và tách nhận xét theo phiên bản. Không dùng một take hit cho bản hụt hoặc số đạn khác. [Phạm vi xác minh](../audio/HEXCORE_AUDIO_QUALITY_REPORT.md)
 
 ## Nhạc nền bốn biome
 
-- Dùng đúng một bản nhạc không lời đã duyệt cho mỗi map ở ID 134–137. Studio tham chiếu cùng MP3 mà game dùng. Mức nhạc map mặc định bằng 0,36 nhân mức âm lượng nhạc đã lưu trong menu. [Bốn nguồn](BROTATO_AUDIO_REVISION_PLAN.md#danh-sách-duyệt)
+- Dùng đúng một bản nhạc không lời đã duyệt cho mỗi map ở ID 134–137. Studio tham chiếu cùng MP3 mà game dùng. Mức nhạc map mặc định bằng 0,36 nhân mức âm lượng nhạc đã lưu trong menu. [Bốn nguồn](../audio/BROTATO_AUDIO_REVISION_PLAN.md#danh-sách-duyệt)
 
 ## MainMenu Unity · Concept B
 
@@ -23,23 +23,23 @@
 
 ## HEXCORE · Đòn bay sau phản hồi Rev2
 
-Hai sóng Basic Kiếm khí ghi điểm bị động theo nhát. Song Ảnh gộp danh sách bia đã trúng của ba làn. Hoành Thiên dùng dải bán kính vừa quét qua. Cả ba giữ quy tắc va chạm trong demo. [Đặc tả v2.1 cập nhật](Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
+Hai sóng Basic Kiếm khí ghi điểm bị động theo nhát. Song Ảnh gộp danh sách bia đã trúng của ba làn. Hoành Thiên dùng dải bán kính vừa quét qua. Cả ba giữ quy tắc va chạm trong demo. [Đặc tả v2.1 cập nhật](../Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
 
 ## HEXCORE · Rev2 và ID nguồn
 
-Mapping trình diễn dùng lại ID pose/asset 09 cho Bá Vương Đao Vực và 12 cho Thiên Kiếm Xuyên Tâm; chuyển 22 từ F1 lên E3 Kiếm khí. Catalog nguồn giữ nguyên để đọc lại các review, prefab và take cũ. Tác động kéo và sát thương tiếp tục giới hạn trong demo. [Đặc tả Rev2](Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
+Mapping trình diễn dùng lại ID pose/asset 09 cho Bá Vương Đao Vực và 12 cho Thiên Kiếm Xuyên Tâm; chuyển 22 từ F1 lên E3 Kiếm khí. Catalog nguồn giữ nguyên để đọc lại các review, prefab và take cũ. Tác động kéo và sát thương tiếp tục giới hạn trong demo. [Đặc tả Rev2](../Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
 
 ## HEXCORE · Mẫu VFX v2.1
 
-Gộp lớp hiệu ứng đã chọn từ mười nguồn PixelFX vào một atlas dùng chung. Lưu source upstream ngoài Assets theo commit và kèm notices. Kiểm tra style bằng render offline khi Unity bị khóa. Cổng duyệt mẫu áp dụng trước khi nhân rộng. [Đặc tả v2.1](Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
+Gộp lớp hiệu ứng đã chọn từ mười nguồn PixelFX vào một atlas dùng chung. Lưu source upstream ngoài Assets theo commit và kèm notices. Kiểm tra style bằng render offline khi Unity bị khóa. Cổng duyệt mẫu áp dụng trước khi nhân rộng. [Đặc tả v2.1](../Melee/HEXCORE_SKILL_VISUAL_POLISH_V2_1.md)
 
 ## HEXCORE · Slot trình diễn v2
 
-Slot P/E/R/F là ánh xạ hiển thị và hành vi demo trên ID nguồn. Giữ ID và timing nguồn để các tham chiếu đến take, audio, prefab và bộ review v1 tiếp tục đọc được. [Đặc tả đã duyệt](Melee/HEXCORE_SKILL_REDESIGN_V2_APPROVED.md)
+Slot P/E/R/F là ánh xạ hiển thị và hành vi demo trên ID nguồn. Giữ ID và timing nguồn để các tham chiếu đến take, audio, prefab và bộ review v1 tiếp tục đọc được. [Đặc tả đã duyệt](../Melee/HEXCORE_SKILL_REDESIGN_V2_APPROVED.md)
 
 ## HEXCORE · Vị trí nguồn và runtime
 
-Runtime, công cụ Editor và asset Unity riêng của Cận chiến nằm trong Assets/Prefabs/Player/Melee/. Scene demo nằm tại Assets/Scenes/HexcoreSkillPreview.unity. Đặt master, tài liệu và bằng chứng review ở docs/Melee/. Giữ GUID và khóa Resources khi tổ chức lại. QA chạy trên project chính bằng phiên bản trong ProjectVersion.txt. [Quy định trong thư mục Cận chiến](../Assets/Prefabs/Player/Melee/AGENTS.md)
+Runtime, công cụ Editor và asset Unity riêng của Cận chiến nằm trong Assets/Prefabs/Player/Melee/. Scene demo nằm tại Assets/Scenes/HexcoreSkillPreview.unity. Đặt master, tài liệu và bằng chứng review ở docs/Melee/. Giữ GUID và khóa Resources khi tổ chức lại. QA chạy trên project chính bằng phiên bản trong ProjectVersion.txt. [Quy định trong thư mục Cận chiến](../Melee/AGENTS.md)
 
 ## HEXCORE · Vị trí khi chơi tự do
 
@@ -55,13 +55,13 @@ Scene review ưu tiên chuỗi pose đúng tổ hợp form–skill–hướng. M
 
 ## HEXCORE catalog preview · 2026-11-18
 
-Keep authored pose clips under the matching form's `HexcorePreview` directory. Use source Animator poses as explicitly labeled Blockout coverage when a skill or combo direction lacks dedicated frames. The review scene owns its timeline, SFX cues, and feedback controls independently of gameplay. See [the production report](Melee/HEXCORE_ASSET_PRODUCTION_REPORT.md).
+Keep authored pose clips under the matching form's `HexcorePreview` directory. Use source Animator poses as explicitly labeled Blockout coverage when a skill or combo direction lacks dedicated frames. The review scene owns its timeline, SFX cues, and feedback controls independently of gameplay. See [the production report](../Melee/HEXCORE_ASSET_PRODUCTION_REPORT.md).
 
 ## HEXCORE Q1 blockout · 2026-11-18
 
-Use a separate preview scene and the original Kiếm sĩ Animator for the Q1 pipeline. Preview four cardinal locomotion directions and stage combat facing east using existing sprite clips, with explicit placeholder labels for dash/recovery and impact. The second Basic combo strike and dedicated Q1 poses require additional art before review for approval. See [the asset audit](Melee/HEXCORE_ASSET_AUDIT.md).
+Use a separate preview scene and the original Kiếm sĩ Animator for the Q1 pipeline. Preview four cardinal locomotion directions and stage combat facing east using existing sprite clips, with explicit placeholder labels for dash/recovery and impact. The second Basic combo strike and dedicated Q1 poses require additional art before review for approval. See [the asset audit](../Melee/HEXCORE_ASSET_AUDIT.md).
 
-Accepted intent unless marked temporary. Actual defects/checks belong in [STATE](STATE.md). Full roadmap remains in [original plan](../ke_hoach_do_an_game_2d_brotato_like.md).
+Accepted intent unless marked temporary. Actual defects/checks belong in [STATE](STATE.md). Full roadmap remains in [original plan](ke_hoach_do_an_game_2d_brotato_like.md).
 
 ## D01 - Simple, scoped implementation
 
@@ -180,12 +180,12 @@ Bản thử nâng cấp mỗi nhánh theo ba lựa chọn độc lập, mỗi l�
 ## M12 - Mage effects follow teammate's art style (2026-11-11)
 
 - Decision: use `origin/huy:Assets/Art` as the visual reference for future mage skill VFX. Match its thin luminous lines, restrained glow, sparse centered composition and stable animation framing while preserving each skill's meaning.
-- Context: user asked for the mage skills to look consistent with a teammate's art. See [ART_STYLE](ART_STYLE.md) for inspected examples and the pinned source commit.
+- Context: user asked for the mage skills to look consistent with a teammate's art. See [ART_STYLE](../visuals/ART_STYLE.md) for inspected examples and the pinned source commit.
 - On the user's later request, the three 8-frame PNGs were replaced by 30-frame restyled exports. Their visual match still needs a Unity Play Mode review.
 
 ## M13 - Level 6 mage branches (2026-11-11)
 
-- Decision: record the user's four level 6 mage branch outcomes and exact supplied damage/status values in [GAME_DESIGN](GAME_DESIGN.md). Fire, Ice, Light and Dark have different combat roles and should have visually distinct effect assets in the established mage style.
+- Decision: record the user's four level 6 mage branch outcomes and exact supplied damage/status values in [GAME_DESIGN](../gameplay/GAME_DESIGN.md). Fire, Ice, Light and Dark have different combat roles and should have visually distinct effect assets in the established mage style.
 - This is design scope only; none of the level 6 behavior, targeting or status systems exists in the current game. Unspecified durations, stacking and trigger details remain open.
 - Superseded Ice visual revision: the earlier three-hit shell concept is replaced by the six-hit Ice rule in M15.
 - Superseded Ice attack revision: the earlier individual shard and three-hit freeze are replaced by the Ice breath in M15. The old shard asset discussion remains historical only.

@@ -227,9 +227,18 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         gameOver = false;
     }
 
+#if UNITY_EDITOR
+    private bool showEditorControls;
+#endif
+
     private void Update()
     {
         if (gameOver) return;
+#if UNITY_EDITOR
+        if (Keyboard.current?.lKey.wasPressedThisFrame == true &&
+            (!liveRunMode || liveGameManager?.IsPlaying == true) && !choosing)
+            showEditorControls = !showEditorControls;
+#endif
         if (choosing || (liveRunMode && liveGameManager != null && !liveGameManager.IsPlaying))
         {
             queuedSkill = -1;
@@ -1050,7 +1059,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
         if (!liveRunMode) DrawTargetMenu();
 #if UNITY_EDITOR
-        if (!DrawEditorResetButton())
+        if (showEditorControls && !DrawEditorResetButton())
         {
             DrawEditorExperienceControls();
             DrawEditorBossButtons();

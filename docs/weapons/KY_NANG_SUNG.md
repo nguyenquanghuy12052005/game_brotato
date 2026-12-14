@@ -1,10 +1,10 @@
 # Chi tiết kỹ năng hệ Súng HEXCORE
 
-Hệ Súng có ba chuyên nhánh **Shotgun**, **SMG** và **Rocket**. Tổng cộng có **22 kỹ năng** gồm 3 bị động chung, 9 lựa chọn Lõi 1, 6 lựa chọn Lõi 2 và 4 chiêu cuối. Mỗi nhánh còn có 3 thẻ nâng cấp cách bắn. Các bảng dưới dùng thông số của mã hiện tại cho sân tiến trình `Gameplay.unity`. [Scene Gameplay](../Assets/Scenes/Gameplay.unity) · [Danh sách kỹ năng](../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs)
+Hệ Súng có ba chuyên nhánh **Shotgun**, **SMG** và **Rocket**. Tổng cộng có **22 kỹ năng** gồm 3 bị động chung, 9 lựa chọn Lõi 1, 6 lựa chọn Lõi 2 và 4 chiêu cuối. Mỗi nhánh còn có 3 thẻ nâng cấp cách bắn. Các bảng dưới dùng thông số của mã hiện tại cho sân tiến trình `Gameplay.unity`. [Scene Gameplay](../../Assets/Scenes/Gameplay.unity) · [Danh sách kỹ năng](../../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs)
 
 ## Điều khiển và mốc mở khóa
 
-Mở `Assets/Scenes/Gameplay.unity` rồi nhấn **Play**. Người chơi bắt đầu với Súng cơ bản, tự bắn theo chuột và di chuyển bằng **WASD**. Tới cấp 4, chọn **Súng** rồi chọn chuyên nhánh. Khi dùng **Q/E** cho kỹ năng cần mục tiêu, trò chơi chọn quái sống gần con trỏ nhất trong bán kính **5 đơn vị Unity** quanh điểm ngắm. Kỹ năng theo hướng và kỹ năng tự cường hóa có thể dùng không cần quái, tùy chiêu. [Điều khiển và thẻ](../Assets/Scripts/Core/CharacterProgressionTest.cs) · [Chọn mục tiêu kỹ năng](../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs)
+Mở `Assets/Scenes/Gameplay.unity` rồi nhấn **Play**. Người chơi bắt đầu với Súng cơ bản, tự bắn theo chuột và di chuyển bằng **WASD**. Tới cấp 4, chọn **Súng** rồi chọn chuyên nhánh. Khi dùng **Q/E** cho kỹ năng cần mục tiêu, trò chơi chọn quái sống gần con trỏ nhất trong bán kính **5 đơn vị Unity** quanh điểm ngắm. Kỹ năng theo hướng và kỹ năng tự cường hóa có thể dùng không cần quái, tùy chiêu. [Điều khiển và thẻ](../../Assets/Scripts/Core/CharacterProgressionTest.cs) · [Chọn mục tiêu kỹ năng](../../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs)
 
 | Cấp | Mở khóa | Hồi chiêu |
 | --- | --- | --- |
@@ -15,11 +15,11 @@ Mở `Assets/Scenes/Gameplay.unity` rồi nhấn **Play**. Người chơi bắt 
 | 28 | **E** chọn 1 trong 2 Lõi 2 của nhánh | 6 giây |
 | 40 | **R** chọn 1 trong 3 thẻ được đưa ra từ nhóm 4 chiêu cuối | Tùy chiêu |
 
-Hồi chiêu Q/E tính từ lần dùng thành công. Cấp tối đa là **50**. Mỗi mốc tăng chỉ số cộng **10% HP tối đa**, **2,5% tốc chạy** và **10% sát thương** trên giá trị gốc. Sau khi chọn chuyên nhánh, chí mạng bắt đầu ở **30%**, tăng **1 điểm phần trăm** mỗi mốc chỉ số tiếp theo và chạm trần **65%**. Một hit chí mạng nhân **×1,5**. Đạn và các nhịp sát thương lõi đi qua cùng hàm tính hệ số theo cấp và chí mạng. [Quy tắc tiến trình](../Assets/Scripts/Core/GameplayProgressionRules.cs) · [Tính sát thương](../Assets/Scripts/Weapon/GunSkills/GunSkillWeapon.cs)
+Hồi chiêu Q/E tính từ lần dùng thành công. Cấp tối đa là **50**. Mỗi mốc tăng chỉ số cộng **10% HP tối đa**, **2,5% tốc chạy** và **10% sát thương** trên giá trị gốc. Sau khi chọn chuyên nhánh, chí mạng bắt đầu ở **30%**, tăng **1 điểm phần trăm** mỗi mốc chỉ số tiếp theo và chạm trần **65%**. Một hit chí mạng nhân **×1,5**. Đạn và các nhịp sát thương lõi đi qua cùng hàm tính hệ số theo cấp và chí mạng. [Quy tắc tiến trình](../../Assets/Scripts/Core/GameplayProgressionRules.cs) · [Tính sát thương](../../Assets/Scripts/Weapon/GunSkills/GunSkillWeapon.cs)
 
 ## Đòn thường và nâng cấp chuyên nhánh
 
-Sát thương trong bảng là giá trị gốc **mỗi viên**, trước hệ số theo cấp và chí mạng. Thời gian bắn dùng giá trị trong runtime của sân Súng. [Nhịp bắn và sát thương](../Assets/Scripts/Weapon/GunSkills/GunSkillWeapon.cs)
+Sát thương trong bảng là giá trị gốc **mỗi viên**, trước hệ số theo cấp và chí mạng. Thời gian bắn dùng giá trị trong runtime của sân Súng. [Nhịp bắn và sát thương](../../Assets/Scripts/Weapon/GunSkills/GunSkillWeapon.cs)
 
 | Súng | Sát thương gốc | Nhịp bắn và số viên bậc 0 |
 | --- | ---: | --- |
@@ -40,7 +40,7 @@ Sát thương trong bảng là giá trị gốc **mỗi viên**, trước hệ s
 | Rocket | **Đẩy lùi** | Mỗi tên lửa trúng đẩy quái còn sống **0,25 đơn vị mỗi bậc**. |
 | Rocket | **Thêm đạn** | Thêm **1 tên lửa mỗi bậc**, từ 1 lên tối đa **6 viên đồng thời**. |
 
-Boss trong sân thử có cờ miễn đẩy lùi thông thường. Đạn của Rocket dùng chung quy tắc xuyên với các nhánh còn lại và cần thẻ **Xuyên thấu** để đi qua nhiều quái. [Xử lý trạng thái quái](../Assets/Scripts/Weapon/GunSkills/GunSkillTargetEffects.cs) · [Xử lý va chạm đạn](../Assets/Scripts/Weapon/GunSkills/GunSkillProjectile.cs)
+Boss trong sân thử có cờ miễn đẩy lùi thông thường. Đạn của Rocket dùng chung quy tắc xuyên với các nhánh còn lại và cần thẻ **Xuyên thấu** để đi qua nhiều quái. [Xử lý trạng thái quái](../../Assets/Scripts/Weapon/GunSkills/GunSkillTargetEffects.cs) · [Xử lý va chạm đạn](../../Assets/Scripts/Weapon/GunSkills/GunSkillProjectile.cs)
 
 ## Ba bị động dùng chung
 
@@ -50,7 +50,7 @@ Boss trong sân thử có cờ miễn đẩy lùi thông thường. Đạn của
 | **Xuyên thấu** | Cho đạn tiếp tục bay qua quái. Mỗi viên chỉ tính một hit trên mỗi quái. Quái đầu nhận toàn bộ sát thương. Từ quái thứ hai, hệ số là **33,33% ở bậc 1**, tăng **10 điểm phần trăm mỗi bậc** đến tối đa **100%**. |
 | **Đạn bung toả** | Khi quái trong scene bị hạ, tung **3 đạn con ở bậc 1**, tăng **1 đạn con mỗi bậc**. Mỗi đạn con có **5 sát thương gốc**, tỏa quanh xác quái và có thể tạo đợt bung mới nếu hạ quái khác. |
 
-Cả ba bị động có thể cùng hoạt động. Khi có cả Đạn nảy và Xuyên thấu, đạn có thể xuyên quái nằm trên đường tới mục tiêu nảy và vẫn giữ quy tắc giảm sát thương từ mục tiêu thứ hai. Đạn con dùng cấu hình cơ bản, nên mỗi viên tự dừng ở quái đầu tiên. [Bậc bị động và sự kiện quái chết](../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs) · [Quy tắc đạn nảy và xuyên](../Assets/Scripts/Weapon/GunSkills/GunSkillProjectile.cs)
+Cả ba bị động có thể cùng hoạt động. Khi có cả Đạn nảy và Xuyên thấu, đạn có thể xuyên quái nằm trên đường tới mục tiêu nảy và vẫn giữ quy tắc giảm sát thương từ mục tiêu thứ hai. Đạn con dùng cấu hình cơ bản, nên mỗi viên tự dừng ở quái đầu tiên. [Bậc bị động và sự kiện quái chết](../../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs) · [Quy tắc đạn nảy và xuyên](../../Assets/Scripts/Weapon/GunSkills/GunSkillProjectile.cs)
 
 ## Lõi 1 dùng phím Q
 
@@ -66,7 +66,7 @@ Cả ba bị động có thể cùng hoạt động. Khi có cả Đạn nảy v
 | Rocket | **Xuyên kích hồi quy** | Gọi quả cầu sét lượn quanh quái đã chọn. Tối đa **8 lần giật**, mỗi lần **5**, cách nhau **0,30 giây** trong cửa sổ **2,4 giây**. |
 | Rocket | **Thiên thương** | Đánh dấu vị trí chân quái lúc tung rồi giáng cột sáng. Vùng tròn bán kính **0,85 đơn vị**, gây **38** sau khoảng **0,31 giây**. Quái di chuyển ra ngoài vùng có thể né. |
 
-[Kích hoạt và thông số Lõi 1](../Assets/Scripts/Weapon/GunSkills/GunLevel11.cs)
+[Kích hoạt và thông số Lõi 1](../../Assets/Scripts/Weapon/GunSkills/GunLevel11.cs)
 
 ## Lõi 2 dùng phím E
 
@@ -79,11 +79,11 @@ Cả ba bị động có thể cùng hoạt động. Khi có cả Đạn nảy v
 | Rocket | **Cổng xuyên kích** | Mở hai cổng theo hướng bắn ở trước và sau quái được chọn trong **2,5 giây**. Tia giữa hai cổng gây **8 mỗi 0,25 giây** lên quái chạm tia. Đạn Xuyên thấu đi vào cổng đúng hướng có thể ra ở cổng kia và bay ngược lại, tối đa một lần mỗi viên. |
 | Rocket | **Mỏ neo xuyên tâm** | Đặt neo và nối sét với quái trong tối đa **2,35 giây**. Khi quái cách neo từ **2,65 đơn vị**, dây đứt, gây **30** lên quái bị neo và choáng **1,25 giây**. Nếu hết hạn khi quái vẫn còn sống trong tầm, neo nổ gây **15** trong bán kính **1,45 đơn vị**. |
 
-Các giá trị Q/E là giá trị gốc của đường chạy tích hợp. `GunSkillTest` có công thức để bậc thẻ tăng sát thương hoặc phạm vi của một số lõi. Trong `Gameplay`, cập nhật bậc hiện đi vào `GunSkillWeapon` cho phát bắn thường. Hai controller Lõi 1 và Lõi 2 chỉ nhận bậc qua hàm `Select` gọi ở sân thử riêng, nên các hệ số riêng của lõi dùng bậc 0 trong luồng Q/E hiện tại. Hệ số sát thương và chí mạng theo cấp vẫn áp dụng. [Đường cấp bậc cho lõi](../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs) · [Xử lý Lõi 2](../Assets/Scripts/Weapon/GunSkills/GunCoreTwo.cs)
+Các giá trị Q/E là giá trị gốc của đường chạy tích hợp. `GunSkillTest` có công thức để bậc thẻ tăng sát thương hoặc phạm vi của một số lõi. Trong `Gameplay`, cập nhật bậc hiện đi vào `GunSkillWeapon` cho phát bắn thường. Hai controller Lõi 1 và Lõi 2 chỉ nhận bậc qua hàm `Select` gọi ở sân thử riêng, nên các hệ số riêng của lõi dùng bậc 0 trong luồng Q/E hiện tại. Hệ số sát thương và chí mạng theo cấp vẫn áp dụng. [Đường cấp bậc cho lõi](../../Assets/Scripts/Weapon/GunSkills/GunSkillTestArena.cs) · [Xử lý Lõi 2](../../Assets/Scripts/Weapon/GunSkills/GunCoreTwo.cs)
 
 ## Bốn chiêu cuối dùng phím R
 
-Với chiêu đặt trên mặt đất, điểm đặt được giới hạn **2–8 đơn vị** tính từ đầu nòng. [Xử lý chiêu cuối](../Assets/Scripts/Weapon/GunSkills/GunHexcoreUltimate.cs) · [Thông số hồi chiêu](../Assets/Scripts/Core/GameplayProgressionRules.cs)
+Với chiêu đặt trên mặt đất, điểm đặt được giới hạn **2–8 đơn vị** tính từ đầu nòng. [Xử lý chiêu cuối](../../Assets/Scripts/Weapon/GunSkills/GunHexcoreUltimate.cs) · [Thông số hồi chiêu](../../Assets/Scripts/Core/GameplayProgressionRules.cs)
 
 | Chiêu cuối | Tác dụng | Hồi chiêu |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Với chiêu đặt trên mặt đất, điểm đặt được giới hạn **2
 
 ## Kiểm tra trong Unity
 
-- **Thử tiến trình và phím Q/E/R.** Mở `Gameplay.unity`, chọn Súng ở cấp 4 rồi dùng nút **Đủ ngưỡng** trong Unity Editor để đến các cấp mở khóa. Dùng bia còn nhiều HP để quan sát đủ nhịp của kỹ năng. Thử **Giáp phản pháo** với chế độ Boss tấn công để kích hoạt luồng chặn. [Scene Gameplay](../Assets/Scenes/Gameplay.unity)
-- **Xem hiệu ứng trực tiếp.** Mở `GunSkillTest.unity` để chọn nhánh, đổi bậc thẻ **0–5**, bật lõi bằng bảng bên phải và dùng **R** tung chiêu cuối. Sân này kích hoạt Lõi 1/Lõi 2 theo điều kiện phát bắn hoặc số lần trúng, còn `Gameplay` kích hoạt qua phím Q/E. [Scene thử Súng](../Assets/Scenes/GunSkillTest.unity) · [Hướng dẫn sân thử](HUONG_DAN_TEST_SUNG.md)
-- **Scene vào build.** `GameScene.unity` dùng `WeaponAim` và prefab đạn thường **10 sát thương**, chu kỳ **0,20 giây** theo cấu hình đã lưu. Để thử cây kỹ năng 50 cấp, mở trực tiếp `Gameplay.unity`. [Scene vào build](../Assets/Scenes/GameScene.unity) · [Build Settings](../ProjectSettings/EditorBuildSettings.asset) · [Prefab đạn](../Assets/Prefabs/Weapon/Bullet.prefab)
+- **Thử tiến trình và phím Q/E/R.** Mở `Gameplay.unity`, chọn Súng ở cấp 4 rồi dùng nút **Đủ ngưỡng** trong Unity Editor để đến các cấp mở khóa. Dùng bia còn nhiều HP để quan sát đủ nhịp của kỹ năng. Thử **Giáp phản pháo** với chế độ Boss tấn công để kích hoạt luồng chặn. [Scene Gameplay](../../Assets/Scenes/Gameplay.unity)
+- **Xem hiệu ứng trực tiếp.** Mở `GunSkillTest.unity` để chọn nhánh, đổi bậc thẻ **0–5**, bật lõi bằng bảng bên phải và dùng **R** tung chiêu cuối. Sân này kích hoạt Lõi 1/Lõi 2 theo điều kiện phát bắn hoặc số lần trúng, còn `Gameplay` kích hoạt qua phím Q/E. [Scene thử Súng](../../Assets/Scenes/GunSkillTest.unity) · [Hướng dẫn sân thử](HUONG_DAN_TEST_SUNG.md)
+- **Scene vào build.** `GameScene.unity` dùng `WeaponAim` và prefab đạn thường **10 sát thương**, chu kỳ **0,20 giây** theo cấu hình đã lưu. Để thử cây kỹ năng 50 cấp, mở trực tiếp `Gameplay.unity`. [Scene vào build](../../Assets/Scenes/GameScene.unity) · [Build Settings](../../ProjectSettings/EditorBuildSettings.asset) · [Prefab đạn](../../Assets/Prefabs/Weapon/Bullet.prefab)
 - **Needs verification.** Thông số được đối chiếu tĩnh với mã, prefab và scene. Phần cần chạy lại gồm cách cộng bậc vào lõi Q/E, phạm vi chặn của Giáp phản pháo và tương tác Đạn nảy với Xuyên thấu. Lượt này chưa chạy Play Mode. Thư mục `Temp` có file khóa Unity khi kiểm tra.

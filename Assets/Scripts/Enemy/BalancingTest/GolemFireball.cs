@@ -11,10 +11,10 @@ namespace BalancingTestEnemies
     public class GolemFireball : MonoBehaviour
     {
         [SerializeField, Min(0.1f)] private float speed = 7f;
-        [SerializeField, Min(1)] private int impactDamage = 25;
-        [SerializeField, Min(1)] private int smallDamage = 12;
+        [SerializeField, Min(1)] private int impactDamage = 23;
+        [SerializeField, Min(1)] private int smallDamage = 11;
         [SerializeField, Min(0.1f)] private float poolDuration = 4f;
-        [SerializeField, Min(1)] private int poolDamage = 8;
+        [SerializeField, Min(1)] private int poolDamage = 7;
         [SerializeField, Min(0.1f)] private float poolTickInterval = 0.6f;
 
         [Tooltip("Sprite cầu lửa nhỏ.")]

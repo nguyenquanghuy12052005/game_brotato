@@ -8,10 +8,10 @@ Kenney Vleugels công bố hai gói dưới CC0 1.0. Bản dùng cho demo tải 
 
 | Gói | Bài đăng và tệp tải | SHA-256 archive | Vai trò |
 | --- | --- | --- | --- |
-| RPG Audio | [Kenney](https://kenney.nl/assets/rpg-audio) · [Bài đăng OpenGameArt](https://opengameart.org/content/50-rpg-sound-effects) · [ZIP](https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip) · [Giấy phép gốc](foley/LICENSE-RPG.txt) | `3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231` | Bước chân, vải, da, gỗ, giấy, kim loại và chuyển động lưỡi |
-| Interface Sounds | [Kenney](https://kenney.nl/assets/interface-sounds) · [Bài đăng OpenGameArt](https://opengameart.org/content/interface-sounds) · [ZIP](https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip) · [Giấy phép gốc](foley/LICENSE-INTERFACE.txt) | `f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232` | Click, thủy tinh và các lớp ngắn cho UI/phép |
+| RPG Audio | [Kenney](https://kenney.nl/assets/rpg-audio) · [Bài đăng OpenGameArt](https://opengameart.org/content/50-rpg-sound-effects) · [ZIP](https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip) · [Giấy phép gốc](../../../demos/brotato-audio/foley/LICENSE-RPG.txt) | `3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231` | Bước chân, vải, da, gỗ, giấy, kim loại và chuyển động lưỡi |
+| Interface Sounds | [Kenney](https://kenney.nl/assets/interface-sounds) · [Bài đăng OpenGameArt](https://opengameart.org/content/interface-sounds) · [ZIP](https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip) · [Giấy phép gốc](../../../demos/brotato-audio/foley/LICENSE-INTERFACE.txt) | `f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232` | Click, thủy tinh và các lớp ngắn cho UI/phép |
 
-Tệp `foley/*.ogg` giữ byte gốc. Tệp `foley/*.wav` là bản giải mã mono 32 kHz để tái dựng. Bản phối cắt khoảng im đầu, chỉnh trọng lượng tần số, thời gian, vị trí và kết hợp vật liệu theo cue. [Danh sách tệp gốc thực sự dùng và SHA-256](used-foley.json) · [Nguồn cụ thể theo mục](INVENTORY.md)
+Tệp `foley/*.ogg` giữ byte gốc. Tệp `foley/*.wav` là bản giải mã mono 32 kHz để tái dựng. Bản phối cắt khoảng im đầu, chỉnh trọng lượng tần số, thời gian, vị trí và kết hợp vật liệu theo cue. [Danh sách tệp gốc thực sự dùng và SHA-256](../../../demos/brotato-audio/used-foley.json) · [Nguồn cụ thể theo mục](INVENTORY.md)
 
 [Impact Sounds](https://kenney.nl/assets/impact-sounds) đã đối chiếu trang CC0. Đường tải trực tiếp trả HTTP 403 trong môi trường làm việc nên gói này không có trong bản phối. Các trang tài nguyên trong kế hoạch cũ là gợi ý tìm thêm. Ledger này xác định chính xác nguồn đã dùng.
 
@@ -21,5 +21,5 @@ Tệp `foley/*.ogg` giữ byte gốc. Tệp `foley/*.wav` là bản giải mã m
 
 - `audio/` chứa bản phối thử do dự án tạo. Trình dựng dùng bộ tạo nhiễu có seed, bộ lọc, mô phỏng dây gảy và cộng hưởng, lập trình nhịp, Foley ở trên cùng các motif và hòa âm mới. Có thể tái tạo bằng `render.py`, `materials.txt` và `cues.txt`. Âm vocal/hiệu ứng môi trường được dựng từ vật liệu đã nêu và tổng hợp, chưa dùng thu tiếng diễn viên hoặc thu môi trường tại hiện trường.
 - Ba bản menu mới, nhạc bốn map, nhạc Boss và nhạc kết quả dùng cấu trúc và motif do demo tạo. Không lấy âm thanh hoặc melody của các game tham khảo. Không gọi dịch vụ AI tạo âm thanh bên ngoài.
-- Thẻ **Cue cũ** tham chiếu WAV Unity của dự án tại đường dẫn đã có, giữ nguyên file nguồn. Một số bản phối tái dùng Foot, Dash, Swing, Wave, Parry, Slam và Confirm ở mức trợ lực, có ghi theo hàng trong kiểm kê. [Hồ sơ Cận chiến](../../docs/Melee/HEXCORE_ASSET_SOURCE_LICENSES.md)
-- Hình Concept B, sprite và GIF lấy từ tài nguyên dự án. GIF dùng làm tham chiếu hình động. [Hồ sơ Concept B](../brotato-main-menu/README.md) · [Nguồn hình Cận chiến](../../docs/Melee/HEXCORE_ASSET_SOURCE_LICENSES.md)
+- Thẻ **Cue cũ** tham chiếu WAV Unity của dự án tại đường dẫn đã có, giữ nguyên file nguồn. Một số bản phối tái dùng Foot, Dash, Swing, Wave, Parry, Slam và Confirm ở mức trợ lực, có ghi theo hàng trong kiểm kê. [Hồ sơ Cận chiến](../../Melee/HEXCORE_ASSET_SOURCE_LICENSES.md)
+- Hình Concept B, sprite và GIF lấy từ tài nguyên dự án. GIF dùng làm tham chiếu hình động. [Hồ sơ Concept B](../../ui/demo/README.md) · [Nguồn hình Cận chiến](../../Melee/HEXCORE_ASSET_SOURCE_LICENSES.md)

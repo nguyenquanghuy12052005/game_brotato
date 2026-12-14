@@ -7,7 +7,7 @@
 
 ## 1. Cơ sở và thứ tự ưu tiên
 
-Đọc `Assets/Prefabs/Player/Melee/AGENTS.md`, AGENTS.md ở Git root và kiểm tra repository hiện tại trước khi sửa. Tài liệu tham chiếu trong `docs/Melee/`:
+Đọc `docs/Melee/AGENTS.md`, AGENTS.md ở Git root và kiểm tra repository hiện tại trước khi sửa. Tài liệu tham chiếu trong `docs/Melee/`:
 
 1. `HEXCORE_SKILL_VISUAL_POLISH_V2_1.md` (REV 2, tài liệu này): ưu tiên cao nhất đối với thay đổi thiết kế v2.1; thay nội dung bản cũ tại cùng đường dẫn.
 2. `HEXCORE_SKILL_REDESIGN_V2_APPROVED.md`: giữ các quy tắc v2.0 không bị thay thế.

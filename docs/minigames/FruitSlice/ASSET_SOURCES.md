@@ -1,6 +1,6 @@
 # FruitSlice — nguồn tài nguyên
 
-Tài nguyên dùng trong scene lấy từ demo Fruit Slice đã duyệt. Xem danh sách các tệp, tác giả và điều khoản sử dụng tại [ASSET_SOURCES.md của demo](../../../../demos/fruit-slice/ASSET_SOURCES.md).
+Tài nguyên dùng trong scene lấy từ demo Fruit Slice đã duyệt. Xem danh sách các tệp, tác giả và điều khoản sử dụng tại [ASSET_SOURCES.md của demo](../../../demos/fruit-slice/ASSET_SOURCES.md).
 
 `Sprites/wood-board.png` là ảnh nền gỗ do người dùng cung cấp. Tác giả gốc và giấy phép chưa được cung cấp. Vệt chém trắng xanh được dựng bằng mã trong `FruitSlice.cs` theo hình tham chiếu do người dùng gửi.
 

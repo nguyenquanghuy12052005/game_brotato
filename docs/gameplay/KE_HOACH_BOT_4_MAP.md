@@ -1,6 +1,6 @@
 # Kế hoạch quái (bot) — 4 map
 
-Nhánh `feature/bot-play`. Đọc kèm: [game_bot.txt](game_bot.txt), [CHARACTER_PREFAB_PLAN](CHARACTER_PREFAB_PLAN.md).
+Nhánh `feature/bot-play`. Đọc kèm: [game_bot.txt](../game_bot.txt), [CHARACTER_PREFAB_PLAN](../visuals/CHARACTER_PREFAB_PLAN.md).
 `[?]` = chưa có thông tin, đang chặn.
 
 ## 1. Mục tiêu

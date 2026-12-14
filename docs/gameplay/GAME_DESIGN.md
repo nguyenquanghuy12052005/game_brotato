@@ -1,12 +1,16 @@
 # Game design: current and planned
 
-Sources: [original plan](../ke_hoach_do_an_game_2d_brotato_like.md), scripts/prefabs/GameScene and explicit conversation decisions. Distinguish current behavior, defective intended behavior and planned scope.
+Sources: [original plan](../project/ke_hoach_do_an_game_2d_brotato_like.md), scripts/prefabs/GameScene and explicit conversation decisions. Distinguish current behavior, defective intended behavior and planned scope.
+
+## Cân bằng BalancingTest
+
+HP và sát thương của quái thường, cung thủ, tinh anh và boss giảm 10%, làm tròn đến đơn vị gần nhất. Với tinh anh, áp dụng mức giảm sau hệ số tinh anh.
 
 ## Minigame trong trận boss BalancingTest
 
 Moon, Inferno và Tundra nhận một trong ba minigame Chém trái cây, Vượt Cổng Gió và Ném dao. Thứ tự được xáo một lần mỗi lượt chạy. Khi boss đang sống và người chơi đã nhặt đủ ba chìa ở map đó, HUD mở nút minigame. Ba lượt tốn lần lượt 10, 20, 30 xu và một chìa mỗi lượt.
 
-Trận chính tạm dừng khi chơi minigame. Mỗi lượt thắng làm boss mất 25% tổng máu của trận đấu. Thua hoặc bấm Esc quay về trận làm giảm tốc chạy 90% trong 3 giây.
+Trận chính tạm dừng khi chơi minigame. Chỉ chơi lại sau khi thua và còn lượt. Thắng lần đầu làm boss mất 25% tổng HP của trận đấu rồi khóa minigame trên map đó. Thua hoặc bấm Esc quay về trận làm giảm tốc chạy 90% trong 3 giây.
 
 ## Ba lõi cuối Cận chiến trong sân thử
 

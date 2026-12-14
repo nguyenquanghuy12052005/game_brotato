@@ -196,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 4000
+  maxHealth: 3600
   maxLives: 3
   experienceReward: 0
   deathDelay: 1.2
@@ -231,7 +231,7 @@ MonoBehaviour:
   attackRange: 1.2
   windupTime: 0.35
   cooldown: 1.5
-  damage: 10
+  damage: 9
 --- !u!114 &3489677897318623556
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -249,7 +249,7 @@ MonoBehaviour:
   coneCooldown: 4
   throwRange: 14
   throwCooldown: 6
-  coneDamage: 40
+  coneDamage: 36
   throwDamage: 25
   healCooldown: 15
   healThreshold: 0.6

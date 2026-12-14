@@ -166,4 +166,4 @@ Lần kiểm tra chỉ đọc ngày 26/11/2026 xác nhận project khai báo Uni
 
 Khi project chính rảnh và có Editor tương thích, chạy `HexcoreSkillPreviewSetup.VerifyExisting` và `HexcoreSkillPreviewSetup.VerifyInteraction` bằng `-executeMethod` hoặc mở scene trong Unity. Chọn 4 form, 8 hướng và so lại các đoạn từ [gallery](HexcoreVisual/index.html), ưu tiên replay, bia, Q1 và ba lõi R rồi kiểm tra 24 kỹ năng. Các MP4/GIF/CSV hiện có được ghi từ các đợt trước và dùng làm mẫu so sánh.
 
-Quy tắc làm việc tiếp tục nằm ở [AGENTS.md](../../Assets/Prefabs/Player/Melee/AGENTS.md). Đợt này chỉ thay tổ chức file, liên kết asset và dọn bản cũ. Các timing, trạng thái artwork và cơ chế kỹ năng giữ như dữ liệu gốc.
+Quy tắc làm việc tiếp tục nằm ở [AGENTS.md](AGENTS.md). Đợt này chỉ thay tổ chức file, liên kết asset và dọn bản cũ. Các timing, trạng thái artwork và cơ chế kỹ năng giữ như dữ liệu gốc.

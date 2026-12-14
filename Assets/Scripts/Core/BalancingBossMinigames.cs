@@ -13,6 +13,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
     private static readonly string[] GameNames = { "Chém trái cây", "Vượt Cổng Gió", "Ném dao" };
     private const int MaxAttempts = 3;
 
+    private readonly HashSet<int> wonMaps = new HashSet<int>();
     private readonly int[] order = { 0, 1, 2 };
     private readonly List<Behaviour> hidden = new List<Behaviour>();
     private readonly List<AudioSource> paused = new List<AudioSource>();
@@ -30,6 +31,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
     private float noticeUntil;
     private string notice;
 
+    private bool WonCurrentMap => wonMaps.Contains(map.CurrentMap);
     private int Cost => (attempts + 1) * 10;
     private int GameIndex => order[map.CurrentMap - (map.TotalMaps - order.Length)];
     private bool IsAssignedMap => map.TotalMaps >= order.Length &&
@@ -102,9 +104,10 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         if (!IsAssignedMap || (waves.IsBossPhase && (boss == null || boss.CurrentHealth <= 0)))
             return;
 
-        if (!pickups.MinigameUnlocked || !waves.IsBossPhase || attempts >= MaxAttempts)
+        if (WonCurrentMap || !pickups.MinigameUnlocked || !waves.IsBossPhase || attempts >= MaxAttempts)
         {
-            string hint = attempts >= MaxAttempts ? "Đã dùng hết lượt minigame"
+            string hint = WonCurrentMap ? "Đã thắng minigame của map này"
+                : attempts >= MaxAttempts ? "Đã dùng hết lượt minigame"
                 : !pickups.MinigameUnlocked ? $"Hạ tinh anh để tìm thêm {pickups.KeysNeededForMinigame} chìa"
                 : "Đủ chìa · Minigame mở khi boss xuất hiện";
             GUI.Box(new Rect(Screen.width - 268, 98, 256, 43), $"{GameNames[GameIndex]}\n{hint}");
@@ -116,7 +119,8 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         var button = new Rect(panel.x + 4, panel.y + 4, panel.width - 8, 26);
         bool enabled = GUI.enabled;
         GUI.enabled = enabled && pickups.Gold >= Cost;
-        bool selected = GUI.Button(button, $"{GameNames[GameIndex]} · 1 chìa + {Cost} xu");
+        string action = attempts == 0 ? GameNames[GameIndex] : "Chơi lại";
+        bool selected = GUI.Button(button, $"{action} · 1 chìa + {Cost} xu");
         GUI.enabled = enabled;
         GUI.Label(new Rect(button.x + 4, button.yMax, button.width, 21), pickups.Gold >= Cost
             ? $"Lượt {attempts + 1}/{MaxAttempts} · Thắng trừ 25% HP boss"
@@ -127,6 +131,10 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
 
     private void Open(EnemyHealth boss)
     {
+        if (!IsAssignedMap || WonCurrentMap || attempts >= MaxAttempts ||
+            !waves.IsBossPhase || boss == null || boss != waves.ActiveBoss || boss.CurrentHealth <= 0)
+            return;
+
         string path = "Assets/Scenes/" + SceneNames[GameIndex] + ".unity";
         if (!Application.CanStreamedLevelBeLoaded(path))
         {
@@ -232,6 +240,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         if (!waitingForResult)
             return;
         waitingForResult = false;
+        if (success) wonMaps.Add(map.CurrentMap);
         StartCoroutine(ReturnToFight(success));
     }
 

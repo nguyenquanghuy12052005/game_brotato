@@ -581,7 +581,7 @@ def visual(n, branch):
     return guide+"player.png"
 
 def plan_rows():
-    plan = (PROJECT/"docs/HEXCORE_AUDIO_SYSTEM_PLAN.md").read_text(encoding="utf-8")
+    plan = (PROJECT/"docs/audio/HEXCORE_AUDIO_SYSTEM_PLAN.md").read_text(encoding="utf-8")
     for line in plan.splitlines():
         if re.match(r"^\| \d+ \| ",line):
             yield [part.strip() for part in line.strip("|").split("|")]

@@ -34,19 +34,19 @@ Catalog Studio định tuyến các cue dùng chung về cùng đường dẫn t
 
 ### Âm thanh trong scene thử nghiệm
 
-`GameplayAudio` nạp clip gốc từ `Resources/GameplayAudio` rồi áp clip đã duyệt trong `Resources/GameplayAudioRevision` theo cùng khóa ID và pha. Các kỹ năng 071 và 105 hiện dùng tuyến thử nghiệm Gameplay. Audio Preview Studio ưu tiên bản đã duyệt ở catalog Unity và giữ bản đối chiếu. [Tiến độ triển khai](BROTATO_AUDIO_REVISION_PLAN.md#tiến-độ-triển-khai)
+`GameplayAudio` nạp clip gốc từ `Resources/GameplayAudio` rồi áp clip đã duyệt trong `Resources/GameplayAudioRevision` theo cùng khóa ID và pha. Các kỹ năng 071 và 105 hiện dùng tuyến thử nghiệm Gameplay. Audio Preview Studio ưu tiên bản đã duyệt ở catalog Unity và giữ bản đối chiếu. [Tiến độ triển khai](../audio/BROTATO_AUDIO_REVISION_PLAN.md#tiến-độ-triển-khai)
 
 ### HEXCORE Cận chiến
 
-Rev2 giữ nguồn pose cũ và đổi slot trong catalog demo. Cùng hai file runtime tiếp tục quản lý pool sprite, bbox chém, tiến trình bay của projectile và các cờ hit theo nhịp/lượt. Tick kéo bia và hit kết thúc của Bá Vương là hai pha độc lập. [Đối chiếu Rev2](Melee/HEXCORE_VISUAL_POLISH_REPORT.md)
+Rev2 giữ nguồn pose cũ và đổi slot trong catalog demo. Cùng hai file runtime tiếp tục quản lý pool sprite, bbox chém, tiến trình bay của projectile và các cờ hit theo nhịp/lượt. Tick kéo bia và hit kết thúc của Bá Vương là hai pha độc lập. [Đối chiếu Rev2](../Melee/HEXCORE_VISUAL_POLISH_REPORT.md)
 
-Các mẫu v2.1 tải một atlas pixel và JSON timing vào pool renderer của MeleeController. P2 quét dải giữa hai bán kính liên tiếp, Chấn Địa dùng tâm đáp, còn Basic Kiếm khí và Nguyệt Nha quét theo biên cong của bán nguyệt. Outline debug dùng hình học va chạm của bản demo. [Phạm vi và bằng chứng](Melee/HEXCORE_VISUAL_POLISH_REPORT.md)
+Các mẫu v2.1 tải một atlas pixel và JSON timing vào pool renderer của MeleeController. P2 quét dải giữa hai bán kính liên tiếp, Chấn Địa dùng tâm đáp, còn Basic Kiếm khí và Nguyệt Nha quét theo biên cong của bán nguyệt. Outline debug dùng hình học va chạm của bản demo. [Phạm vi và bằng chứng](../Melee/HEXCORE_VISUAL_POLISH_REPORT.md)
 
-Trong demo v2, ID nguồn vẫn xác định clip, cue và asset serialize. Lớp preview ánh xạ các ID sang P/E/R/F, giữ lựa chọn từng nhóm và xử lý các mốc đòn thường, nhận đòn, vùng tác động và HP của bia mô phỏng. Ba lõi R dùng timeline nguồn. [Mapping và kiểm thử v2](Melee/HEXCORE_SKILL_REDESIGN_V2_IMPLEMENTATION.md)
+Trong demo v2, ID nguồn vẫn xác định clip, cue và asset serialize. Lớp preview ánh xạ các ID sang P/E/R/F, giữ lựa chọn từng nhóm và xử lý các mốc đòn thường, nhận đòn, vùng tác động và HP của bia mô phỏng. Ba lõi R dùng timeline nguồn. [Mapping và kiểm thử v2](../Melee/HEXCORE_SKILL_REDESIGN_V2_IMPLEMENTATION.md)
 
 Scene nằm tại Assets/Scenes/HexcoreSkillPreview.unity. MeleeController điều phối input, playback và UI. MeleeSkillController.cs chứa catalog 24 kỹ năng và phần thực thi của cùng controller. Một timeline sample Animator hoặc sprite đã gán, đồng bộ pose, điểm neo, VFX, SFX, hit-stop và camera. Tự do dùng Input System và giữ vị trí sau chiêu. Trình diễn hỗ trợ chọn riêng hướng chạy/hướng đánh và xem chuỗi Basic.
 
-Form, pose tám hướng, audio, clip, VFX và Resources riêng nằm trong Melee/. Preview chia sẻ hình bia Brown và material PlayerUnlit với tài nguyên ngoài thư mục. Gameplay chính không phụ thuộc vào code preview. Công cụ Editor VerifyExisting và VerifyInteraction mở scene đã lưu. Tool Movies lấy camera và âm thanh từ playback. [Hiện trạng và vị trí sửa](Melee/HEXCORE_MELEE_CURRENT_STATE.md) | [Gallery](Melee/HexcoreVisual/index.html)
+Form, pose tám hướng, audio, clip, VFX và Resources riêng nằm trong Melee/. Preview chia sẻ hình bia Brown và material PlayerUnlit với tài nguyên ngoài thư mục. Gameplay chính không phụ thuộc vào code preview. Công cụ Editor VerifyExisting và VerifyInteraction mở scene đã lưu. Tool Movies lấy camera và âm thanh từ playback. [Hiện trạng và vị trí sửa](../Melee/HEXCORE_MELEE_CURRENT_STATE.md) | [Gallery](../Melee/HexcoreVisual/index.html)
 
 GameScene contains Main Camera + CameraFollow, Player + PlayerHealth, scene-added WeaponHolder/GunVisual/FirePoint, Enemies with one placed enemy, EnemySpawner, WaveManager and GameManager. Manager references and camera target are explicitly saved. Weapon setup is not fully part of the standalone Player prefab.
 
@@ -103,7 +103,7 @@ No save/load, inventory, pickups, kill count, gun upgrades, enemy variants, fini
 
 ## Sân thử hệ Súng
 
-`GunSkillTest.unity` có `GunSkillTestArena` dựng camera, Player, súng và các bia khi vào Play. Nó dùng lại `WeaponAim` để ngắm chuột. `GunSkillWeapon` phát đạn theo nhánh, còn `GunSkillProjectile` xử lý va chạm với `EnemyHealth` và các hiệu ứng cấp 4. Scene thử nằm ngoài Build Profiles và có hướng dẫn tại [HUONG_DAN_TEST_SUNG.md](HUONG_DAN_TEST_SUNG.md).
+`GunSkillTest.unity` có `GunSkillTestArena` dựng camera, Player, súng và các bia khi vào Play. Nó dùng lại `WeaponAim` để ngắm chuột. `GunSkillWeapon` phát đạn theo nhánh, còn `GunSkillProjectile` xử lý va chạm với `EnemyHealth` và các hiệu ứng cấp 4. Scene thử nằm ngoài Build Profiles và có hướng dẫn tại [HUONG_DAN_TEST_SUNG.md](../weapons/HUONG_DAN_TEST_SUNG.md).
 
 Sân thử lưu ba bậc nâng cấp riêng theo từng nhánh. Mỗi viên đạn giữ cấu hình hiệu ứng của phát bắn. GunSkillTargetEffects áp dụng đẩy lùi, giảm tốc và màu báo trạng thái lên bia trong sân.
 

@@ -1,6 +1,6 @@
 # Audio Preview Studio trong Unity
 
-Mở [AudioPreviewScene](../Assets/Scenes/AudioPreviewScene.unity) trong Unity **6000.3.22f1**, chọn tab **Game** và nhấn Play. Nên dùng Game View 16:9 để thấy cả sân minh họa và bảng thông tin. Giữ thư mục `demos/brotato-audio` trong checkout để Studio lấy được các WAV và bản đối chiếu.
+Mở [AudioPreviewScene](../../Assets/Scenes/AudioPreviewScene.unity) trong Unity **6000.3.22f1**, chọn tab **Game** và nhấn Play. Nên dùng Game View 16:9 để thấy cả sân minh họa và bảng thông tin. Giữ thư mục `demos/brotato-audio` trong checkout để Studio lấy được các WAV và bản đối chiếu.
 
 ## Nghe và duyệt
 
@@ -29,10 +29,10 @@ Mở [AudioPreviewScene](../Assets/Scenes/AudioPreviewScene.unity) trong Unity *
 
 ## Cấu hình và giới hạn
 
-- [Kế hoạch âm thanh](HEXCORE_AUDIO_SYSTEM_PLAN.md) và [catalog web](../demos/brotato-audio/catalog.js) là nguồn dữ liệu. Unity lấy bản sao catalog tại `Assets/Resources/AudioPreview`. Menu **Tools → Brotato → Audio Preview → Xây lại scene và catalog** tạo lại scene và nhập lại danh mục từ web. Scene tái dùng tham chiếu trong các asset gốc.
+- [Kế hoạch âm thanh](HEXCORE_AUDIO_SYSTEM_PLAN.md) và [catalog web](../../demos/brotato-audio/catalog.js) là nguồn dữ liệu. Unity lấy bản sao catalog tại `Assets/Resources/AudioPreview`. Menu **Tools → Brotato → Audio Preview → Xây lại scene và catalog** tạo lại scene và nhập lại danh mục từ web. Scene tái dùng tham chiếu trong các asset gốc.
 - Studio đọc WAV theo yêu cầu từ checkout bằng UnityWebRequest và giữ clip đang dùng. Bản danh mục 146 mục dùng chung 311 bản phối, các stem, mix hụt và đường dẫn cue cũ. Hai AudioSource là nhóm âm lượng tách riêng trong preview. AudioMixer chính thức và tích hợp gameplay thuộc bước sau khi chọn mẫu.
 - Scene là công cụ review trong Unity Editor. Bản build trò chơi không kèm thư viện WAV ngoài Assets qua cấu hình này. Các clip nghe thử chưa được đánh dấu phê duyệt theo mặc định. Khi nghe lớp riêng, stem giữ khoảng lặng trước mốc để so với timeline hình ảnh.
-- Nguồn âm thanh và phạm vi cue được ghi trong [kiểm kê](../demos/brotato-audio/INVENTORY.md) và [hồ sơ giấy phép](../demos/brotato-audio/LICENSES.md).
+- Nguồn âm thanh và phạm vi cue được ghi trong [kiểm kê](demo/INVENTORY.md) và [hồ sơ giấy phép](demo/LICENSES.md).
 
 ## Kiểm tra
 

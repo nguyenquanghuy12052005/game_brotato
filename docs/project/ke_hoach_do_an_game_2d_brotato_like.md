@@ -1299,7 +1299,7 @@ Các chức năng ngoài danh sách này được xem là **Optional Feature** v
 3. Thêm thông báo `WAVE COMPLETE` trong 1–2 giây rồi tự chuyển wave; chốt cách xử lý quái/đạn còn lại trước khi triển khai.
 4. Cân bằng thông số bằng playtest. Chỉ sang nâng cấp súng/Kill Count của Tuần 5 sau khi hệ thống wave ổn định.
 
-Chi tiết bàn giao và vấn đề cập nhật gần nhất: [STATE](docs/STATE.md), [DECISIONS](docs/DECISIONS.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [GAME_DESIGN](docs/GAME_DESIGN.md).
+Chi tiết bàn giao và vấn đề cập nhật gần nhất: [STATE](STATE.md), [DECISIONS](DECISIONS.md), [ARCHITECTURE](ARCHITECTURE.md), [GAME_DESIGN](../gameplay/GAME_DESIGN.md).
 
 ## Cập nhật 18/09/2026 — Sửa combat, độ khó và camera
 
