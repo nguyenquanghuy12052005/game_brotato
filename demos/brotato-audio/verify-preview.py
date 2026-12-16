@@ -79,13 +79,13 @@ for name,digest in sources.items():
 size = sum((ROOT/p).stat().st_size for p in seen)/1024**2
 report = f"""# Kiểm kê Audio Preview
 
-Bản nghe thử ngày 28/11/2026. Đây là tình trạng trước khi duyệt trên máy người nghe. Trạng thái có thể thay đổi theo biến thể trong demo. Ký hiệu `[G/T/A/P]` chỉ nguồn sự kiện trong game, theo [kế hoạch](../../docs/HEXCORE_AUDIO_SYSTEM_PLAN.md).
+Bản nghe thử ngày 28/11/2026. Đây là tình trạng trước khi duyệt trên máy người nghe. Trạng thái có thể thay đổi theo biến thể trong demo. Ký hiệu `[G/T/A/P]` chỉ nguồn sự kiện trong game, theo [kế hoạch](../HEXCORE_AUDIO_SYSTEM_PLAN.md).
 
 **{len(entries)} mục · {variants} bản phối · {stems} stem · {pairs} bản hụt · {comparisons} mục có cue gốc.** Tổng {len(seen)} WAV đang tham chiếu, {size:.1f} MiB. Có {len(sources)} tệp nguồn Foley được liệt kê cho bản phối. Tên cột nguồn bỏ đuôi .ogg/.wav để dễ quét. [Hồ sơ giấy phép](LICENSES.md)
 
 | STT | Mục | Phạm vi | Bản phối | Stem | Bản hụt | Cue cũ | Lớp WAV dự án | Foley CC0 | Duyệt |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- |
 """ + "\n".join(records)+"\n"
-(ROOT/"INVENTORY.md").write_text(report,encoding="utf-8")
+(ROOT.parent.parent/"docs/audio/demo/INVENTORY.md").write_text(report,encoding="utf-8")
 print(f"PASS · {len(entries)} cues, {variants} mixes, {stems} stems, {pairs} miss renders, {comparisons} A/B cues")
 print(f"{len(seen)} WAVs, {size:.1f} MiB, greatest sample {peak}/32767; {len(sources)} source checksums")

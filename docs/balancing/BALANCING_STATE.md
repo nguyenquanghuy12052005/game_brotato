@@ -9,7 +9,7 @@
 - Scene chơi chính `Assets/Scenes/GameScene.unity` có **1 wave x 4 map** Forest/Moon/Inferno/Tundra, mỗi map 30 giây; nghỉ 2 giây giữa map. Tổng thời gian gameplay theo đồng hồ là 120 giây, cộng 6 giây nghỉ nếu chuyển đủ ba lần, chưa tính menu/tải scene. Mỗi map chỉ đổi prefab quái thường theo màu, cùng cấu hình HP 10, tốc độ 2 unit/giây, tối đa 10 con sống và thử spawn mỗi 1,5 giây. Một quái Brown được đặt sẵn ở Forest. Cap 10 là số đang sống, không phải tổng số spawn.
 - Player: 100 HP, tốc độ 5 unit/giây, đạn 10 damage, bắn tự động mỗi 0,2 giây, miễn sát thương 0,75 giây sau hit. Quái cận chiến mới sinh: 10 HP, gây 10 damage/hit; `EnemyGrowth` tăng HP tối đa 2% và damage 1% mỗi giây nó còn sống (tối đa 60 giây). Chuyển map hồi đầy máu. GameScene **không có EXP, lên cấp hay nâng cấp Player**; các hệ đó hiện ở scene thử `Gameplay.unity`/`Magical.unity`.
 - Tỷ lệ ban đầu: HP quái / damage một viên = **1** (một viên trúng giết quái mới sinh); HP Player / damage một hit = **10** nếu không hồi máu; tốc độ quái / Player = **0,4**. Nhịp thử spawn 0,67 lần/giây so với nhịp bắn tối đa 5 viên/giây; đây không phải tỷ lệ kill thực tế vì còn ngắm trượt, thời gian đạn bay, cap sống và quái tăng trưởng.
-- `docs/GAME_DESIGN.md`/`docs/DECISIONS.md` mô tả MVP 3 wave 30/30/45 giây với cap 10/15/30; **không khớp dữ liệu serialized hiện tại**. Khi triển khai cần xác nhận nhóm muốn 1 wave mỗi map hay nhiều wave mỗi map. Giá trị trong Scene là mốc khảo sát hiện tại.
+- `docs/gameplay/GAME_DESIGN.md`/`docs/project/DECISIONS.md` mô tả MVP 3 wave 30/30/45 giây với cap 10/15/30; **không khớp dữ liệu serialized hiện tại**. Khi triển khai cần xác nhận nhóm muốn 1 wave mỗi map hay nhiều wave mỗi map. Giá trị trong Scene là mốc khảo sát hiện tại.
 
 ## Benchmark thị trường
 
@@ -393,7 +393,7 @@ Ngày 2026-12-03 · nhánh `codex/task-04-05-exp-map-integration` · TASK-03B đ
 
 - Đã dùng Unity Editor mở `GameScene.unity` và Save As thành `Assets/Scenes/BalancingTest.unity`; scene gốc không bị sửa. Unity tạo `.meta` riêng.
 - BalancingTest hiện mới là bản clone nền, chưa tích hợp progression hay cấu hình map/wave. Kiểm chứng Edit Mode/Play Mode còn chờ.
-- Thay đổi ngoài phạm vi đang có từ thành viên khác được giữ nguyên, không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+- Thay đổi ngoài phạm vi đang có từ thành viên khác được giữ nguyên, không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md`, `CombatBalance_baseline_skills.csv`.
 
 ### Việc tiếp theo
 
@@ -422,7 +422,7 @@ Ngày 2026-12-03 · branch `codex/task-04-05-exp-map-integration` · TASK-03B v�
 - **Timed Play Mode evidence:** Forest đã chạy đủ ba timer thật, mỗi pha 40.0s; runtime tự chuyển sang Moon. Phase telemetry ghi successful spawns 4/6/7, cap-blocked schedules 12/33/59, kills 0, alive 5/7/8, XP 0, Level 1. Đây là lượt không điều khiển Player và không có aim/movement; không dùng làm kết luận khả năng combat hoặc pacing XP. Chi tiết: `evidence/Task04-05_TimedForest_Run.txt`.
 - **Needs verification:** chưa chơi trọn 8 phút farm + Boss, chưa chạy full timer Moon/Inferno/Tundra, chưa đo XP/level target trong lượt có aim/input, cap pressure dài hạn, pause/resume, quit/restart button trong player-facing flow. Map-flow smoke trước đó gọi trực tiếp advance; Forest timer riêng đã được kiểm thử thật. Boss duration 45s là mục tiêu dữ liệu, không phải thời gian Boss đã chơi.
 - **Build Profiles:** BalancingTest không nằm trong build scene list; restart trong Editor có fallback EditorSceneManager riêng, runtime build vẫn yêu cầu scene được đưa vào Build Profiles.
-- Unity Editor compile gần nhất: `Tundra build success`; Unity MCP tool chưa khả dụng trong phiên. Không sửa GameScene/Gameplay/Magical, Prefab, package hoặc baseline combat. Không stage `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` và CSV chưa commit của thành viên khác.
+- Unity Editor compile gần nhất: `Tundra build success`; Unity MCP tool chưa khả dụng trong phiên. Không sửa GameScene/Gameplay/Magical, Prefab, package hoặc baseline combat. Không stage `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md` và CSV chưa commit của thành viên khác.
 - Regression tương thích: trước thay đổi spawn gating, `CombatRegression` trên `GameScene.unity` gốc PASS 120 checks (`evidence/Task04-05_GameScene_CombatRegression.txt`). Sau thay đổi common `EnemySpawner`, đã chạy lại trên đúng `GameScene.unity`: 120/120 PASS, gồm cap/spawn, timer/intermission/resume, 4 map, Victory, Game Over, restart; không có runtime errors. Log mới `evidence/Task04-05_GameScene_Regression_PostSpawnerGate.txt`. Scene gốc không được lưu/sửa.
 
 ### Files trong phạm vi triển khai
@@ -498,7 +498,7 @@ Phương án tiếp theo: giữ farm/wave dữ liệu và XP; hoàn thiện lự
 - Follow-up inspection confirmed why the live class loop cannot be enabled by wiring the current test manager into BalancingTest: `GunSkillTestArena.Awake()` unconditionally creates a camera, Player and fixed 8-target practice pool; `CharacterProgressionTest.OnPracticeEnemyDied()` awards EXP only to that active practice roster; `MeleeController` simulates its own `freePosition`/dummy HP and is not driven by GameScene's `PlayerController`/`PlayerHealth`. The existing `SetIntegrated*` methods bridge only this test rig.
 - The reference scene `CharacterProgressionTest.unity` and `GameplayCharacterSelectionSetup` copy the practice actor roots into `Gameplay` and disable Gameplay's stock Player; that is a different scene architecture and cannot simply be copied into the GameScene-derived BalancingTest without resolving PlayerHealth/GameManager/EnemySpawner ownership and avoiding duplicate actors.
 - This is an implementation gap in the owned TASK-04 live character integration, not a Boss/Elite dependency. No scene or source was changed during this audit. Avoid claiming the class selection/upgrade loop is integrated. Next implementation must give the existing actor controllers an explicit live Player/enemy binding (preserving their standalone practice mode), and then route the existing `MageExperience`/choice queue to that single owner. Verify this in BalancingTest before declaring PASS.
-- `docs/STATE.md` remains dirty with teammate-owned edits and was not modified.
+- `docs/project/STATE.md` remains dirty with teammate-owned edits and was not modified.
 
 ### TASK-04 micro-task — dynamic selected-player binding API (2026-12-03)
 
@@ -629,7 +629,7 @@ Boss combat/AI/stats/prefab is **OUT OF SCOPE / EXTERNAL DEPENDENCY** and is not
 | Four-map farm / ordinary spawning | BalancingTest serialized 4 maps ×3 farm phases ×40s; full timer evidence totals 480s, with Moon/Inferno Boss phases bypassed only by Editor hooks; ordinary spawn/cap/config telemetry and GameScene regression retained. | **PASS for configured farm timers and sampled ordinary spawn behavior**. Stationary farm run had zero kills/EXP; it is not a survival, victory-rate or level-pacing test. |
 | Restart / regression | GameScene regression 120/120 after selected-player handoff; BalancingTest restart and XP-owner smoke passed. | **PASS** for the listed regression and reset assertions; GameScene result covers its legacy player flow, not BalancingTest's selected-class combat. |
 
-No owned implementation blocker is currently known. Remaining verification is bounded to real-input Q/E/R behavior beyond the Mage/Hỏa path, sustained combat/kill-earned leveling with selected classes, and natural timer-driven class persistence (the farm timer itself has already been timed). These limits do not include Boss combat or require repeating the 480-second timer run unless timer logic changes. Unity MCP was unavailable; Editor Play Mode and Editor logs were used. `docs/STATE.md` has unrelated teammate edits and was left untouched.
+No owned implementation blocker is currently known. Remaining verification is bounded to real-input Q/E/R behavior beyond the Mage/Hỏa path, sustained combat/kill-earned leveling with selected classes, and natural timer-driven class persistence (the farm timer itself has already been timed). These limits do not include Boss combat or require repeating the 480-second timer run unless timer logic changes. Unity MCP was unavailable; Editor Play Mode and Editor logs were used. `docs/project/STATE.md` has unrelated teammate edits and was left untouched.
 
 ### TASK-04 — per-key input attempt
 
@@ -642,7 +642,7 @@ No owned implementation blocker is currently known. Remaining verification is bo
 - TASK-04 owned behavior has focused implementation/evidence for one progression owner, real spawned-enemy EXP, overflow and level cap, level-4 class/branch selection, Q/E/R level gates, queued upgrades and pause, all three selected character paths, map relocation/restart, and Mage/Hỏa Q/E/R input-event acceptance. TASK-05 has serialized 4-map/12-farm-phase configuration, a 480-second timed run, sampled ordinary spawn/cap telemetry and the post-handoff GameScene regression. Evidence distinguishes synthetic setup from live kills/timers.
 - These smokes do not establish a complete uninterrupted eight-minute player run, level-50 pacing from ordinary kills, a natural selected-class transition during the full 120-second Forest, every skill branch's real input/effects, or win rate/survivability. These remain **Needs verification**, not failures or Boss blockers.
 - Boss combat/AI/stats/prefab remains **OUT OF SCOPE / EXTERNAL DEPENDENCY**. Preserve the configured final-phase connection for Moon, Inferno, and Tundra, Forest without Boss, and do not infer a Boss kill or victory. The missing Elite prefab is likewise an asset dependency; no fake prefab or Boss behavior was created.
-- Unity MCP tools were unavailable; Unity 6000.3.25f1 Editor Play Mode and Editor.log supplied the live evidence. `GameScene.unity`, `Gameplay.unity`, `Magical.unity`, gameplay prefabs, combat stats, and teammate-owned dirty files were not changed. `docs/STATE.md` was not edited because it contains teammate changes.
+- Unity MCP tools were unavailable; Unity 6000.3.25f1 Editor Play Mode and Editor.log supplied the live evidence. `GameScene.unity`, `Gameplay.unity`, `Magical.unity`, gameplay prefabs, combat stats, and teammate-owned dirty files were not changed. `docs/project/STATE.md` was not edited because it contains teammate changes.
 
 ### TASK-04 — Mage map persistence via `WaveManager.Update`
 

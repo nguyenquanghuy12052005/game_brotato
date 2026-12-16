@@ -196,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 6000
+  maxHealth: 5400
   maxLives: 4
   experienceReward: 0
   deathDelay: 1.2
@@ -231,7 +231,7 @@ MonoBehaviour:
   attackRange: 1.2
   windupTime: 0.35
   cooldown: 1.5
-  damage: 10
+  damage: 9
 --- !u!114 &3896277464431637514
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -245,7 +245,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BalancingTestEnemies.YetiBossAI
   throwRange: 9
-  snowballDamage: 20
+  snowballDamage: 18
   throwCooldown: 6
   farThrowCooldown: 4
   freezeCooldown: 12

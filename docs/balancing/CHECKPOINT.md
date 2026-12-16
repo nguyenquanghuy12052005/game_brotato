@@ -18,7 +18,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 
 ## Giữ nguyên
 
-- Thay đổi chưa commit của thành viên khác: `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md` và hunk null guard trong `MageCombat.cs`. `docs/STATE.md` có conflict markers sẵn; không ghi đè.
+- Thay đổi chưa commit của thành viên khác: `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/project/STATE.md` và hunk null guard trong `MageCombat.cs`. `docs/project/STATE.md` có conflict markers sẵn; không ghi đè.
 - Unity MCP không khả dụng; dùng Editor/Play Mode trực tiếp. Chưa kiểm chứng khả năng sống sót trước áp lực wave, tỉ lệ thắng, Boss/Elite hoặc tích hợp GameScene.
 
 - Combat Regression GameScene: PASS 120 phép kiểm, ALL CHECKS PASSED; sửa test harness theo 4 map × 1 wave, prefab nâu cụ thể, bỏ quái đã chết đang chờ Destroy và HP hồi khi sang map. Log: `docs/balancing/evidence/CombatRegression_Task03.txt`. Không sửa scene/prefab.
@@ -43,7 +43,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 ### Git
 
 - Nhánh `codex/task-03-combat-balance`; các commit Task03 trước đó vẫn là `8cf3d103` và `0cf88090`.
-- Micro-task 03B.02/03 đã commit: `6c4c3e29` (`test(balance): correct focused moving target measurements`). Không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md` (thay đổi thành viên khác); `CombatBalance_baseline_skills.csv` vẫn là CSV interrupted chưa stage.
+- Micro-task 03B.02/03 đã commit: `6c4c3e29` (`test(balance): correct focused moving target measurements`). Không stage: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md` (thay đổi thành viên khác); `CombatBalance_baseline_skills.csv` vẫn là CSV interrupted chưa stage.
 
 ### TASK-03B continuation checkpoint (2026-12-03)
 
@@ -52,7 +52,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - **03B.06 — PARTIAL:** Animator warning lịch sử truy về `EnemyHealth.Die()` gọi `Animator.Play` khi target pool bị inactive. Đây là vấn đề hoạt ảnh chết của dummy sau lethal hit trong harness. Runner cuối giữ dummy hoạt động và đặt mục tiêu ngoài cụm ở xa; lượt Play Mode cuối có 0 lỗi và không có cảnh báo Animator-inactive, chỉ còn cảnh báo Unity account API. Chưa xác minh timing animation trong gameplay thật.
 - **03B.07 — PASS (checks):** Ctrl+R compile sau thay đổi runner không có lỗi C#. Combat Regression trên đúng `GameScene.unity` PASS 120 checks; lần thử trước trên `CombatBalanceTest` trượt precondition rồi đã chạy lại đúng scene. Mage Regression trên `Magical.unity` PASS, không runtime errors. Log: `evidence/CombatRegression_Task03B.txt`, `evidence/MageRegression_Task03B.txt`.
 - Code test-only và CSV/evidence C đã commit riêng: `b4eff9ff` (`test(balance): measure intermediate and multi-target combat`).
-- Tổng hợp, bảng A/B/C, cảnh báo Animator, limits và filenames ở `evidence/Task03B_ConfigC_MultiTarget_Results.txt`. Không sửa gameplay chính, GameScene, Gameplay, Magical, Prefab, package hoặc thông số serialized. Không stage các thay đổi thành viên khác: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`; interrupted `CombatBalance_baseline_skills.csv` cũng không stage.
+- Tổng hợp, bảng A/B/C, cảnh báo Animator, limits và filenames ở `evidence/Task03B_ConfigC_MultiTarget_Results.txt`. Không sửa gameplay chính, GameScene, Gameplay, Magical, Prefab, package hoặc thông số serialized. Không stage các thay đổi thành viên khác: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md`; interrupted `CombatBalance_baseline_skills.csv` cũng không stage.
 - **Còn Needs verification/BLOCKED trước khi coi TASK-03B trọn vẹn:** group 12 (pool cap 8), survival/incoming damage, né/di chuyển dưới áp lực nhiều quái, nhiều lần thử multi-target, và thời điểm animation trong scene gameplay thật. Không áp dụng config C vào game chính, không chuyển TASK-04.
 
 ### TASK-03B continuation (2026-12-03)
@@ -64,7 +64,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - **03B.07 — PASS / reused evidence:** Ctrl+R compile sau cập nhật runner không có C# error. Reuse `CombatRegression_Task03B.txt` PASS 120 checks và `MageRegression_Task03B.txt` PASS; không chạy lại hai regression trên scene không cô lập vì chỉ đổi Editor runner, và các kết quả đã lưu còn hợp lệ.
 - Summary mới: `evidence/Task03B_Continuation_Results.txt`; BALANCING_STATE.md đã cập nhật.
 - **TASK-03B vẫn chưa hoàn tất về kết luận cân bằng:** group 12 không đo được; survival chỉ một lần, Player không điều khiển né/chạy; HP delta không tách raw incoming damage và heal; animation timing gameplay thật Needs verification. QiSwordsman anomaly đã qua corrected Play Mode 20/20 baseline + 20/20 proposed. Mage Light tiếp tục Needs verification. Chưa chuyển TASK-04.
-- Unity Editor test runner và CSV/evidence đã commit riêng: `90b92511` (`test(balance): add survival and repeated multi-target trials`). Cập nhật BALANCING_STATE.md và CHECKPOINT.md được ghi nhận là micro-task docs riêng. Giữ nguyên thay đổi teammate không stage: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+- Unity Editor test runner và CSV/evidence đã commit riêng: `90b92511` (`test(balance): add survival and repeated multi-target trials`). Cập nhật BALANCING_STATE.md và CHECKPOINT.md được ghi nhận là micro-task docs riêng. Giữ nguyên thay đổi teammate không stage: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/project/STATE.md`, `CombatBalance_baseline_skills.csv`.
 
 ## TASK-04/05 checkpoint 0 — scene clone
 
@@ -137,7 +137,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - `BalancingRunExperience` now applies the existing stat milestones to the live Player in BalancingTest. Level 1 starts with one milestone; Levels 2 and 3 bring Level 4 to 3 milestones, HP 130/130 max, speed multiplier 1.075, damage multiplier 1.300. Editor-only Play Mode smoke PASS; the assertion observed 120 current HP after contact damage, so only Max HP is asserted.
 - XP smoke PASS (reward exactly once, curve/overflow, 6,370 EXP cap); GameScene Combat Regression PASS 120/120 after common projectile path changes, with default bullet exactly 10 damage and no runtime errors. Compile PASS at latest Unity Tundra build (Editor.log line 41600). Evidence files are recorded in BALANCING_STATE.md.
 - Follow-up Play Mode smoke spawned a real `Bullet` through `WeaponAim.Shoot()` and invoked its trigger callback against a 100 HP Brown enemy; the hit reduced HP to 87, verifying 13 damage with the Level 4 multiplier. This verifies the damage path, not physical travel/collision timing. Full evidence: `evidence/Task04-05_StatGrowthSmoke.txt`. No GameScene, Gameplay, Prefab or serialized combat values were saved/changed.
-- Changes belonging to the teammate remain unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, and interrupted `CombatBalance_baseline_skills.csv`.
+- Changes belonging to the teammate remain unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md`, and interrupted `CombatBalance_baseline_skills.csv`.
 - Next active work: implement/reuse the existing class/branch and level-choice flows against live enemies/player without importing practice dummy creation; then focused verification for class choice, upgrade queue and pause/resume. TASK-04 remains INCOMPLETE, TASK-05 farm remains verified for existing scope, Boss remains external.
 
 ## TASK-04 micro-task — restart resets progression growth (2026-12-03)
@@ -167,7 +167,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Reviewed scene setup and runtime APIs after the Melee adapter smoke. The practice scene can supply the existing choice UI and controller roots, but the test controllers currently own practice actors/targets. Gun arena creates its own camera/player/pool; progression XP filtering uses those practice targets; Melee owns preview movement and HP. BalancingTest's GameScene Player/spawner are not bound to them.
 - Do not copy the roots into BalancingTest and call that integrated: `GameplayCharacterSelectionSetup` is designed for Gameplay and disables its stock Player. BalancingTest needs an explicit live actor/roster seam while preserving practice mode and the single `MageExperience` owner.
 - TASK-04 remains incomplete and this integration gap is actionable within TASK-04A/B, not an external Boss dependency. Do not mark class selection, upgrades, skills, or pause/resume as PASS until an actual BalancingTest run proves them.
-- Melee adapter compatibility implementation/evidence is committed as `379762dc`. No other changes made by this audit. Teammate-owned dirty `docs/STATE.md` remains untouched.
+- Melee adapter compatibility implementation/evidence is committed as `379762dc`. No other changes made by this audit. Teammate-owned dirty `docs/project/STATE.md` remains untouched.
 
 ## TASK-04 continuation checkpoint — selected-player binding API
 
@@ -225,7 +225,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - XP was synthetic to open Level 4 selection. This verifies selection applies the Mage multiplier and resumes the existing choice flow; it does **not** verify multiplier application to real kill-earned XP or measured level pacing.
 - Editor-only test hook and evidence committed as `29bc065a` (`test(balance): verify mage experience bonus`). No scene/prefab/runtime gameplay values changed or saved.
 - Update: older TASK-04 entries that list Mage bonus as wholly unverified are superseded for selection-to-multiplier application only. Real enemy XP multiplication remains **Needs verification**.
-- Current dirty teammate-owned files remain unstaged: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/STATE.md`, and `evidence/CombatBalance_baseline_skills.csv`.
+- Current dirty teammate-owned files remain unstaged: `Assets/Scripts/Weapon/MageCombat.cs`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `docs/project/STATE.md`, and `evidence/CombatBalance_baseline_skills.csv`.
 - Next focused work: verify Melee lifesteal, then selected-character map persistence/restart and timer pause/resume. Reuse the committed 480s farm and 120-check GameScene regression unless relevant logic changes.
 
 ### TASK-04 micro-task — Mage kill-earned EXP multiplier (2026-12-03)
@@ -306,7 +306,7 @@ Ngày cập nhật: 2026-12-03. Nhánh `codex/task-03-combat-balance`; chưa mer
 - Remaining verification: real input-to-Q/E/R mapping and effects beyond Mage/Hỏa, sustained kill-earned progression/survivability with each selected class, and natural timer-driven handoff. The 480-second timer data remains reusable because no timer code changed.
 - A separate per-key desktop input attempt on Mage/Hỏa did not yield an unambiguous cooldown/effect observation; it is recorded as **Needs verification**, not a gameplay failure: `evidence/Task04-05_KeyboardInput_Attempt.txt`.
 - Latest owned commit: `e33a140c test(balance): verify Mage QER casts in Play Mode`. Branch: `codex/task-04-05-exp-map-integration`.
-- Unrelated teammate working-tree files remain untouched and unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/STATE.md`, `CombatBalance_baseline_skills.csv`.
+- Unrelated teammate working-tree files remain untouched and unstaged: `MageCombat.cs`, `packages-lock.json`, `ProjectVersion.txt`, `docs/project/STATE.md`, `CombatBalance_baseline_skills.csv`.
 
 ## TASK-04 micro-task — Mage Q/E/R Input System event route (2026-12-03)
 

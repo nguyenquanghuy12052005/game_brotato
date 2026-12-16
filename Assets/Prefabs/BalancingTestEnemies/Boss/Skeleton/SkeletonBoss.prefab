@@ -196,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89398c3928fa5754d90582f4231585f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 3000
+  maxHealth: 2700
   maxLives: 2
   experienceReward: 0
   deathDelay: 1.2
@@ -231,7 +231,7 @@ MonoBehaviour:
   attackRange: 1.2
   windupTime: 0.35
   cooldown: 1.5
-  damage: 10
+  damage: 9
 --- !u!114 &4526338723311533632
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247,9 +247,9 @@ MonoBehaviour:
   approachRange: 4
   spinRadius: 2.2
   roarRadius: 3
-  dashDamage: 20
-  spinDamage: 30
-  roarDamage: 35
+  dashDamage: 18
+  spinDamage: 27
+  roarDamage: 32
   dashCooldown: 8
   spinCooldown: 10
   roarCooldown: 14
@@ -260,5 +260,5 @@ MonoBehaviour:
   dashVfx: {fileID: 21300000, guid: c27e6260a8b24b75ba55c11b20435a41, type: 3}
   vfxDuration: 0.5
   meleeRange: 1.4
-  meleeDamage: 25
+  meleeDamage: 23
   meleeCooldown: 1.6

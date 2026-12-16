@@ -1,5 +1,7 @@
 # Hiện trạng hệ Cận chiến HEXCORE sau refactor
 
+Các thẻ Cận chiến của `CharacterProgressionTest` tải 24 icon kỹ năng và ba ảnh chuyên nhánh từ `Resources/MeleeSelectionIcons`. Tên ảnh khớp tên hiện trên thẻ. Bị động và Chiêu cuối dùng bộ ảnh chung giữa ba nhánh, còn Lõi 1 (Q) và Lõi 2 (E) dùng ảnh tương ứng với từng nhánh.
+
 Giai đoạn 1–2 v2.1 có bộ mẫu Basic bốn form, P2, Huyết Ấn, Chấn Địa Trảm và Nguyệt Nha Trảm để duyệt phong cách. [Hình và kết quả kiểm thử mẫu](HEXCORE_VISUAL_POLISH_REPORT.md). [Đặc tả v2.1](HEXCORE_SKILL_VISUAL_POLISH_V2_1.md).
 
 Phần phân bổ kỹ năng và mô phỏng mới nhất nằm trong [báo cáo triển khai v2](HEXCORE_SKILL_REDESIGN_V2_IMPLEMENTATION.md). Các bảng tra legacy bên dưới mô tả mã nguồn, clip và vị trí asset v1 để đối chiếu.
@@ -164,4 +166,4 @@ Lần kiểm tra chỉ đọc ngày 26/11/2026 xác nhận project khai báo Uni
 
 Khi project chính rảnh và có Editor tương thích, chạy `HexcoreSkillPreviewSetup.VerifyExisting` và `HexcoreSkillPreviewSetup.VerifyInteraction` bằng `-executeMethod` hoặc mở scene trong Unity. Chọn 4 form, 8 hướng và so lại các đoạn từ [gallery](HexcoreVisual/index.html), ưu tiên replay, bia, Q1 và ba lõi R rồi kiểm tra 24 kỹ năng. Các MP4/GIF/CSV hiện có được ghi từ các đợt trước và dùng làm mẫu so sánh.
 
-Quy tắc làm việc tiếp tục nằm ở [AGENTS.md](../../Assets/Prefabs/Player/Melee/AGENTS.md). Đợt này chỉ thay tổ chức file, liên kết asset và dọn bản cũ. Các timing, trạng thái artwork và cơ chế kỹ năng giữ như dữ liệu gốc.
+Quy tắc làm việc tiếp tục nằm ở [AGENTS.md](AGENTS.md). Đợt này chỉ thay tổ chức file, liên kết asset và dọn bản cũ. Các timing, trạng thái artwork và cơ chế kỹ năng giữ như dữ liệu gốc.
