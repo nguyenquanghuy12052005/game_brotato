@@ -102,10 +102,12 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private Vector3 ClampFreePosition(Vector3 position)
     {
+        if (!IsFiniteVector(position)) return lastValidFreePosition;
         if (!Integrated || swordsman == null ||
             !swordsman.TryGetComponent(out BalancingMapBoundary boundary)) return position;
         Vector2 inside = boundary.ClampActor(position);
-        return new Vector3(inside.x, inside.y, position.z);
+        Vector3 result = new(inside.x, inside.y, position.z);
+        return IsFiniteVector(result) ? result : lastValidFreePosition;
     }
     internal Vector3 IntegratedGround => (actor != null ? FreeCharacterPosition : FreeSpawn) + TrainingFloor;
     internal Transform IntegratedPlayerTransform => swordsman != null ? swordsman.transform : transform;
@@ -163,6 +165,7 @@ public sealed partial class MeleeController : MonoBehaviour
             trainingTargets[i] = enemy != null ? new PreviewTarget
             {
                 LiveEnemy = enemy,
+                Hitbox = enemy.GetComponent<Collider2D>(),
                 Renderer = enemy.GetComponentInChildren<SpriteRenderer>(),
                 ResistsPull = targetEffects != null && targetEffects.IgnorePush
             } : null;
@@ -180,6 +183,8 @@ public sealed partial class MeleeController : MonoBehaviour
     internal void SetIntegratedMapPosition(Vector3 position)
     {
         if (!Integrated) return;
+        if (!IsFiniteVector(position)) return;
+        lastValidFreePosition = position;
         freePosition = position;
         castOrigin = position;
         freeVelocity = Vector3.zero;
@@ -219,7 +224,8 @@ public sealed partial class MeleeController : MonoBehaviour
         if (Mouse.current == null) return;
         Vector2 mouse = Mouse.current.position.ReadValue();
         Vector3 screen = new Vector3(mouse.x, mouse.y, Mathf.Abs(previewCamera.transform.position.z - IntegratedGround.z));
-        Vector2 delta = previewCamera.ScreenToWorldPoint(screen) - IntegratedGround;
+        Vector2 delta = previewCamera.ScreenToWorldPoint(screen) - FreeCharacterPosition;
+        if (!IsFiniteVector(delta)) return;
         if (delta.sqrMagnitude <= .01f) return;
         SetIntegratedAim(delta);
         practiceAimDistance = Mathf.Clamp(delta.magnitude, 1.2f, 5.8f);
@@ -227,6 +233,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private void SetIntegratedAim(Vector2 delta)
     {
+        if (!IsFiniteVector(delta)) return;
         if (delta.sqrMagnitude < .0001f) delta = DirectionVector(aim);
         aim = (Mathf.RoundToInt(Mathf.Atan2(delta.x, delta.y) / (Mathf.PI / 4f)) + 8) % 8;
         integratedAim = delta.normalized;
@@ -263,11 +270,12 @@ public sealed partial class MeleeController : MonoBehaviour
     {
         if (IntegratedHealth == 0) return;
         Vector3 origin = IntegratedGround;
-        PreviewTarget target = NearestTarget(origin, Vector3.zero, false);
+        PreviewTarget target = NearestTarget(FreeCharacterPosition, Vector3.zero, false);
         if (target == null) return;
-        Vector2 delta = target.Ground - origin;
+        Vector2 delta = target.AimCenter - FreeCharacterPosition;
+        Vector2 reachDelta = target.ImpactPoint(origin) - origin;
         float reach = formIndex == 3 && StyleReady ? BasicWaveLaunchOffset + BasicWaveRange : BasicMeleeRange;
-        if (delta.sqrMagnitude > reach * reach) return;
+        if (reachDelta.sqrMagnitude > reach * reach) return;
 
         SetIntegratedAim(delta);
         if (!HasCombo(aim) && (aim & 1) != 0) UseClosestCardinalPose();
@@ -536,6 +544,9 @@ public sealed partial class MeleeController : MonoBehaviour
     [SerializeField] private bool startInFreeMode = true;
     [Tooltip("Tốc độ di chuyển cơ bản của nhân vật trong chế độ tự do và gameplay tích hợp")]
     [SerializeField, Min(.1f)] private float freeMoveSpeed = 3.6f;
+    private float CurrentMoveSpeed => freeMoveSpeed *
+        (Integrated ? GameplayProgressionRules.MeleeMoveSpeedMultiplier : 1f) *
+        (Integrated && integratedCoreStats != null ? integratedCoreStats.MoveSpeedMultiplier : 1f);
 
     private static readonly Vector3 FreeSpawn = new(-1.4f, .667f);
     private const float FreeTurnDuration = .10f;
@@ -543,6 +554,7 @@ public sealed partial class MeleeController : MonoBehaviour
     private FreeAction afterTurn;
     private bool freeMode, freeCasting;
     private Vector3 freePosition, castOrigin, freeVelocity, cameraFollow, cameraFollowVelocity;
+    private Vector3 lastValidFreePosition = FreeSpawn;
     private float locomotionTime, freeTurn;
     private int turnFrom;
     public bool InFreePlay => freeMode;
@@ -601,6 +613,7 @@ public sealed partial class MeleeController : MonoBehaviour
     {
         freeCasting = false;
         freePosition = FreeSpawn;
+        lastValidFreePosition = FreeSpawn;
         afterTurn = FreeAction.None;
         freeVelocity = cameraFollow = cameraFollowVelocity = Vector3.zero;
         locomotionTime = freeTurn = 0;
@@ -620,6 +633,16 @@ public sealed partial class MeleeController : MonoBehaviour
     // Xử lý input WASD/phím tắt, tự động đánh (Integrated), di chuyển, làm mượt tốc độ và bám camera
     private void UpdateFreePlay(float delta)
     {
+        if (!IsFiniteFloat(delta) || delta <= 0f)
+            return;
+        if (!IsFiniteVector(freePosition)) freePosition = lastValidFreePosition;
+        if (!IsFiniteVector(castOrigin)) castOrigin = freePosition;
+        if (!IsFiniteVector(freeVelocity)) freeVelocity = Vector3.zero;
+        if (!IsFiniteFloat(clock))
+        {
+            clock = 0f;
+            freeCasting = basicCasting = false;
+        }
         var keyboard = Keyboard.current;
         if (!Integrated && keyboard?.rKey.wasPressedThisFrame == true)
         {
@@ -684,8 +707,7 @@ public sealed partial class MeleeController : MonoBehaviour
                 {
                     if (previewV2 && skillIndex == 23 && projectileLocked)
                     {
-                        float moveSpeed = freeMoveSpeed * (Integrated && integratedCoreStats != null
-                            ? integratedCoreStats.MoveSpeedMultiplier : 1f);
+                        float moveSpeed = CurrentMoveSpeed;
                         freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed * (integratedPlayerHealth != null ? integratedPlayerHealth.CombatMoveMultiplier : 1f),
                             delta * moveSpeed * 12);
                         castOrigin = ClampFreePosition(castOrigin + freeVelocity * delta);
@@ -703,8 +725,7 @@ public sealed partial class MeleeController : MonoBehaviour
             else if (Integrated || !basicCasting)
             {
                 bool wasMoving = freeVelocity.sqrMagnitude > .025f;
-                float moveSpeed = freeMoveSpeed * (Integrated && integratedCoreStats != null
-                    ? integratedCoreStats.MoveSpeedMultiplier : 1f);
+                float moveSpeed = CurrentMoveSpeed;
                 freeVelocity = Vector3.MoveTowards(freeVelocity, (Vector3)move * moveSpeed * (integratedPlayerHealth != null ? integratedPlayerHealth.CombatMoveMultiplier : 1f), delta * moveSpeed * 12);
                 freePosition = ClampFreePosition(freePosition + freeVelocity * delta);
                 if (previewV2 && wasMoving != (freeVelocity.sqrMagnitude > .025f)) locomotionTime = 0;
@@ -713,10 +734,27 @@ public sealed partial class MeleeController : MonoBehaviour
             }
         }
 
-        cameraFollow = Vector3.SmoothDamp(cameraFollow, FreeCharacterPosition - FreeSpawn,
+        Vector3 characterPosition = FreeCharacterPosition;
+        if (IsFiniteVector(characterPosition)) lastValidFreePosition = characterPosition;
+        Vector3 followTarget = lastValidFreePosition - FreeSpawn;
+        if (!IsFiniteVector(cameraFollow) || !IsFiniteVector(cameraFollowVelocity))
+        {
+            cameraFollow = followTarget;
+            cameraFollowVelocity = Vector3.zero;
+        }
+        cameraFollow = Vector3.SmoothDamp(cameraFollow, followTarget,
             ref cameraFollowVelocity, .12f, Mathf.Infinity, delta);
+        if (!IsFiniteVector(cameraFollow) || !IsFiniteVector(cameraFollowVelocity))
+        {
+            cameraFollow = followTarget;
+            cameraFollowVelocity = Vector3.zero;
+        }
         RenderFreePlay();
     }
+
+    private static bool IsFiniteFloat(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    private static bool IsFiniteVector(Vector3 value) =>
+        IsFiniteFloat(value.x) && IsFiniteFloat(value.y) && IsFiniteFloat(value.z);
 
     private static int Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
 
@@ -737,12 +775,14 @@ public sealed partial class MeleeController : MonoBehaviour
             else if (freeTurn > 0) ShowTurn(turnFrom, aim, 1 - freeTurn / FreeTurnDuration);
             else ShowLocomotion(running, locomotionTime, previewV2 && running ? locomotionDirection : aim);
         }
+        if (!IsFiniteVector(coreCameraShake)) coreCameraShake = Vector3.zero;
+        if (!IsFiniteVector(cameraFollow)) cameraFollow = Vector3.zero;
         if (Integrated)
         {
             Vector3 center = FreeSpawn + cameraFollow;
             previewCamera.transform.position = new Vector3(center.x, center.y, cameraRest.z) + coreCameraShake;
         }
-        else previewCamera.transform.position += cameraFollow + PracticeFramingOffset + coreCameraShake;
+        else previewCamera.transform.position = cameraRest + cameraFollow + PracticeFramingOffset + coreCameraShake;
         FinishTrainingDraw();
     }
 

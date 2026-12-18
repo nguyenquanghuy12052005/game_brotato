@@ -91,6 +91,9 @@ internal static class GameplayProgressionRules
         (>= 16 and <= 18) or (>= 20 and <= 22) or (>= 25 and <= 27) or 29 or
         (>= 31 and <= 33) or (>= 35 and <= 36) or (>= 38 and <= 39) or (>= 40 and <= MaxLevel);
 
+    // Hệ số riêng của Cận chiến khi tích hợp vào lượt chơi.
+    internal const float MeleeDamageMultiplier = 1.20f;
+    internal const float MeleeMoveSpeedMultiplier = 1.15f;
     // Mỗi lõi nâng cấp chuyên nhánh trong Gameplay tăng tối đa năm bậc.
     internal const int MaxBranchUpgradeRank = 5;
     // Hệ số cộng dồn theo bậc trên đòn đánh thường của Cận chiến (sát thương, tốc đánh, tầm đánh).

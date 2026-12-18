@@ -475,7 +475,8 @@ public sealed partial class MeleeController
             return;
         }
         Vector3 displacement = SkillDisplacement(time);
-        swordsman.transform.position += displacement;
+        if (!IsFiniteVector(displacement)) displacement = Vector3.zero;
+        swordsman.transform.position = ClampFreePosition(swordsman.transform.position + displacement);
         if (skillIndex != 0 && !freeMode)
         {
             float followY = Mathf.Sign(displacement.y) * Mathf.Max(0, Mathf.Abs(displacement.y) - .7f);
@@ -1909,6 +1910,7 @@ public sealed partial class MeleeController
     {
         public SpriteRenderer Renderer;
         public EnemyHealth LiveEnemy;
+        public Collider2D Hitbox;
         private float previewHp;
         public float Hp
         {
@@ -1920,6 +1922,13 @@ public sealed partial class MeleeController
         public bool ResistsPull;
         public int HitMask, LastPassive;
         public Vector3 Ground => LiveEnemy != null ? LiveEnemy.transform.position : Renderer.transform.position - DummyLift;
+
+        // Hướng ngắm theo tâm thân thật, kể cả prefab có pivot ở chân hoặc collider lệch.
+        public Vector3 AimCenter => Hitbox != null && Hitbox.enabled
+            ? Hitbox.transform.TransformPoint(Hitbox.offset) : Ground;
+
+        public Vector3 ImpactPoint(Vector3 source) => Hitbox != null && Hitbox.enabled
+            ? (Vector3)Hitbox.ClosestPoint(source) : Ground;
 
         public void Shift(Vector3 amount)
         {
@@ -1962,6 +1971,26 @@ public sealed partial class MeleeController
                     Mathf.Abs(Vector2.Dot(offset, new Vector2(-Forward.y, Forward.x))) <= Width,
                 _ => offset.sqrMagnitude <= Length * Length && along >= offset.magnitude * Mathf.Cos(Width * Mathf.Deg2Rad)
             };
+        }
+
+        // Quái lớn có collider lệch khỏi pivot ở chân. Vùng tròn xét điểm gần tâm đánh nhất
+        // trên collider để phần thân chạm vùng vẫn nhận sát thương.
+        public bool Hits(PreviewTarget target)
+        {
+            Collider2D hitbox = target.Hitbox;
+            if (target.LiveEnemy == null || hitbox == null) return Contains(target.Ground);
+            if (!hitbox.enabled || !hitbox.gameObject.activeInHierarchy) return false;
+            if (Shape == AreaShape.Circle)
+                return (hitbox.ClosestPoint(Origin) - (Vector2)Origin).sqrMagnitude <= Length * Length;
+            if (Contains(hitbox.ClosestPoint(Origin))) return true;
+            // Với vùng hướng, thử điểm tiếp xúc gần trục ở các đoạn dọc đường đánh.
+            const int steps = 8;
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector3 axisPoint = Origin + Forward * (Length * i / steps);
+                if (Contains(hitbox.ClosestPoint(axisPoint))) return true;
+            }
+            return false;
         }
     }
 
@@ -2114,15 +2143,16 @@ public sealed partial class MeleeController
         {
             int strike = basicResolved++;
             Vector3 root = ActorPosition + TrainingFloor;
-            if (StyleReady && formIndex == 3)
+            bool launchesWave = StyleReady && formIndex == 3;
+            if (launchesWave)
             {
                 float release = BasicContactFrame(formIndex, count, strike) * AttackDuration / count;
                 StartStyleBasicWave(strike, time - release);
-                continue;
+                if (!Integrated) continue;
             }
             PreviewArea region = formIndex == 3 && strike == 1
                 ? Lane(root, root + AimVector * (2.35f * BasicReachMultiplier), .60f) : Fan(root, AimVector, BasicMeleeRange, 61);
-            if (StyleReady)
+            if (StyleReady && !launchesWave)
             {
                 region = StyleBasicArea(root, strike, out string cut);
                 var blade = MeasuredAnchors();
@@ -2133,6 +2163,10 @@ public sealed partial class MeleeController
                 EmitStyle(cut, anchor, direction, formIndex == 2 ? .27f : .20f,
                     region.Length / .405f, mirror: strike == 1);
             }
+            // Trong lượt chơi, mỗi nhát thường trúng mọi mục tiêu sống trong bán kính đánh.
+            if (Integrated)
+                region = Circle(root, formIndex == 3 && StyleReady
+                    ? BasicWaveLaunchOffset + BasicWaveRange : BasicMeleeRange);
             bool connected = HitTargets(region, CombatBalanceTrialSettings.MeleeBasicDamage * BranchBasicMultiplier(0), styleImpact: StyleReady) > 0;
             if (connected)
             {
@@ -2215,9 +2249,9 @@ public sealed partial class MeleeController
         int count = 0;
         foreach (var target in trainingTargets)
         {
-            if (target == null || target.Hp <= 0 || (target.HitMask & mask) != 0 || !area.Contains(target.Ground)) continue;
+            if (target == null || target.Hp <= 0 || (target.HitMask & mask) != 0 || !area.Hits(target)) continue;
             ApplyTrainingDamage(target, damage * (execute && target.Hp <= 35 ? 1.6f : 1), audioCue);
-            if (styleImpact) EmitStyle("hit_spark", target.Ground, AimVector, .25f, 1.20f);
+            if (styleImpact) EmitStyle("hit_spark", target.ImpactPoint(area.Origin), AimVector, .25f, 1.20f);
             target.HitMask |= mask;
             target.FlashUntil = practiceTime + .24f;
             target.StaggerUntil = practiceTime + stagger;
@@ -2238,7 +2272,7 @@ public sealed partial class MeleeController
         foreach (var target in trainingTargets)
         {
             if (target == null || target.Hp <= 0) continue;
-            Vector3 delta = target.Ground - point;
+            Vector3 delta = target.AimCenter - point;
             float distance = delta.sqrMagnitude;
             if (distance > range || forwardOnly && Vector3.Dot(direction, delta) <= 0) continue;
             if (preferBoss && Vector3.Dot(direction, delta) < delta.magnitude * .57f) continue;
@@ -2329,7 +2363,7 @@ public sealed partial class MeleeController
             {
                 int count = 0;
                 foreach (var target in trainingTargets)
-                    if (target != null && target.Hp > 0 && region.Contains(target.Ground) && count < markedTargets.Length)
+                    if (target != null && target.Hp > 0 && region.Hits(target) && count < markedTargets.Length)
                         markedTargets[count++] = target;
             }
             int burstCount = 0;
@@ -2451,7 +2485,7 @@ public sealed partial class MeleeController
                         {
                             foreach (var target in trainingTargets)
                             {
-                                if (target == null || target.Hp <= 0 || target.ResistsPull || !pull.Contains(target.Ground)) continue;
+                                if (target == null || target.Hp <= 0 || target.ResistsPull || !pull.Hits(target)) continue;
                                 Vector3 inward = center - target.Ground;
                                 float step = Mathf.Max(0, inward.magnitude - PullStop);
                                 target.Shift(inward.normalized * Mathf.Min(step, stepTime * 7.6f));
@@ -2649,7 +2683,7 @@ public sealed partial class MeleeController
         if (!scrubbing)
             foreach (var target in trainingTargets)
             {
-                if (target == null || target.Hp <= 0 || (target.HitMask & mask) != 0 || !area.Contains(target.Ground)) continue;
+                if (target == null || target.Hp <= 0 || (target.HitMask & mask) != 0 || !area.Hits(target)) continue;
                 target.HitMask |= mask;
                 target.DaggerUntil = practiceTime + .50f;
                 ApplyStyleContact(target, 18, direction);
@@ -3144,7 +3178,8 @@ public sealed partial class MeleeController
             if (!wave.Active) continue;
             float age = Mathf.Clamp01((practiceTime - wave.Start) / BasicWaveDuration);
             Vector3 current = wave.Origin + wave.Forward * (age * BasicWaveRange);
-            if (!scrubbing)
+            // Gameplay đã áp sát thương theo vòng tại mốc chém, tránh trúng lần hai khi sóng bay.
+            if (!scrubbing && !Integrated)
             {
                 Vector3 side = new(-wave.Forward.y, wave.Forward.x);
                 float step = Vector3.Dot(current - wave.Previous, wave.Forward);
@@ -3211,6 +3246,7 @@ public sealed partial class MeleeController
     // Áp sát thương (có nhân hệ số chỉ số và kích hoạt hút máu khi chạy Integrated) lên EnemyHealth thật hoặc HP bia mô phỏng
     private void ApplyTrainingDamage(PreviewTarget target, float damage, int audioCue = 0)
     {
+        if (Integrated) damage *= GameplayProgressionRules.MeleeDamageMultiplier;
         int appliedDamage = Mathf.RoundToInt(damage);
         if (Integrated && integratedCoreStats != null) appliedDamage = integratedCoreStats.ScaleCoreDamage(appliedDamage);
         if (target.LiveEnemy != null)

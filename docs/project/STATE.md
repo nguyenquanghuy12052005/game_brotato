@@ -1,5 +1,19 @@
 # Current project state
 
+- Điều chỉnh hướng ngắm Cận chiến tích hợp theo tâm collider của mục tiêu và vị trí nhân vật khi ngắm chuột. Kiểm tra tầm tự đánh theo điểm gần nhất trên collider. Roslyn biên dịch qua. **Needs verification** kiểm tra hướng thực tế trong Play Mode.
+
+- Sửa kiểm tra vùng trúng của Cận chiến trong lượt chơi để dùng collider quái thật. Boss có pivot ở chân và collider lệch lên; vùng tròn nay xét điểm gần tâm đánh nhất trên collider. Tia va chạm của vùng dùng điểm tiếp xúc. Biên dịch Roslyn qua. **Needs verification** kiểm tra trực tiếp Boss trong BalancingTest ở Play Mode.
+
+## Cân bằng Cận chiến
+
+- Cận chiến trong lượt chơi tích hợp nhận hệ số sát thương 1,20 và tốc chạy 1,15. Các hệ số nằm trong `GameplayProgressionRules`, áp dụng cả đòn thường và kỹ năng qua đường tính sát thương chung.
+- Mỗi nhát đánh thường trong lượt chơi gây sát thương lên mọi quái sống trong bán kính đánh quanh nhân vật. Sóng Basic Kiếm khí vẫn hiển thị và không gây thêm hit khi bay.
+- Bản preview độc lập giữ thông số cũ. Không đổi HP Boss, hồi chiêu, vùng đánh hoặc quy tắc hút máu.
+- **Needs verification** Kiểm tra cảm giác di chuyển và thời gian hạ Boss trong BalancingTest ở Play Mode.
+- Đã thêm kiểm tra giá trị hữu hạn cho vị trí và camera Cận chiến, bỏ bước cập nhật khi delta không hợp lệ và phục hồi vận tốc camera khi gặp NaN. Biên dịch Roslyn qua. **Needs verification** Tái hiện lỗi camera trong Play Mode để xác nhận nguyên nhân và kết quả.
+- Đã sửa phép tính offset collider tại biên map để tránh phụ thuộc bounds physics của frame trước, kiểm tra giá trị hữu hạn khi kẹp vị trí và khi ngắm. Roslyn biên dịch qua. **Needs verification** Chạy lại Kiếm khí ở Moon trong BalancingTest.
+- Kiểm tra ngoài Unity trên assembly vừa biên dịch đã qua 2.560 mẫu kẹp biên, 3 đầu vào NaN/Infinity, 24 timeline và 38.400 mẫu dịch chuyển của 4 form, 8 hướng. Thêm công cụ `Tools/Brotato/Check Melee Movement Bounds` kiểm tra collider prefab trong Editor. **Needs verification** Chạy công cụ và Play Mode trong Editor đang mở. Kết nối điều khiển cửa sổ Unity bị timeout và không khôi phục được cửa sổ.
+
 ## Icon thẻ Cận chiến · 2026-12-12
 
 - Bốn lượt chọn Bị động, Lõi 1 (Q), Lõi 2 (E) và Chiêu cuối (R) dùng 24 ảnh kỹ năng từ ZIP. Bước chọn chuyên nhánh có ảnh Sát thủ, Đao sĩ và Kiếm khí. Icon lấy theo tên hiển thị của kỹ năng trong catalog, kể cả hai kỹ năng đổi tên ở Rev2. [Tài nguyên Unity](../../Assets/Prefabs/Player/Melee/Resources/MeleeSelectionIcons)
