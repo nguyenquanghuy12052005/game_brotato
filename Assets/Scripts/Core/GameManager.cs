@@ -268,7 +268,7 @@ public class GameManager : MonoBehaviour
     private static void ReturnToLobby()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene("Assets/Scenes/MainMenu.unity");
+        SceneManager.LoadScene("Assets/Scenes/Main/MainMenu.unity");
     }
 
     // ======================== UI Debug (OnGUI Fallback) ========================

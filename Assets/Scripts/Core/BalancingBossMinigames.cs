@@ -149,7 +149,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
             !waves.IsBossPhase || boss == null || boss != waves.ActiveBoss || boss.CurrentHealth <= 0)
             return;
 
-        string path = "Assets/Scenes/" + SceneNames[GameIndex] + ".unity";
+        string path = "Assets/Scenes/Minigames/" + SceneNames[GameIndex] + ".unity";
         if (!Application.CanStreamedLevelBeLoaded(path))
         {
             ShowNotice("Chưa tải được minigame");
