@@ -1,9 +1,14 @@
 using UnityEngine;
 
+// Quản lý việc nhận EXP khi hạ quái và cộng chỉ số (HP, tốc chạy, sát thương) theo mốc cấp trong BalancingTest.
+// Gắn lên object Player có sẵn PlayerHealth.
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PlayerHealth))]
 public sealed class BalancingRunExperience : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector & Trạng thái Runtime ========================
+    [Header("Tham chiếu hệ thống")]
+    [Tooltip("Spawner quản lý quái của lượt chơi hiện tại để chỉ tính EXP từ quái hợp lệ.")]
     [SerializeField] private EnemySpawner enemySpawner;
     private MageExperience experience;
     private PlayerHealth playerHealth;
@@ -19,12 +24,14 @@ public sealed class BalancingRunExperience : MonoBehaviour
     public MageExperience Experience => experience;
     public int StatLevels => statLevels;
 
+    // ======================== Unity Lifecycle ========================
     private void Awake()
     {
         playerHealth = GetComponent<PlayerHealth>();
         playerMovement = GetComponent<PlayerController>();
         weaponAim = GetComponentInChildren<WeaponAim>(true);
         experience = GetComponent<MageExperience>();
+        // NOTE: Tự gắn MageExperience nếu prefab chưa có sẵn để luôn đảm bảo có bộ đếm cấp và đường cong EXP.
         if (experience == null) experience = gameObject.AddComponent<MageExperience>();
         experience.ConfigureCurve(GameplayProgressionRules.LiveFirstLevelXp,
             GameplayProgressionRules.LiveXpIncreasePerLevel, GameplayProgressionRules.MaxLevel);
@@ -49,6 +56,8 @@ public sealed class BalancingRunExperience : MonoBehaviour
         if (experience != null) experience.LevelReached -= OnLevelReached;
     }
 
+    // ======================== Xử lý EXP & Tăng chỉ số ========================
+    // Cộng EXP khi quái thuộc enemySpawner bị tiêu diệt; ưu tiên giá trị thưởng riêng nếu >= 0, ngược lại tính theo MaxHealth.
     private void OnEnemyDefeated(EnemyHealth enemy)
     {
         if (enemySpawner == null || !enemySpawner.OwnsEnemy(enemy) ||
@@ -66,6 +75,7 @@ public sealed class BalancingRunExperience : MonoBehaviour
                   $"({experience.CurrentExperience}/{experience.ExperienceToNextLevel}).", this);
     }
 
+    // Tăng mốc chỉ số và áp dụng phần thưởng mỗi khi đạt đến cấp mới hợp lệ.
     private void OnLevelReached(int level)
     {
         if (GameplayProgressionRules.GivesStats(level))
@@ -77,10 +87,12 @@ public sealed class BalancingRunExperience : MonoBehaviour
         Debug.Log($"[Progression] đạt cấp {level} · mốc chỉ số {statLevels}.", this);
     }
 
+    // Tính và cập nhật lượng HP cộng thêm, hệ số tốc độ di chuyển và sát thương vũ khí theo số mốc chỉ số đã đạt.
     private void ApplyStatGrowth()
     {
         if (playerHealth != null)
         {
+            // NOTE: Trừ đi appliedHealthBonus để lấy lại HP gốc, tránh cộng dồn theo cấp số nhân mỗi lần lên cấp.
             int baseHealth = Mathf.Max(1, playerHealth.MaxHealth - appliedHealthBonus);
             int targetHealthBonus = Mathf.RoundToInt(baseHealth * GameplayProgressionRules.HealthPerStatLevel * statLevels);
             int gainedHealth = targetHealthBonus - appliedHealthBonus;
@@ -97,6 +109,8 @@ public sealed class BalancingRunExperience : MonoBehaviour
             weaponAim.SetProgressionDamageMultiplier(1f + GameplayProgressionRules.DamagePerStatLevel * statLevels);
     }
 
+    // ======================== Giao diện HUD (OnGUI) ========================
+    // Vẽ khung hiển thị cấp độ, thanh tiến trình EXP và tổng EXP đã nhận ở góc trên màn hình.
     private void OnGUI()
     {
         if (experience == null) return;

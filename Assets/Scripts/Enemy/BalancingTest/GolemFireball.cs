@@ -4,27 +4,38 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Cầu lửa Golem ném ra. Bay tới đích rồi vỡ thành các cầu nhỏ bắn toả ra,
-    /// đồng thời để lại hố dung nham gây sát thương trong vài giây.
-    /// </summary>
+    // Cầu lửa lớn do boss Lava Golem ném ra: bay tới đích (hoặc trúng Player giữa đường) rồi nổ,
+    // tách thành 6 cầu lửa nhỏ toả tròn và để lại một hố dung nham gần Player. Gắn động lên GameObject GolemFireball.
     public class GolemFireball : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
+        [Header("Cấu hình cầu lửa & hố dung nham")]
+        [Tooltip("Tốc độ bay của cầu lửa lớn (unit/giây).")]
         [SerializeField, Min(0.1f)] private float speed = 7f;
+        [Tooltip("Sát thương gây ra khi cầu lửa lớn nổ trúng Player.")]
         [SerializeField, Min(1)] private int impactDamage = 23;
+        [Tooltip("Sát thương của mỗi cầu lửa nhỏ bắn toả ra khi nổ.")]
         [SerializeField, Min(1)] private int smallDamage = 11;
+        [Tooltip("Thời gian tồn tại của hố dung nham trước khi nguội (giây).")]
         [SerializeField, Min(0.1f)] private float poolDuration = 4f;
+        [Tooltip("Sát thương mỗi nhịp khi Player đứng trong hố dung nham.")]
         [SerializeField, Min(1)] private int poolDamage = 7;
+        [Tooltip("Khoảng thời gian giữa hai lần gây sát thương của hố dung nham (giây).")]
         [SerializeField, Min(0.1f)] private float poolTickInterval = 0.6f;
 
+        [Header("Hiệu ứng mảnh vỡ & hố dung nham")]
         [Tooltip("Sprite cầu lửa nhỏ.")]
         [SerializeField] private Sprite smallBallSprite;
         [Tooltip("Sprite hố dung nham.")]
         [SerializeField] private Sprite poolSprite;
 
+        // ======================== Trạng thái Runtime ========================
         private Vector2 destination;
         private bool launched;
 
+        // ======================== API khởi tạo & Unity Lifecycle ========================
+
+        // Kích hoạt cầu lửa bay tới toạ độ đích với sprite mảnh vỡ và hố dung nham được truyền vào.
         public void Launch(Vector2 target, Sprite smallBall, Sprite pool)
         {
             destination = target;
@@ -33,6 +44,7 @@ namespace BalancingTestEnemies
             launched = true;
         }
 
+        // Di chuyển cầu lửa mỗi frame và kiểm tra va chạm sớm với Player hoặc đã tới đích.
         private void Update()
         {
             if (!launched) return;
@@ -40,8 +52,8 @@ namespace BalancingTestEnemies
             Vector2 position = transform.position;
             Vector2 toTarget = destination - position;
 
-            // Trúng Player giữa đường thì nổ ngay tại đó — cầu lớn gây sát thương
-            // lần đầu, cầu nhỏ toả ra gây sát thương tiếp nếu trúng.
+            // NOTE: Trúng Player giữa đường thì nổ ngay tại chỗ (cầu lớn gây impactDamage,
+            // sau đó các cầu nhỏ toả ra vẫn có thể gây sát thương tiếp).
             PlayerHealth player = FindPlayer();
             if (player != null &&
                 Vector2.Distance(position, player.transform.position) <= 0.9f)
@@ -61,7 +73,9 @@ namespace BalancingTestEnemies
             transform.position = position + toTarget.normalized * (speed * Time.deltaTime);
         }
 
-        // Nổ: gây sát thương tại điểm nổ, bắn 6 cầu nhỏ, để lại hố gần Player.
+        // ======================== Xử lý nổ & sinh cầu nhỏ / hố dung nham ========================
+
+        // Xử lý nổ tại vị trí hiện tại: gây sát thương vùng gần, bắn 6 cầu nhỏ và đặt hố dung nham.
         private IEnumerator Shatter()
         {
             launched = false;
@@ -82,7 +96,7 @@ namespace BalancingTestEnemies
 
             SpawnPool(player);
 
-            // Ẩn quả to, các mảnh con tự lo phần còn lại.
+            // NOTE: Chỉ ẩn sprite rồi đợi 0.4s mới Destroy để coroutine hoàn tất nhịp nổ gọn gàng.
             var renderer = GetComponent<SpriteRenderer>();
             if (renderer != null) renderer.enabled = false;
 
@@ -90,6 +104,7 @@ namespace BalancingTestEnemies
             Destroy(gameObject);
         }
 
+        // Tạo một cầu lửa nhỏ bay theo hướng direction.
         private void SpawnSmallBall(Vector2 direction)
         {
             var go = new GameObject("Fireball_Small");
@@ -104,7 +119,8 @@ namespace BalancingTestEnemies
             ball.Setup(direction, smallDamage);
         }
 
-        // Hố là bẫy gần Player, không phải sát thương tự động dưới chân.
+        // Thử tối đa 24 vị trí quanh Player (cách 2.5-4 unit) để đặt hố dung nham ở nơi trống hợp lệ.
+        // NOTE: Không đặt thẳng dưới chân Player để hố đóng vai trò bẫy né được thay vì sát thương ép buộc.
         private void SpawnPool(PlayerHealth player)
         {
             if (player == null) return;
@@ -147,6 +163,9 @@ namespace BalancingTestEnemies
             pool.Setup(poolDuration, poolDamage, poolTickInterval);
         }
 
+        // ======================== Helpers ========================
+
+        // Tìm Player qua component PlayerHealth thay vì tag (do Player đang Untagged).
         private static PlayerHealth FindPlayer()
         {
             PlayerHealth found = FindFirstObjectByType<PlayerHealth>();

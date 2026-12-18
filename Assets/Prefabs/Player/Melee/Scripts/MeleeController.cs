@@ -2,17 +2,29 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Điều khiển trung tâm của hệ Cận chiến HEXCORE: quản lý vòng đời scene, playback/preview trong HexcoreSkillPreview và chế độ chiến đấu tích hợp trong BalancingTest.
+// Gắn lên GameObject điều phối cận chiến chính; phối hợp với các partial class trong MeleeSkillController.cs và MeleeController.AudioStudio.cs.
 public sealed partial class MeleeController : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector & Tham chiếu Scene ========================
     #region Scene and preview playback
 
+    [Header("Tham chiếu Scene và Preview")]
+    [Tooltip("Animator của nhân vật Kiếm Sĩ cơ bản (form 0)")]
     [SerializeField] private Animator swordsman;
+    [Tooltip("SpriteRenderer của bia tập gốc dùng làm mẫu hiển thị và nhân bản")]
     [SerializeField] private SpriteRenderer dummy;
+    [Tooltip("Camera chính dùng cho khung hình preview và gameplay tích hợp")]
     [SerializeField] private Camera previewCamera;
+    [Tooltip("LineRenderer vẽ tia va chạm (impact) ở chế độ preview gốc")]
     [SerializeField] private LineRenderer impact;
+    [Tooltip("LineRenderer vẽ vệt chém kiếm (sword trail) ở chế độ preview gốc")]
     [SerializeField] private LineRenderer swordTrail;
+    [Tooltip("LineRenderer vẽ bụi chân khi lướt/đáp ở chế độ preview gốc")]
     [SerializeField] private LineRenderer dust;
+    [Tooltip("Bộ 12 sprite đánh thường hướng Đông (East) của Kiếm Sĩ cơ bản")]
     [SerializeField] private Sprite[] basicEast;
+    [Tooltip("Bộ 12 sprite chiêu Q1 lướt hướng Đông (East) của Kiếm Sĩ cơ bản")]
     [SerializeField] private Sprite[] q1East;
 
     public enum Preview { Idle, Run, Turn, Basic, Q1, Chain }
@@ -48,6 +60,9 @@ public sealed partial class MeleeController : MonoBehaviour
     public float Elapsed => clock;
     public Sprite CurrentSprite => actor != null ? actor.sprite : null;
 
+    // ======================== Tích hợp Gameplay & Combat ========================
+    [Header("Tích hợp Gameplay")]
+    [Tooltip("Bật khi chạy trong scene chiến đấu thật (BalancingTest); tắt khi chạy ở scene Preview độc lập")]
     [SerializeField] private bool integrated;
     internal bool Integrated { get => integrated; set => integrated = value; }
     private CharacterProgressionTest integratedCoreStats;
@@ -68,6 +83,7 @@ public sealed partial class MeleeController : MonoBehaviour
     private Vector2 integratedAim;
     private float nextIntegratedDamage;
 
+    // Chuyển đổi chuyên nhánh (0: Sát thủ, 1: Đao sĩ, 2: Kiếm khí) khi chạy gameplay tích hợp
     internal void ConfigureIntegratedBranch(int choice)
     {
         branch = choice + 1;
@@ -102,6 +118,7 @@ public sealed partial class MeleeController : MonoBehaviour
         ? actor.bounds
         : new Bounds(IntegratedGround, new Vector3(0.8f, 1f, 0f));
 
+    // Gắn tag Player, PlayerHealth và CircleCollider2D cho nhân vật khi vào chế độ tích hợp
     internal PlayerHealth EnableLivePlayerHealth()
     {
         if (!Integrated) return null;
@@ -120,6 +137,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     internal void SetIntegratedTargets(EnemyHealth[] enemies) => BindIntegratedTargets(enemies, preserveCombat: false);
 
+    // Đồng bộ danh sách EnemyHealth đang sống vào mảng trainingTargets; giữ lại trạng thái hit/đẩy lùi nếu preserveCombat = true
     internal void BindIntegratedTargets(EnemyHealth[] enemies, bool preserveCombat)
     {
         Dictionary<EnemyHealth, PreviewTarget> previous = null;
@@ -175,11 +193,13 @@ public sealed partial class MeleeController : MonoBehaviour
         if (swordsman != null) swordsman.transform.position = position;
     }
 
+    // NOTE: Ánh xạ slot HUD gameplay (0: Q/AOE -> nhóm 1, 1: E/Bổ trợ -> nhóm 3, 2: R/Lõi -> nhóm 2) sang chỉ số nhóm của catalog preview.
     private static int IntegratedSkillGroup(int slot) => slot switch { 0 => 1, 1 => 3, 2 => 2, _ => 0 };
 
     internal string IntegratedSkillDisplayName(int slot, int choice) =>
         PreviewV2DisplayName(IntegratedSkillGroup(slot), branch, choice);
 
+    // Kích hoạt kỹ năng cận chiến theo slot HUD và lựa chọn nhánh; trả về true nếu bắt đầu thi triển thành công
     internal bool UseIntegratedSkill(int slot, int choice)
     {
         if (!freeMode || freeCasting || IntegratedHealth == 0) return false;
@@ -193,6 +213,7 @@ public sealed partial class MeleeController : MonoBehaviour
         return freeCasting;
     }
 
+    // Cập nhật hướng ngắm 8 hướng và vector chuẩn hóa theo vị trí con trỏ chuột trên màn hình
     private void UpdateIntegratedAim()
     {
         if (Mouse.current == null) return;
@@ -237,6 +258,7 @@ public sealed partial class MeleeController : MonoBehaviour
     private float BasicMeleeRange => BasicMeleeReach * BasicReachMultiplier;
     private float BasicWaveRange => BasicWaveTravel * BasicReachMultiplier;
 
+    // Tự động tung đòn đánh thường khi có mục tiêu nằm trong tầm đánh cận chiến hoặc tầm phóng kiếm khí
     private void TryAutoBasic()
     {
         if (IntegratedHealth == 0) return;
@@ -259,6 +281,7 @@ public sealed partial class MeleeController : MonoBehaviour
         integratedAimDirection = aim;
     }
 
+    // ======================== Unity Lifecycle & Vòng lặp Playback ========================
     private void Start()
     {
         actor = swordsman.GetComponent<SpriteRenderer>();
@@ -288,6 +311,7 @@ public sealed partial class MeleeController : MonoBehaviour
         RestartPlayback();
     }
 
+    // Đặt lại bộ đếm thời gian, âm thanh, trạng thái kỹ năng và vẽ lại frame đầu tiên
     private void RestartPlayback()
     {
         clock = 0;
@@ -326,11 +350,14 @@ public sealed partial class MeleeController : MonoBehaviour
             HasDirection(0, direction);
     }
 
+    // Cập nhật đồng hồ animation/free-play ở cuối frame để đồng bộ vị trí nhân vật và camera
     private void LateUpdate()
     {
         if (AudioStudio) return;
+        // NOTE: Trong gameplay tích hợp, dừng toàn bộ cập nhật cận chiến khi game đang pause (timeScale == 0).
         if (Integrated && Time.timeScale == 0f) return;
         UpdatePreviewViewport();
+        // NOTE: Giới hạn delta tối đa 0.05s để tránh nhảy cóc frame hoặc bỏ sót mốc va chạm khi bị giật khung hình.
         if (!paused) practiceTime += Mathf.Min(Time.unscaledDeltaTime, .05f) * (halfSpeed ? .5f : 1);
         if (freeMode)
         {
@@ -347,6 +374,7 @@ public sealed partial class MeleeController : MonoBehaviour
         Render();
     }
 
+    // Điều phối vẽ trạng thái hiện tại theo chế độ Tự do, V2 Preview hoặc Trình diễn gốc
     private void Render()
     {
         if (freeMode)
@@ -420,6 +448,7 @@ public sealed partial class MeleeController : MonoBehaviour
         return Mathf.SmoothStep(0, DashDistance, Mathf.InverseLerp(3 * FrameTime, 9 * FrameTime, time));
     }
 
+    // Phát chuỗi đòn đánh thường 12 frame hướng Đông của form Kiếm Sĩ gốc và vẽ vệt kiếm cơ bản
     private void Basic(float time)
     {
         if (time >= AttackDuration)
@@ -437,6 +466,7 @@ public sealed partial class MeleeController : MonoBehaviour
         if (frame == 7) DrawTrail(new Vector2(158, 115), new Vector2(199, 103), new Vector2(148, 131));
     }
 
+    // Phát kỹ năng Q1 lướt hướng Đông gốc kèm bụi chân, hitstop và rung camera tại frame va chạm
     private void Skill(float time)
     {
         int frame = FrameAt(time);
@@ -469,6 +499,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private int FrameAt(float time) => Mathf.Clamp(Mathf.FloorToInt(time / FrameTime), 0, 11);
 
+    // NOTE: Quy đổi tọa độ pixel (gốc trên-trái trên canvas 256x256, PPU 120) sang độ lệch world space quanh tâm sprite.
     private Vector3 Anchor(Vector2 topLeftPixels)
     {
         return swordsman.transform.position + new Vector3(topLeftPixels.x - 128, 128 - topLeftPixels.y) / 120;
@@ -497,9 +528,13 @@ public sealed partial class MeleeController : MonoBehaviour
 
     #endregion
 
+    // ======================== Chế độ Tự do (Free Play) & Input ========================
     #region Free play and input
 
+    [Header("Chế độ Tự do (Free Play)")]
+    [Tooltip("Tự động vào chế độ di chuyển tự do ngay khi Start")]
     [SerializeField] private bool startInFreeMode = true;
+    [Tooltip("Tốc độ di chuyển cơ bản của nhân vật trong chế độ tự do và gameplay tích hợp")]
     [SerializeField, Min(.1f)] private float freeMoveSpeed = 3.6f;
 
     private static readonly Vector3 FreeSpawn = new(-1.4f, .667f);
@@ -582,6 +617,7 @@ public sealed partial class MeleeController : MonoBehaviour
         freeTurn = FreeTurnDuration;
     }
 
+    // Xử lý input WASD/phím tắt, tự động đánh (Integrated), di chuyển, làm mượt tốc độ và bám camera
     private void UpdateFreePlay(float delta)
     {
         var keyboard = Keyboard.current;
@@ -684,6 +720,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     private static int Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
 
+    // Dựng khung hình nhân vật, bia và camera cho chế độ tự do / gameplay tích hợp
     private void RenderFreePlay()
     {
         BeginTrainingDraw();
@@ -711,6 +748,7 @@ public sealed partial class MeleeController : MonoBehaviour
 
     #endregion
 
+    // ======================== Giao diện Preview (OnGUI) & Viewport ========================
     #region Preview controls
 
     private static readonly string[] Groups = { "Bị động", "Chủ động AOE", "Lõi HEXCORE", "Bổ trợ" };
@@ -730,6 +768,7 @@ public sealed partial class MeleeController : MonoBehaviour
     private float DockWidth => Mathf.Min(Screen.width * .46f, Mathf.Clamp(Screen.width * .31f, 230, 350));
     private float HudHeight => Screen.width < 660 ? 105 : 88;
 
+    // Điều chỉnh vùng hiển thị camera và orthographicSize để chừa chỗ cho thanh điều khiển bên trái khi ở Preview
     private void UpdatePreviewViewport()
     {
         if (AudioStudio) return;
@@ -753,6 +792,7 @@ public sealed partial class MeleeController : MonoBehaviour
         return catalogName[(catalogName.IndexOf('·') + 1)..].Trim();
     }
 
+    // Vẽ bảng điều khiển IMGUI chọn form, nhánh, kỹ năng, bia tập và thông số trong scene Preview
     private void OnGUI()
     {
         if (Integrated || AudioStudio) return;
@@ -770,6 +810,7 @@ public sealed partial class MeleeController : MonoBehaviour
         {
             SetFreeMode(mode == 0);
             RestartPlayback();
+            // NOTE: Thoát lượt vẽ IMGUI hiện tại ngay khi thay đổi trạng thái điều khiển để tránh lỗi lệch Layout/Repaint.
             GUIUtility.ExitGUI();
         }
 
@@ -843,6 +884,7 @@ public sealed partial class MeleeController : MonoBehaviour
         return $"{"PERF"[group]}{slot + 1} · {name}";
     }
 
+    // Chuyển sang kỹ năng V2 theo chỉ số catalog, tự đổi form phù hợp và khởi chạy lại playback
     private void PickSkill(int index)
     {
         if (freeCasting) CommitCastPosition();
@@ -861,6 +903,7 @@ public sealed partial class MeleeController : MonoBehaviour
         RestartPlayback();
     }
 
+    // Vẽ nhóm nút chọn chế độ trình diễn, hướng đánh, cấu hình bia giả lập và điều khiển thời gian
     private void DrawPreviewControls()
     {
         if (!freeMode)

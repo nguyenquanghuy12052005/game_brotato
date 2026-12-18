@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace MiniGames.KnifeHit
 {
+    // Kết quả có thể xảy ra sau mỗi lần ném dao trong minigame KnifeHit
     public enum KnifeHitOutcome
     {
         SuccessfulHit,
@@ -9,6 +10,7 @@ namespace MiniGames.KnifeHit
         MissOrOutOfBounds
     }
 
+    // Struct chỉ đọc lưu kết quả chi tiết của một lượt ném dao (trạng thái, ID dao, điểm chạm local trên mục tiêu và số dao còn lại)
     public readonly struct KnifeHitThrowResult
     {
         public KnifeHitOutcome Outcome { get; }

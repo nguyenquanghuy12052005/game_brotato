@@ -1,9 +1,12 @@
 using System;
 using UnityEngine;
 
+// Quản lý các trạng thái nguyên tố và khống chế từ kỹ năng Pháp sư trên mỗi quái (gắn cùng EnemyHealth).
+// Xử lý sát thương theo thời gian (thiêu đốt, nguyền rủa), tích ấn băng để đóng băng, lực hút trọng lực và dừng thời gian.
 [RequireComponent(typeof(EnemyHealth))]
 public sealed class MageEnemyStatus : MonoBehaviour
 {
+    // ======================== Trạng thái Runtime ========================
     private EnemyHealth health;
     private MageEffectLibrary effects;
     private MageEffectPlayer burnEffect;
@@ -21,6 +24,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
     private float frozenUntil, stoppedUntil;
     private int iceMarks, coldFocusStacks, pendingDamage;
 
+    // ======================== Thuộc tính trạng thái & Hệ số ========================
     public event Action<MageEnemyStatus> Died;
     public EnemyHealth Health => health;
     public bool IsBoss => GetComponent<MageBossMarker>() != null;
@@ -29,10 +33,13 @@ public sealed class MageEnemyStatus : MonoBehaviour
     public bool IsChilled => Time.time < chillUntil;
     public bool IsFrozen => Time.time < frozenUntil;
     public int ColdFocusStacks => Time.time < chillUntil ? coldFocusStacks : 0;
+
+    // Tính hệ số tốc độ di chuyển hiện tại; lấy mức làm chậm lớn nhất thay vì cộng dồn tuyến tính.
     public float MoveMultiplier
     {
         get
         {
+            // NOTE: Boss miễn nhiễm mọi khống chế làm chậm, đóng băng và dừng thời gian.
             if (IsBoss) return 1f;
             if (IsFrozen || Time.time < stoppedUntil) return 0f;
             float slow = 0f;
@@ -42,6 +49,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
             return Mathf.Clamp01(1f - slow);
         }
     }
+    // Tính hệ số sát thương quái gây ra sau khi bị làm yếu bởi nguyền rủa hoặc chói sáng.
     public float OutgoingDamageMultiplier
     {
         get
@@ -55,19 +63,23 @@ public sealed class MageEnemyStatus : MonoBehaviour
     public Vector2 GravityVelocity => !IsBoss && Time.time < gravityPullUntil
         ? (gravityCenter - (Vector2)transform.position).normalized * gravityPullSpeed : Vector2.zero;
 
+    // ======================== Unity Lifecycle ========================
     private void Awake()
     {
         health = GetComponent<EnemyHealth>();
         health.Died += OnHealthDied;
     }
 
+    // Gán thư viện hiệu ứng hình ảnh để hiển thị VFX thiêu đốt, nguyền rủa và băng giá.
     public void SetEffects(MageEffectLibrary library) { effects = library; }
+    // Gán bộ chỉ số tiến trình tích hợp để scale sát thương phép theo cấp/chuyên nhánh của người chơi.
     public void SetIntegratedCoreStats(CharacterProgressionTest stats) => integratedCoreStats = stats;
 
     private void Update()
     {
         float now = Time.time;
         UpdateIceMarkAnchor();
+        // NOTE: Sát thương dồn trong thời gian bị dừng chỉ phát nổ trừ HP thật khi hết hiệu ứng dừng thời gian.
         if (now >= stoppedUntil && pendingDamage > 0)
         {
             int damage = pendingDamage;
@@ -76,6 +88,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
             if (health.CurrentHealth <= 0) return;
         }
 
+        // NOTE: Tích lũy sát thương dạng float trước khi ép kiểu int để không bị mất sát thương ở FPS cao.
         if (IsBurning)
         {
             burnProgress += burnDamage * Time.deltaTime;
@@ -103,6 +116,8 @@ public sealed class MageEnemyStatus : MonoBehaviour
         if (now >= chillUntil) coldFocusStacks = 0;
     }
 
+    // ======================== Sát thương & Hiệu ứng nguyên tố ========================
+    // Gây sát thương phép sau khi nhân hệ số chỉ số nhân vật; nếu đang dừng thời gian thì dồn sát thương lại.
     public void TakeMagicDamage(int damage)
     {
         if (damage <= 0 || health.CurrentHealth <= 0) return;
@@ -111,6 +126,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
         else health.TakeDamage(damage);
     }
 
+    // Áp hiệu ứng thiêu đốt; giữ DPS cao hơn nếu đang cháy và làm mới thời gian tồn tại.
     public void ApplyBurn(float damagePerSecond, float duration)
     {
         if (health.CurrentHealth <= 0) return;
@@ -120,6 +136,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
             burnEffect = effects.Play(MageEffectId.Burn, transform.position, 0.75f, transform, 15);
     }
 
+    // Áp hiệu ứng nguyền rủa: gây sát thương theo giây, làm chậm và giảm sát thương quái gây ra.
     public void ApplyCurse(float damagePerSecond, float duration, float slow, float damageReduction)
     {
         if (health.CurrentHealth <= 0) return;
@@ -131,6 +148,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
             curseEffect = effects.Play(MageEffectId.Curse, transform.position, 0.85f, transform, 16);
     }
 
+    // Gây trúng đòn hệ Băng: làm chậm, cộng dồn ấn băng và kích hoạt đóng băng khi đủ 6 ấn (trả về true nếu đóng băng).
     public bool ApplyIceHit(float slow, float slowDuration, float freezeDuration, bool focus)
     {
         if (IsBoss || IsFrozen || health.CurrentHealth <= 0) return false;
@@ -148,6 +166,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
         return true;
     }
 
+    // Cộng thêm 1 ấn băng nhưng giới hạn tối đa 5 ấn để không tự kích hoạt đóng băng từ hiệu ứng phụ.
     public void AddIceMark(float slow, float duration)
     {
         if (IsBoss || IsFrozen || health.CurrentHealth <= 0) return;
@@ -169,6 +188,8 @@ public sealed class MageEnemyStatus : MonoBehaviour
     public void SetDazzled() { if (!IsBoss) dazzleUntil = Time.time + 0.3f; }
     public void StopTime(float duration) { if (!IsBoss) stoppedUntil = Mathf.Max(stoppedUntil, Time.time + duration); }
 
+    // ======================== Hiển thị băng giá & Helpers ========================
+    // Cập nhật sprite khối băng lớn dần theo số ấn băng hiện có.
     private void ShowIceMark()
     {
         if (effects == null) return;
@@ -204,6 +225,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
         UpdateIceMarkAnchor();
     }
 
+    // Cập nhật vị trí neo của khối băng luôn nằm ở chân quái.
     private void UpdateIceMarkAnchor()
     {
         if (iceMark == null) return;
@@ -237,6 +259,7 @@ public sealed class MageEnemyStatus : MonoBehaviour
     private void OnHealthDied(EnemyHealth _) { Died?.Invoke(this); }
     private void OnDestroy()
     {
+        // NOTE: Hủy đăng ký event khỏi EnemyHealth để tránh memory leak hoặc callback khi component đã bị hủy.
         if (health != null) health.Died -= OnHealthDied;
     }
 }

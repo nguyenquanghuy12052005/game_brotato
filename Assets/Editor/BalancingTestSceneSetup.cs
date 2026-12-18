@@ -3,10 +3,20 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+// Công cụ Editor cấu hình lại 4 map × 3 pha farm + pha Boss cho scene BalancingTest.unity.
+// Chạy qua menu Tools/Brotato/Configure Balancing Test Maps khi đang mở BalancingTest ở Edit Mode.
 public static class BalancingTestSceneSetup
 {
+    // ========================
+    // Đường dẫn Scene
+    // ========================
     private const string ScenePath = "Assets/Scenes/BalancingTest.unity";
 
+    // ========================
+    // Logic chính
+    // ========================
+
+    // Nạp thông số quái, tốc độ, spawn interval, HP/EXP và nối component progression vào scene BalancingTest.
     [MenuItem("Tools/Brotato/Configure Balancing Test Maps")]
     private static void ConfigureBalancingTestMaps()
     {
@@ -103,6 +113,7 @@ public static class BalancingTestSceneSetup
         waveData.FindProperty("useMapPhases").boolValue = true;
         waveData.ApplyModifiedPropertiesWithoutUndo();
 
+        // NOTE: CharacterProgressionTest sẽ tự quản lý EXP khi bật liveRunMode, không gắn thêm BalancingRunExperience tránh cộng trùng.
         // The integrated BalancingTest progression owns EXP when liveRunMode is
         // enabled. Do not add a second progression component in that setup.
         CharacterProgressionTest integratedProgression = Object.FindFirstObjectByType<CharacterProgressionTest>();

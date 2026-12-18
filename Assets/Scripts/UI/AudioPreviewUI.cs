@@ -6,8 +6,11 @@ using System.Linq;
 using System.Text;
 using UnityEngine;
 
+// Phần giao diện IMGUI của AudioPreviewController cho Audio Preview Studio.
+// Vẽ toàn bộ bố cục chuẩn 1600x900 (danh mục, danh sách cue, sân minh họa, thanh điều khiển, thông tin duyệt) và tự co giãn theo màn hình.
 public sealed partial class AudioPreviewController
 {
+    // ======================== Bảng màu & Style IMGUI ========================
     private static readonly Color Shell = new(.047f,.078f,.10f);
     private static readonly Color Panel = new(.078f,.127f,.16f);
     private static readonly Color Surface = new(.113f,.177f,.21f);
@@ -21,6 +24,7 @@ public sealed partial class AudioPreviewController
     private readonly Dictionary<string,Texture2D> rowIcons = new();
     private const int W=1600,H=900;
 
+    // Khởi tạo lazy các GUIStyle và texture màu đơn sắc dùng cho toàn bộ giao diện Studio.
     private void BuildStyles()
     {
         if(titleStyle!=null) return;
@@ -65,12 +69,15 @@ public sealed partial class AudioPreviewController
         return texture;
     }
 
+    // ======================== Vòng lặp vẽ OnGUI ========================
+    // Co giãn giao diện 1600x900 vào chính giữa màn hình hiện tại, vẽ các bảng và xử lý phím tắt.
     private void OnGUI()
     {
         BuildStyles();
         float k=Mathf.Min(Screen.width/(float)W,Screen.height/(float)H);
         if(k<=0) return;
         Fill(new Rect(0,0,Screen.width,Screen.height),Shell);
+        // NOTE: Dùng GUI.matrix TRS để giữ nguyên tỉ lệ 16:9 ở mọi độ phân giải rồi khôi phục ma trận gốc sau khi vẽ xong.
         Matrix4x4 matrix=GUI.matrix;
         GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-W*k)/2,(Screen.height-H*k)/2,0),Quaternion.identity,new Vector3(k,k,1));
         Header();
@@ -88,6 +95,8 @@ public sealed partial class AudioPreviewController
         GUI.matrix=matrix;
     }
 
+    // ======================== Các khối giao diện chính ========================
+    // Vẽ thanh tiêu đề đầu màn hình và tổng số cue / danh mục đang nạp.
     private void Header()
     {
         Fill(new Rect(0,0,W,105),Panel);
@@ -98,6 +107,7 @@ public sealed partial class AudioPreviewController
         PaintText(new Rect(1310,40,240,24),entries==null ? "HEXCORE" : $"{entries.Length} mục  /  10 danh mục",accentStyle);
     }
 
+    // Vẽ cột danh mục bên trái để chuyển nhóm cue và đặt lại bộ lọc tìm kiếm.
     private void DrawCategories()
     {
         Box(new Rect(24,121,206,722));
@@ -114,6 +124,7 @@ public sealed partial class AudioPreviewController
         PaintText(new Rect(39,692,173,94),"Chọn nhóm rồi bấm một mục để xem và nghe. Duyệt được lưu theo từng biến thể trên máy.",smallStyle);
     }
 
+    // Vẽ cột danh sách cue ở giữa gồm ô tìm kiếm không dấu, bộ lọc theo nhánh và scroll view có culling dòng ngoài màn hình.
     private void DrawList()
     {
         Box(new Rect(244,121,282,722));
@@ -135,6 +146,7 @@ public sealed partial class AudioPreviewController
             : Fold(entry.name+" "+entry.branch).Contains(needle));
         var area=new Rect(254,263,264,568);
         listScroll=GUI.BeginScrollView(area,listScroll,new Rect(0,0,247,Mathf.Max(area.height,58*filtered.Length)));
+        // NOTE: Chỉ vẽ các dòng nằm trong khung nhìn của ScrollView để giữ mượt khi danh sách có nhiều mục.
         for(int i=0;i<filtered.Length;i++)
         {
             if (i*58+58 < listScroll.y || i*58 > listScroll.y+area.height) continue;
@@ -156,6 +168,7 @@ public sealed partial class AudioPreviewController
         GUI.EndScrollView();
     }
 
+    // Vẽ khung sân minh họa trung tâm (nền/video nguồn/RenderTexture), thanh tiến trình và các vạch mốc thời gian.
     private void DrawStage()
     {
         Box(new Rect(542,121,704,496));
@@ -198,6 +211,7 @@ public sealed partial class AudioPreviewController
             "Pha: " + stage.Phase : Variant.loop ? "Chế độ nghe lặp" : "Một lượt",smallStyle);
     }
 
+    // Nạp và cache icon chân dung đại diện cho từng dòng cue trong danh sách.
     private Texture2D RowIcon(AudioPreviewEntry item)
     {
         string name = item.id switch
@@ -223,6 +237,7 @@ public sealed partial class AudioPreviewController
         return art;
     }
 
+    // Vẽ các nút UI mẫu trên sân minh họa để nghe thử âm thanh tương tác menu (di chuột, bấm, xác nhận).
     private void DrawUiSample(Rect screen)
     {
         string[] labels=current.id switch
@@ -251,6 +266,8 @@ public sealed partial class AudioPreviewController
         }
     }
 
+    // ======================== Điều khiển & Nhập liệu ========================
+    // Vẽ cụm nút điều khiển phát/dừng, chuyển biến thể, các toggle lớp hình/âm và thanh trượt âm lượng, pitch, zoom.
     private void DrawControls()
     {
         Box(new Rect(542,630,704,213));
@@ -281,6 +298,7 @@ public sealed partial class AudioPreviewController
         PaintText(new Rect(1025,775,203,51),"Tốc độ và pitch cùng dùng đồng hồ sample.",smallStyle);
     }
 
+    // Vẽ cột thông tin chi tiết bên phải: chọn bản phối/lớp âm, đánh dấu trạng thái duyệt và nhập ghi chú theo biến thể.
     private void DrawInfo()
     {
         Box(new Rect(1262,121,314,722));
@@ -353,6 +371,7 @@ public sealed partial class AudioPreviewController
         if(Click(rect,flag ? text+" ✓" : text,flag ? pickedStyle:buttonStyle)) flag=!flag;
     }
 
+    // Xử lý phím tắt Space (phát/dừng) và mũi tên Trái/Phải (chuyển biến thể); bỏ qua khi đang gõ vào ô tìm kiếm hoặc nhận xét.
     private void Shortcuts()
     {
         var input=Event.current;
@@ -369,12 +388,15 @@ public sealed partial class AudioPreviewController
         }
     }
 
+    // ======================== Helpers vẽ & Xử lý chuỗi ========================
+    // Lưu đánh dấu kết quả duyệt (0: Chờ duyệt, 1: Đạt, 2: Cần chỉnh) vào PlayerPrefs.
     private void SetReview(int value)
     {
         PlayerPrefs.SetInt(ReviewKey,value);
         PlayerPrefs.Save();
     }
 
+    // Chuẩn hóa chuỗi về chữ thường không dấu tiếng Việt để tìm kiếm từ khóa chính xác hơn.
     private static string Fold(string text)
     {
         var buffer=new StringBuilder();

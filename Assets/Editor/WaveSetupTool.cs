@@ -3,6 +3,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+// Công cụ Editor cấu hình lại danh sách wave mặc định trên WaveManager trong GameScene.
 /// <summary>
 /// Đặt lại danh sách wave cho GameScene: mỗi wave là một loại quái mới xuất hiện thêm.
 /// Menu Tools > Brotato > Đặt lại Wave theo loại quái.
@@ -11,6 +12,7 @@ public static class WaveSetupTool
 {
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
 
+    // Mở GameScene nếu cần, đặt cấu hình wave trên WaveManager rồi lưu lại scene.
     [MenuItem("Tools/Brotato/Đặt lại Wave theo loại quái")]
     public static void Apply()
     {
@@ -36,6 +38,7 @@ public static class WaveSetupTool
         SerializedObject serialized = new SerializedObject(wave);
         SerializedProperty waves = serialized.FindProperty("waves");
 
+        // NOTE: Gán trực tiếp các field cấu hình của WaveEntry qua SerializedProperty để giữ nguyên cấu trúc serialized trong scene.
         // Hiện chỉ có lính thường -> 1 wave. Thêm cung thủ/tinh nhuệ/trùm thì thêm dòng ở đây.
         waves.arraySize = 1;
         SetWave(waves.GetArrayElementAtIndex(0), 30f, 10, 10, 1.5f, 2f);
@@ -49,6 +52,7 @@ public static class WaveSetupTool
         Debug.Log("[Setup] Đã đặt 1 wave (chỉ lính thường) cho cả 4 map và lưu scene.");
     }
 
+    // Ghi 5 thông số cho một phần tử wave: thời lượng (giây), số quái sống tối đa, HP quái, nhịp spawn (giây) và tốc độ chạy.
     private static void SetWave(SerializedProperty element, float duration, int alive,
         int health, float interval, float speed)
     {

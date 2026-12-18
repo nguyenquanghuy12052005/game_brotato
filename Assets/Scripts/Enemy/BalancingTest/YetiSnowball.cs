@@ -8,9 +8,13 @@ namespace BalancingTestEnemies
     ///
     /// Bay đủ xa để phủ hết map: tốc độ 16 x 6 giây = 96 unit (map chỉ 34).
     /// </summary>
+    // Gắn động lên đạn cầu tuyết của Yeti; bay thẳng, lăn phần hình ảnh và gây sát thương khi chạm Player.
     public class YetiSnowball : MonoBehaviour
     {
+        [Header("Thông số cầu tuyết")]
+        [Tooltip("Tốc độ bay thẳng của quả cầu tuyết (unit/giây).")]
         [SerializeField, Min(0.1f)] private float speed = 16f;
+        [Tooltip("Sát thương mặc định khi trúng Player (có thể bị ghi đè qua Launch).")]
         [SerializeField, Min(1)] private int damage = 20;
         [Tooltip("Tự xoá sau bao lâu. Phải đủ lâu để bay hết map.")]
         [SerializeField, Min(0.5f)] private float lifeTime = 6f;
@@ -31,6 +35,7 @@ namespace BalancingTestEnemies
             damage = dmg;
 
             Vector2 toTarget = targetPosition - fromPosition;
+            // NOTE: Fallback sang Vector2.right nếu vị trí ném trùng khít Player để tránh vector hướng bằng 0.
             direction = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector2.right;
 
             launched = true;
@@ -44,6 +49,7 @@ namespace BalancingTestEnemies
             rollRadius = Mathf.Max(0.1f, radius);
         }
 
+        // Di chuyển thẳng, xoay hình cầu theo quãng đường và kiểm tra va chạm với Player theo khoảng cách.
         private void Update()
         {
             if (!launched) return;
@@ -57,11 +63,13 @@ namespace BalancingTestEnemies
             if (rollVisual != null)
             {
                 float travelled = Vector2.Distance(previous, transform.position);
+                // NOTE: Góc xoay (rad) = quãng đường / bán kính, đổi sang độ và lấy dấu âm để lăn thuận chiều bay.
                 float degrees = travelled / Mathf.Max(0.1f, rollRadius) * Mathf.Rad2Deg;
                 rollVisual.Rotate(0f, 0f, -degrees);
             }
 
             // Trúng Player thì gây sát thương.
+            // NOTE: Kiểm tra khoảng cách trực tiếp tới PlayerHealth theo hitRadius thay vì dùng Collider2D trigger.
             PlayerHealth target = FindFirstObjectByType<PlayerHealth>();
             if (target != null &&
                 Vector2.Distance(transform.position, target.transform.position) <= hitRadius)

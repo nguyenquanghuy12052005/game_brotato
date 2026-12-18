@@ -1,19 +1,24 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Quái đánh gần: đuổi Player, tới tầm thì dừng, giơ dao lấy đà rồi mới gây sát thương.
-/// Chỉ trừ máu đúng lúc chém trúng và Player còn trong tầm — né ra thì trượt.
-/// </summary>
+// Quái đánh gần: đuổi Player, tới tầm thì dừng, giơ dao lấy đà rồi mới gây sát thương.
+// Chỉ trừ máu đúng lúc chém trúng và Player còn trong tầm — né ra thì trượt.
 [RequireComponent(typeof(EnemyController))]
 [RequireComponent(typeof(Animator))]
 public class EnemyMeleeAttack : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
     [Header("Tầm đánh")]
+    [Tooltip("Khoảng cách tối đa để quái bắt đầu chém và gây sát thương.")]
     [SerializeField, Min(0.1f)] private float attackRange = 1.2f;
+    [Tooltip("Thời gian lấy đà (giây) trước khi đòn chém thực sự gây sát thương.")]
     [SerializeField, Min(0f)] private float windupTime = 0.35f;
+    [Tooltip("Thời gian hồi chiêu giữa hai lần tấn công (giây).")]
     [SerializeField, Min(0.1f)] private float cooldown = 1.5f;
+    [Tooltip("Sát thương cơ bản mỗi đòn đánh gần.")]
     [SerializeField, Min(1)] private int damage = 10;
+
+    // ======================== Trạng thái Runtime ========================
 
     private EnemyController movement;
     private Animator animator;
@@ -35,12 +40,14 @@ public class EnemyMeleeAttack : MonoBehaviour
         set => damage = Mathf.Max(1, value);
     }
 
+    // Gán lại mục tiêu Player và PlayerHealth (dùng khi spawner bind lại nhân vật).
     public void SetPlayerActor(Transform target, PlayerHealth health)
     {
         player = target;
         playerHealth = health;
     }
 
+    // ======================== Unity Lifecycle ========================
     private void Awake()
     {
         movement = GetComponent<EnemyController>();
@@ -58,6 +65,7 @@ public class EnemyMeleeAttack : MonoBehaviour
         }
     }
 
+    // Cập nhật hướng nhìn, chọn animation Idle/Walk và kích hoạt Attack khi đủ tầm và hết cooldown.
     private void Update()
     {
         if (attacking)
@@ -87,6 +95,7 @@ public class EnemyMeleeAttack : MonoBehaviour
         }
     }
 
+    // ======================== Logic tấn công & Animation ========================
     // Chỉ gọi Play khi đổi state, gọi mỗi frame sẽ reset animation về frame 0.
     private void PlayState(int state)
     {
@@ -98,6 +107,7 @@ public class EnemyMeleeAttack : MonoBehaviour
         animator.Play(state, 0, 0f);
     }
 
+    // Lật sprite theo hướng ngang của Player.
     private void FacePlayer()
     {
         if (view == null || player == null)
@@ -107,9 +117,11 @@ public class EnemyMeleeAttack : MonoBehaviour
         view.flipX = player.position.x < transform.position.x;
     }
 
+    // Chạy animation lấy đà rồi kiểm tra lại tầm đánh trước khi trừ máu Player.
     private IEnumerator Attack()
     {
         attacking = true;
+        // NOTE: Cộng cả cooldown + windupTime vào nextAttackTime để tính thời gian nghỉ sau khi vung đòn.
         nextAttackTime = Time.time + cooldown + windupTime;
         PlayState(AttackState);
         GameplayAudio.Play(this, 109);

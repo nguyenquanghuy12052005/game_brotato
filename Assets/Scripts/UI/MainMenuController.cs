@@ -4,10 +4,15 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+// Điều khiển toàn bộ màn hình MainMenu (dựng UI runtime trên khung 16:9, nhạc nền, modal và chuyển cảnh).
+// Gắn lên object điều phối chính trong scene MainMenu (cùng AudioSource), chia thành các partial file cho Guide và Loading.
 [RequireComponent(typeof(AudioSource))]
 public sealed partial class MainMenuController : MonoBehaviour
 {
+    // ======================== Cấu hình & Dữ liệu UI ========================
     private const string Root = "BrotatoMenu/";
+    [Header("Cấu hình chuyển cảnh")]
+    [Tooltip("Đường dẫn scene gameplay sẽ tải khi bấm Bắt đầu hoặc Chơi tiếp.")]
     [SerializeField] private string gameplayScene = "Assets/Scenes/BalancingTest.unity";
     private const string Preferences = "Brotato.MainMenu.";
     private static readonly Color Gold = ColorOf("#FFD575");
@@ -17,7 +22,10 @@ public sealed partial class MainMenuController : MonoBehaviour
     private static readonly Color Edge = ColorOf("#705471");
     private static readonly Color Deep = ColorOf("#241B31");
 
+    [Header("Tham chiếu Scene")]
+    [Tooltip("Canvas gốc chứa toàn bộ giao diện menu.")]
     [SerializeField] private Canvas canvas;
+    [Tooltip("EventSystem dùng để điều khiển focus nút bằng chuột và bàn phím.")]
     [SerializeField] private EventSystem eventSystem;
 
     private RectTransform frame, art, modal, window;
@@ -38,6 +46,8 @@ public sealed partial class MainMenuController : MonoBehaviour
     [Serializable] private class HomeLayout { public HomeItem[] items; }
     [Serializable] private class HomeItem { public string name; public int x, y, width, height; }
 
+    // ======================== Unity Lifecycle ========================
+    // Khởi tạo tài nguyên âm thanh, đọc thiết lập người dùng và dựng giao diện trang chủ trên khung 1920x1080.
     private void Awake()
     {
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -84,6 +94,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         }
     }
 
+    // Tự động co giãn Canvas theo tỷ lệ nhỏ nhất của màn hình để giữ nguyên khung thiết kế 1920x1080.
     private void ScaleFrame()
     {
         lastScreen = new Vector2(Screen.width, Screen.height);
@@ -92,6 +103,8 @@ public sealed partial class MainMenuController : MonoBehaviour
         canvas.scaleFactor = scale;
     }
 
+    // ======================== Dựng & Cập nhật Trang chủ ========================
+    // Dựng nền chiến trường, hiệu ứng tia lửa, logo và toàn bộ nút menu chính từ file JSON Layout.
     private void BuildHome()
     {
         art = Picture(frame, "Chiến trường", "Home/Battlefield", -24, -14, 1968, 1108).rectTransform;
@@ -129,6 +142,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         RefreshHomeButtons();
     }
 
+    // Tạo một nút menu chính gồm vùng bấm trong suốt, hình mặt nút, viền focus và hiệu ứng chuyển động.
     private MainMenuHomeButton HomeCommand(string label, HomeItem item, Action action)
     {
         var hitArea = Box(frame, label, item.x, item.y, item.width, item.height, Color.clear);
@@ -154,6 +168,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         return button;
     }
 
+    // Cập nhật trạng thái nút Chơi tiếp theo điểm lưu hiện có và nối Navigation vòng tròn cho điều hướng bàn phím.
     private void RefreshHomeButtons()
     {
         var checkpoint = BalancingRunSave.Checkpoint();
@@ -167,6 +182,7 @@ public sealed partial class MainMenuController : MonoBehaviour
             homeButtons[i].MotionEnabled = motionEnabled;
         }
         var order = new System.Collections.Generic.List<Button>(homeButtons);
+        // NOTE: Loại nút Chơi tiếp khỏi chuỗi Navigation khi chưa có điểm lưu để phím mũi tên không nhảy vào nút bị khóa.
         if (!saved) order.Remove(homeButtons[1]);
         for (int i = 0; i < order.Count; i++)
         {
@@ -180,6 +196,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         }
     }
 
+    // Tạo hiệu ứng parallax nhẹ cho nền theo con trỏ chuột và chuyển động các tia lửa bằng unscaledTime.
     private void UpdateBackdrop()
     {
         bool moving = motionEnabled && modal == null;
@@ -204,6 +221,8 @@ public sealed partial class MainMenuController : MonoBehaviour
         }
     }
 
+    // ======================== Các cửa sổ Modal & Chuyển cảnh ========================
+    // Mở hộp thoại xác nhận bắt đầu lượt chơi mới.
     private void OpenStart()
     {
         OpenWindow("Bắt đầu", 680, 285);
@@ -213,6 +232,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         WindowAction("Vào game", 422, 205, 215, LoadGame);
     }
 
+    // Mở cửa sổ xem thông tin và chọn bản đồ xuất phát (hiện tại chỉ mở khóa Forest).
     private void OpenStages(int index)
     {
         OpenWindow("Chọn màn", 1030, 665);
@@ -230,6 +250,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         WindowAction("Vào màn", 770, 591, 213, index == 0 ? OpenStart : null);
     }
 
+    // Mở cửa sổ cài đặt âm lượng, tắt/bật nhạc nền và giảm chuyển động nền.
     private void OpenSettings()
     {
         OpenWindow("Cài đặt", 820, 495);
@@ -284,6 +305,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         WindowAction("Chơi tiếp", 548, 220, 215, () => OpenGameplay(true));
     }
 
+    // Mở cửa sổ phân trang hiển thị lịch sử các lượt chơi đã kết thúc.
     private void OpenHistory(int page)
     {
         const int pageSize = 6;
@@ -313,6 +335,7 @@ public sealed partial class MainMenuController : MonoBehaviour
 
     private void LoadGame() => OpenGameplay(false);
 
+    // Kiểm tra scene đích trong Build Profiles, xử lý checkpoint rồi chạy màn hình tải Concept B.
     private void OpenGameplay(bool resume)
     {
         if (loading) return;
@@ -327,10 +350,12 @@ public sealed partial class MainMenuController : MonoBehaviour
         if (!resume) BalancingRunSave.Abandon();
         BalancingRunSave.ResumeRequested = resume;
         loading = true;
+        // NOTE: Luôn trả timeScale về 1 trước khi tải scene để coroutine loading và gameplay mới không bị kẹt ở trạng thái pause.
         Time.timeScale = 1f;
         StartCoroutine(LoadWithConceptBScreen(resume, BalancingRunSave.MapName(checkpoint?.map ?? 0)));
     }
 
+    // Mở hộp thoại modal mới, khóa tạm các nút trang chủ và lưu lại focus cũ để khôi phục khi đóng.
     private void OpenWindow(string heading, float width, float height)
     {
         if (modal == null) previousFocus = eventSystem.currentSelectedGameObject;
@@ -346,6 +371,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         Focus(Control(window, "Quay lại", 30, height - 66, 168, 46, CloseWindow));
     }
 
+    // Đóng modal hiện tại, lưu PlayerPrefs và trả focus bàn phím về nút trước đó.
     private void CloseWindow()
     {
         DiscardModal();
@@ -364,6 +390,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         modal = null;
     }
 
+    // ======================== UI Helpers ========================
     private void WindowAction(string label, float x, float y, float w, Action command) =>
         Control(window, label, x, y, w, 54, command, true);
 
@@ -372,11 +399,13 @@ public sealed partial class MainMenuController : MonoBehaviour
 
     private static T Read<T>(string path) => JsonUtility.FromJson<T>(Resources.Load<TextAsset>(Root + path).text);
 
+    // Tạo RectTransform đặt theo tọa độ pixel gốc 1920x1080 tính từ góc trên-trái.
     internal static RectTransform Rect(string name, Transform parent, float x, float y, float w, float h)
     {
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+        // NOTE: Vì neo góc trên-trái (0, 1), tọa độ y tăng dần xuống dưới nên phải truyền -y vào anchoredPosition.
         rect.anchoredPosition = new Vector2(x, -y);
         rect.sizeDelta = new Vector2(w, h);
         return rect;
@@ -412,6 +441,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         return view;
     }
 
+    // Tạo nút bấm hoàn chỉnh với nền màu, nhãn chữ căn giữa và sự kiện click.
     private Button Control(Transform root, string label, float x, float y, float width, float height, Action click, bool primary = false)
     {
         var color = primary ? Gold : ColorOf("#5C435D");
@@ -428,6 +458,7 @@ public sealed partial class MainMenuController : MonoBehaviour
         return button;
     }
 
+    // Gắn targetGraphic, bảng màu chuyển trạng thái và âm thanh xác nhận cho Button.
     private void BindButton(Button button, Graphic graphic, Action click, Color normal)
     {
         button.targetGraphic = graphic;

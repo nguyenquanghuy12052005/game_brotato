@@ -2,11 +2,15 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Quản lý toàn bộ kỹ năng Lõi 2 của nghề Súng theo từng nhánh (Shotgun, SMG, Rocket).
+// Được gắn tự động lên cùng GameObject với GunSkillTestArena để điều phối cả chế độ sân thử lẫn tích hợp (phím E).
 internal sealed class GunCoreTwo : MonoBehaviour
 {
+    // Thứ tự phải khớp với mảng texture tham chiếu trên GunSkillTestArena.
     // Order matches the texture references in GunSkillTest.
     internal enum Art { Shield, Break, Saw, Muzzle, Heavy, Decay, DecayHit, Portal, Transit, Anchor, Snap }
 
+    // Thông tin theo dõi một loạt đạn bắn ra để đếm số lần trúng và xác định phát bắn đặc biệt.
     internal sealed class Volley
     {
         public int Generation;
@@ -14,11 +18,14 @@ internal sealed class GunCoreTwo : MonoBehaviour
         public bool Special;
     }
 
+    // Trạng thái độc Plasma đang bám trên một mục tiêu.
     private sealed class Poison
     {
         public float ExpiresAt;
         public GunSkillTargetEffects Movement;
     }
+
+    // ======================== Trạng thái Runtime & Tham chiếu ========================
 
     private static readonly Vector2[] PoisonBodySpots =
     {
@@ -49,6 +56,9 @@ internal sealed class GunCoreTwo : MonoBehaviour
     internal bool Overcharged => Time.time < hotUntil;
     internal bool HasPortal => Alive(boss) && Time.time < portalUntil;
 
+    // ======================== Thiết lập & Điều phối Kỹ năng ========================
+
+    // Khởi tạo tham chiếu vũ khí, người chơi, vật liệu và tạo node chứa hiệu ứng hình ảnh.
     internal void Setup(GunSkillWeapon gun, Transform playerRoot, Transform firePoint,
         Material spriteMaterial, Texture2D[] textures, GunNewSkillArt importedArt)
     {
@@ -62,6 +72,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         visuals.SetParent(transform, false);
     }
 
+    // Chuyển nhánh hoặc cấu hình Lõi 2 trên sân thử; chỉ reset khi có thay đổi để giữ nhịp tích cộng dồn.
     internal void Select(GunBranch mode, int selection, Vector3Int upgrades, EnemyHealth target)
     {
         if (branch == mode && slots == selection && ranks == upgrades && boss == target) return;
@@ -72,6 +83,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         boss = target;
     }
 
+    // Dừng mọi coroutine hiệu ứng, xoá trạng thái độc/choáng và tăng generation để vô hiệu hoá đạn cũ.
     internal void ResetEffects()
     {
         StopAllCoroutines();
@@ -87,6 +99,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         shieldUntil = shieldReady = hotUntil = heatExpires = decayUntil = nextDecayHit = portalUntil = 0f;
     }
 
+    // Kích hoạt trực tiếp kỹ năng Lõi 2 khi chơi chế độ tích hợp (phím E).
     internal bool TryIntegratedCast(GunBranch mode, int choice, EnemyHealth enemy, Vector2 heading)
     {
         if ((mode == GunBranch.Piercing || choice == 1) && !Alive(enemy)) return false;
@@ -121,17 +134,21 @@ internal sealed class GunCoreTwo : MonoBehaviour
         return true;
     }
 
+    // Bắt đầu một loạt đạn mới; đánh dấu phát đặc biệt theo chu kỳ (Shotgun mỗi 2 phát, nhánh khác mỗi 4 phát).
     internal Volley BeginVolley()
     {
         if (slots == 0 || branch == GunBranch.Basic || (!integratedCast && !Alive(boss))) return null;
         shotNumber++;
         int interval = branch == GunBranch.Spread ? 2 : 4;
+        // NOTE: Gắn generation hiện tại để nếu người chơi đổi kỹ năng giữa lúc đạn đang bay thì đạn cũ không kích hoạt hiệu ứng mới.
         return new Volley { Generation = generation, Special = shotNumber % interval == 0 };
     }
 
+    // Kiểm tra loạt đạn hiện tại có được cường hoá thành đạn Plasma gây độc hay không (SMG - Hoả lực leo thang).
     internal bool PlasmaRound(Volley volley) =>
         Current(volley) && branch == GunBranch.Burst && (slots & 1) != 0 && Overcharged;
 
+    // Xử lý khi đạn trúng địch để tích cộng dồn hoặc kích hoạt các hiệu ứng Lõi 2 tương ứng.
     internal void Hit(Volley volley, EnemyHealth enemy, Vector2 heading, bool crossedPortal)
     {
         if (!Current(volley) || !Alive(enemy)) return;
@@ -182,6 +199,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         }
     }
 
+    // Chặn đòn đánh bằng Giáp phản pháo khi còn hiệu lực và bắn trả một loạt đạn Shotgun về hướng ngắm.
     internal bool Block(Vector2 source)
     {
         if (!HasShield) return false;
@@ -192,6 +210,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         return true;
     }
 
+    // Kiểm tra quỹ đạo đạn từ `from` đến `next` có đi xuyên cổng vào hay không để dịch chuyển sang cổng thoát.
     internal bool CrossPortal(Volley volley, Vector2 from, Vector2 next, Vector2 heading,
         out Vector2 destination, out Vector2 newHeading)
     {
@@ -202,6 +221,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         float t = Vector2.Dot(entrance - from, movement) / Mathf.Max(movement.sqrMagnitude, 0.0001f);
         if (t < 0f || t > 1f || (from + movement * t - entrance).sqrMagnitude > 0.34f * 0.34f) return false;
 
+        // NOTE: Đảo hướng về -portalDirection để viên đạn sau khi thoát khỏi cổng sau sẽ bay ngược lại xuyên qua mục tiêu lần nữa.
         newHeading = -portalDirection;
         destination = exit + newHeading * 0.18f;
         GameplayAudio.Play(this, 43, GameplayAudio.Phase.Travel);
@@ -215,6 +235,9 @@ internal sealed class GunCoreTwo : MonoBehaviour
     private static Quaternion Rotation(Vector2 heading) =>
         Quaternion.Euler(0f, 0f, Vector2.SignedAngle(Vector2.right, heading));
 
+    // ======================== Nhánh Shotgun: Giáp phản pháo & Lưỡi cưa ========================
+
+    // Hiển thị vòng giáp năng lượng quanh người chơi trong suốt thời gian HasShield.
     private IEnumerator Shield()
     {
         GameplayAudio.Play(this, 39);
@@ -229,6 +252,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // Tạo lưỡi cưa quay quanh mục tiêu theo hình elip và gây sát thương định kỳ khi người chơi đứng đủ gần (<= 3.5f).
     private IEnumerator Saw(EnemyHealth enemy)
     {
         GameplayAudio.Play(this, 40);
@@ -248,6 +272,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
             float radius = 0.32f;
             if (targetView != null && targetView.sprite != null)
             {
+                // NOTE: Collider của bia tập lớn hơn hình vẽ thực tế, nên bám theo bounds của SpriteRenderer để răng cưa ôm sát thân địch.
                 // The practice collider is much larger than the visible enemy.
                 Bounds bounds = targetView.bounds;
                 center = bounds.center;
@@ -274,6 +299,9 @@ internal sealed class GunCoreTwo : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // ======================== Nhánh SMG: Độc Plasma & Vùng phân rã ========================
+
+    // Gắn hoặc làm mới hiệu ứng độc Plasma trên mục tiêu (làm chậm tăng dần và rút máu theo chu kỳ).
     internal void ApplyPoison(Volley volley, EnemyHealth enemy)
     {
         if (!Current(volley) || !Alive(enemy)) return;
@@ -302,6 +330,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         var spots = new SpriteRenderer[PoisonBodySpots.Length];
         if (newArt.NoGlowMaterial != null)
         {
+            // NOTE: Bật khoá màu _PoisonInk để các đốm độc bám trên thân địch không bị hiệu ứng phát sáng quá gắt.
             var key = new MaterialPropertyBlock();
             key.SetFloat("_GlowCutoff", 0.34f);
             key.SetFloat("_PoisonInk", 1f);
@@ -371,6 +400,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         poisons.Clear();
     }
 
+    // Tích điểm Phân rã trên địch; khi đủ 8 đòn sẽ mở Vùng phân rã và gây sát thương liên tục theo nhịp.
     private void Decay(EnemyHealth enemy)
     {
         if (Time.time >= decayUntil)
@@ -413,6 +443,9 @@ internal sealed class GunCoreTwo : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // ======================== Nhánh Rocket: Cổng xuyên kích & Mỏ neo xuyên tâm ========================
+
+    // Mở cặp cổng vào/ra ở hai phía trước và sau mục tiêu dọc theo hướng bắn.
     private void OpenPortal(EnemyHealth enemy, Vector2 heading)
     {
         bool alreadyOpen = HasPortal;
@@ -423,6 +456,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         {
             center = hitbox.bounds.center;
             Vector2 extents = hitbox.bounds.extents;
+            // NOTE: Chiếu extents lên hướng bắn để đảm bảo cả hai cổng nằm ngoài collider mục tiêu, tránh kẹt đạn khi dịch chuyển.
             // Keep both openings outside the target silhouette and its collision bounds.
             var projection = new Vector2(Mathf.Abs(portalDirection.x), Mathf.Abs(portalDirection.y));
             offset = Mathf.Max(1.25f, Vector2.Dot(extents, projection) + 0.48f);
@@ -433,6 +467,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         if (!alreadyOpen) StartCoroutine(Portals());
     }
 
+    // Duy trì cặp cổng và tia năng lượng nối giữa hai cổng, định kỳ gây sát thương lên địch đứng giữa tia.
     private IEnumerator Portals()
     {
         GameplayAudio.Play(this, 43);
@@ -468,6 +503,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         Destroy(beam.gameObject);
     }
 
+    // Quét CircleCast dọc đoạn nối hai cổng để gây sát thương tối đa 1 lần mỗi nhịp cho từng mục tiêu.
     private void DamagePortalBeam(Vector2 from, Vector2 to)
     {
         const float beamRadius = 0.18f;
@@ -484,6 +520,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         }
     }
 
+    // Cắm cọc Tesla nối dây sét vào mục tiêu: nếu địch chạy quá xa làm đứt dây sẽ bị choáng + sát thương lớn, nếu không sẽ nổ AoE khi hết giờ.
     private IEnumerator Anchor(EnemyHealth enemy, Vector2 heading)
     {
         GameplayAudio.Play(this, 44);
@@ -580,6 +617,8 @@ internal sealed class GunCoreTwo : MonoBehaviour
         anchorStuns.Clear();
     }
 
+    // ======================== Helpers Dựng Hình & Unity Lifecycle ========================
+
     private SpriteRenderer Visual(string label, Vector2 position, Vector2 heading, float size)
     {
         var obj = new GameObject(label);
@@ -603,6 +642,7 @@ internal sealed class GunCoreTwo : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // Cắt lười (lazy-slice) 32 frame từ spritesheet 8x4 (mỗi ô 256x256) và cache lại dùng dần.
     internal Sprite Frame(Art art, float elapsed, int fps)
     {
         int index = (int)art;

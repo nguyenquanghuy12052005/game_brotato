@@ -10,10 +10,14 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Networking;
 #endif
 
+// Điều khiển minigame Chém Hoa Quả (Fruit Slice), gắn lên GameObject trung tâm của scene minigame hoặc prefab nạp lúc đấu boss.
+// Sử dụng IMGUI (OnGUI) để vẽ arena và InputSystem.onEvent để bắt quỹ đạo chuột tốc độ cao khi người chơi giữ chuột trái để chém.
 [DisallowMultipleComponent]
 public sealed class FruitSlice : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector & Tài nguyên ========================
     #region Inspector and resources
+    // Mô tả thông số cấu hình cho từng loại hoa quả (tên asset, nhãn hiển thị, điểm, trọng số rơi, kích thước, tốc độ và màu nước ép).
     [Serializable]
     private sealed class Fruit
     {
@@ -31,18 +35,36 @@ public sealed class FruitSlice : MonoBehaviour
         }
     }
 
+    [Header("Mục tiêu & Nhịp độ vòng chơi")]
+    [Tooltip("Điểm mục tiêu cần đạt, số giây đếm ngược trước khi bắt đầu và giá xu mỗi lần chơi lại.")]
     [SerializeField, Min(1)] private int goal = 480, countdownSeconds = 3, retryCost = 50;
+    [Tooltip("Số xu khởi tạo cho ví thử nghiệm độc lập và điểm thưởng cộng thêm cho mỗi nấc combo.")]
     [SerializeField, Min(0)] private int trialCoins = 150, comboBonus = 4;
+    [Tooltip("Tổng thời gian của một lượt chơi (giây).")]
     [SerializeField, Min(1)] private float duration = 20;
+
+    [Header("Vật lý tung quả & Combo")]
+    [Tooltip("Gia tốc trọng trường cơ bản kéo quả và bom rơi xuống theo trục Y của arena.")]
     [SerializeField, Min(30)] private float gravity = 540;
+    [Tooltip("Khoảng cách giữa các đợt tung quả đầu trận, cuối trận và độ trễ trước khi bom bắt đầu xuất hiện.")]
     [SerializeField, Min(.1f)] private float earlyInterval = 1.36f, lateInterval = 1.02f, bombDelay = 1.35f;
+    [Tooltip("Hệ số tăng trọng lực cho hoa quả ở cuối trận để nhịp rơi nhanh hơn.")]
     [SerializeField, Min(1)] private float lateFruitGravityMultiplier = 1.35f;
+    [Tooltip("Cửa sổ thời gian giữ chuỗi combo và mốc giây cuối bắt đầu phát tiếng tick cảnh báo.")]
     [SerializeField, Min(.05f)] private float comboWindow = .25f, warningSeconds = 5;
+    [Tooltip("Quãng đường tối đa (pixel layout) giữa hai nhát chém để vẫn tính nối tiếp combo.")]
     [SerializeField, Min(1)] private float comboDistance = 220;
+    [Tooltip("Khoảng tách hai nửa quả khi bị chém (tính theo tỷ lệ kích thước quả).")]
     [SerializeField, Range(.16f,.40f)] private float splitGap = .27f;
+    [Tooltip("Lực văng ngang đẩy hai nửa quả tách ra sau khi chém.")]
     [SerializeField, Min(20)] private float splitKick = 190;
+
+    [Header("Âm thanh, Font & Danh sách hoa quả")]
+    [Tooltip("Âm lượng nhạc nền và âm lượng hiệu ứng (SFX) trong minigame.")]
     [SerializeField, Range(0,1)] private float musicVolume = .20f, sfxVolume = .8f;
+    [Tooltip("Font chữ hỗ trợ tiếng Việt dùng cho toàn bộ HUD và hộp thoại IMGUI.")]
     [SerializeField] private Font vietnameseFont;
+    [Tooltip("Danh sách các loại hoa quả có thể xuất hiện cùng điểm số và trọng số ngẫu nhiên.")]
     [SerializeField] private Fruit[] fruits = {
         new Fruit("apple","Táo",10,24,83,1f,"#ff695e"), new Fruit("orange","Cam",12,22,86,1.02f,"#ffa343"),
         new Fruit("banana","Chuối",14,17,105,.94f,"#ffd96a"), new Fruit("watermelon","Dưa hấu",16,15,99,.95f,"#f64f77"),
@@ -66,12 +88,15 @@ public sealed class FruitSlice : MonoBehaviour
     private int voiceIndex;
     private bool soundOn = true;
 
+    // ======================== Unity Lifecycle & Tải tài nguyên ========================
+    // Tạo camera nền nếu scene chưa có Camera.main, nạp sprite/hitMask/audio từ Resources và dựng pool 8 AudioSource cho SFX.
     private void Awake()
     {
         wallet ??= new TrialWallet(trialCoins);
         if (vietnameseFont == null) vietnameseFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (Camera.main == null)
         {
+            // NOTE: Vẽ hoàn toàn qua OnGUI nên camera phụ chỉ tô nền tối (cullingMask = 0) và cung cấp AudioListener.
             var display = new GameObject("FruitSlice Camera");
             display.transform.SetParent(transform,false);
             var camera = display.AddComponent<Camera>();
@@ -139,6 +164,7 @@ public sealed class FruitSlice : MonoBehaviour
     }
 #endif
 
+    // Giải phóng các texture procedural và AudioClip tạm đã tải trong Editor khi object bị hủy.
     private void OnDestroy()
     {
         if (glow != null) Destroy(glow);
@@ -149,6 +175,7 @@ public sealed class FruitSlice : MonoBehaviour
     }
     #endregion
 
+    // ======================== Ví tiền & Quản lý lượt chơi ========================
     #region Wallet and round
     public interface IWallet
     {
@@ -177,6 +204,7 @@ public sealed class FruitSlice : MonoBehaviour
     private IWallet wallet;
     private Action<bool> bossResult;
 
+    // Kích hoạt lượt chơi gắn với hệ thống đấu boss; callback completed trả về true nếu thắng.
     internal void BeginBossAttempt(Action<bool> completed)
     {
         bossResult = completed;
@@ -229,6 +257,7 @@ public sealed class FruitSlice : MonoBehaviour
         }
     }
 
+    // Kết thúc lượt chơi (thắng, hết giờ hoặc trúng bom), dừng spawn và chuyển sang pha Ending để phát hiệu ứng trước khi báo kết quả.
     private void Finish(bool won,bool bomb = false)
     {
         if (phase != Phase.Playing) return;
@@ -246,7 +275,9 @@ public sealed class FruitSlice : MonoBehaviour
     }
     #endregion
 
+    // ======================== Tung quả, Va chạm & Input chuột ========================
     #region Toss, collision and input
+    // Đại diện một quả hoặc bom đang bay trong arena (Fruit == null nghĩa là bom).
     private sealed class Body
     {
         public Fruit Fruit;
@@ -259,6 +290,7 @@ public sealed class FruitSlice : MonoBehaviour
         public bool Bomb => Fruit == null;
     }
 
+    // Lưới va chạm 48x48 dựng từ kênh alpha của sprite để nét chém khớp hình dáng thật thay vì chỉ dùng hình tròn.
     private sealed class HitMask
     {
         private const int Grid = 48;
@@ -273,6 +305,7 @@ public sealed class FruitSlice : MonoBehaviour
             {
                 float u = (x+.5f)/Grid, v = (y+.5f)/Grid;
                 var point = new Vector2(u-.5f,v-.63f);
+                // NOTE: Thu gọn vùng va chạm của bom vào thân tròn (loại dây ngòi) để người chơi không bị nổ oan khi lướt sát mép.
                 if (bomb && point.sqrMagnitude > .36f*.36f) continue;
                 int px = Mathf.Min(texture.width-1,(int)(u*texture.width));
                 int py = Mathf.Min(texture.height-1,(int)((1-v)*texture.height));
@@ -282,6 +315,7 @@ public sealed class FruitSlice : MonoBehaviour
             for (int x = 0; x < Grid; x++)
             {
                 int i = y*Grid+x;
+                // NOTE: Mở rộng thêm 1 ô lân cận cho hoa quả để cảm giác chém nhạy hơn ở rìa sprite.
                 solid[i] = shape[i] || (!bomb && ((x>0 && shape[i-1]) || (x<Grid-1 && shape[i+1]) ||
                     (y>0 && shape[i-Grid]) || (y<Grid-1 && shape[i+Grid])));
             }
@@ -332,6 +366,7 @@ public sealed class FruitSlice : MonoBehaviour
         dragging = holding = false;
     }
 
+    // NOTE: Tắt gộp event chuột thừa của Input System trong lúc chơi để giữ trọn các mẫu di chuyển nhanh giữa các frame.
     private void KeepMouseSamples()
     {
         if (roundInputSettings != null || InputSystem.settings.disableRedundantEventsMerging ||
@@ -340,6 +375,7 @@ public sealed class FruitSlice : MonoBehaviour
         roundInputSettings.disableRedundantEventsMerging = true;
     }
 
+    // Khôi phục lại cấu hình gộp event mặc định của Input System khi kết thúc ván hoặc disable component.
     private void RestoreInputSettings()
     {
         if (roundInputSettings == null) return;
@@ -347,6 +383,7 @@ public sealed class FruitSlice : MonoBehaviour
         roundInputSettings = null;
     }
 
+    // Lắng nghe từng sự kiện di/nhấn chuột từ InputSystem.onEvent đưa vào hàng đợi để tránh mất nét chém khi vẩy chuột nhanh.
     private void CaptureMouse(InputEventPtr inputEvent, InputDevice device)
     {
         if (phase != Phase.Playing || device is not Mouse mouse ||
@@ -368,6 +405,7 @@ public sealed class FruitSlice : MonoBehaviour
         return fruits[0];
     }
 
+    // Lên lịch tung một đợt quả (2-3 quả tùy tiến độ trận) và tối đa 1 bom ở lane riêng biệt.
     private void Wave()
     {
         float difficulty = Mathf.Clamp01(elapsed/duration);
@@ -392,6 +430,7 @@ public sealed class FruitSlice : MonoBehaviour
         nextWave = elapsed+Mathf.Lerp(earlyInterval,lateInterval,difficulty)+Range(0,.08f);
     }
 
+    // Tạo một quả hoặc bom từ đáy arena với vận tốc đầu tính theo chiều cao đỉnh ngẫu nhiên.
     private void Spawn(Fruit fruit,int lane)
     {
         float size = fruit?.size ?? 104, x = 104+lane*171+Range(-14,14), y = Height+size*.5f;
@@ -458,6 +497,7 @@ public sealed class FruitSlice : MonoBehaviour
         return t >= 0 && t <= 1 ? t : -1;
     }
 
+    // Quét đoạn thẳng đường chém từ start đến end trong Arena, sắp xếp các va chạm theo thứ tự thời gian t để xử lý chính xác.
     private void Sweep(Vector2 start,Vector2 end)
     {
         Vector2 delta = end-start;
@@ -481,12 +521,14 @@ public sealed class FruitSlice : MonoBehaviour
         foreach (Body body in bodies)
         {
             if (body.Used) continue;
+            // NOTE: Ưu tiên kiểm tra theo vị trí/góc đã vẽ ở khung hình Repaint gần nhất để cảm giác chém khớp với mắt nhìn.
             Vector2 position = body.HasShown ? body.ShownPoint : body.Point;
             float angle = body.HasShown ? body.ShownAngle : body.Angle;
             if (position.y-body.Size*.5f > Height || position.y+body.Size*.5f < 0) continue;
             float t = BodyContact(body,start,end,position,angle);
             if (t >= 0) contacts.Add((body,t));
         }
+        // NOTE: Nếu chạm cùng lúc tại một giá trị t, ưu tiên xét bom trước để không bỏ qua va chạm bom.
         contacts.Sort((a,b) => a.time != b.time ? a.time.CompareTo(b.time) : b.body.Bomb.CompareTo(a.body.Bomb));
         foreach (var hit in contacts)
         {
@@ -518,6 +560,7 @@ public sealed class FruitSlice : MonoBehaviour
         return Contact(start,end,position+offset,body.Bomb ? body.Radius : body.Size*.43f);
     }
 
+    // Xử lý chém trúng một quả: tính combo, cộng điểm, tách hai nửa quả văng ra và tạo vệt nước ép.
     private void Slice(Body body,Vector2 direction,Vector2 contact,float at)
     {
         if (clock-lastCut > comboWindow || at-lastCutDistance > comboDistance) combo = 0;
@@ -558,6 +601,7 @@ public sealed class FruitSlice : MonoBehaviour
 
     private void Update()
     {
+        // NOTE: Dùng unscaledDeltaTime giới hạn 0.1s để minigame chạy bình thường khi trận đấu chính đang pause (timeScale = 0).
         float dt = Mathf.Min(.10f,Time.unscaledDeltaTime);
         clock += dt;
         Animate(dt);
@@ -615,6 +659,7 @@ public sealed class FruitSlice : MonoBehaviour
     }
     #endregion
 
+    // ======================== Hiển thị VFX, Texture Procedural & IMGUI ========================
     #region Presentation
     private sealed class Effect
     {
@@ -692,6 +737,7 @@ public sealed class FruitSlice : MonoBehaviour
         juiceDrop = MakeRadialTexture(true);
     }
 
+    // Sinh texture vệt chém cong dùng cho hiệu ứng đường cắt trên quả.
     private static Texture2D MakeBladeCutTexture()
     {
         const int width = 192, height = 128;
@@ -717,6 +763,7 @@ public sealed class FruitSlice : MonoBehaviour
         return texture;
     }
 
+    // Sinh texture tròn tỏa sáng cho đầu bút vệt chém hoặc giọt nước ép bắn ra.
     private static Texture2D MakeRadialTexture(bool droplet)
     {
         const int size = 96;
@@ -750,6 +797,7 @@ public sealed class FruitSlice : MonoBehaviour
         offset=(new Vector2(Screen.width,Screen.height)-ReferenceResolution*fit)*.5f;
     }
 
+    // Vẽ toàn bộ giao diện minigame (arena, thanh điểm, bảng điểm bên phải và hướng dẫn) trên layout tham chiếu 1920x1080.
     private void OnGUI()
     {
         if (headline == null) Styles();
@@ -923,6 +971,7 @@ public sealed class FruitSlice : MonoBehaviour
     private static void Label(Rect r,string s,GUIStyle style,Color color) { style.normal.textColor=color; GUI.Label(r,s,style); }
     private static void Box(Rect r,Color tint) => Draw(Texture2D.whiteTexture,r,tint);
 
+    // Lấy mẫu lại các đoạn chuột đã lưu theo khoảng cách đều để vẽ vệt chém mượt, thuôn nhỏ về đuôi.
     private void DrawCursorTrail()
     {
         int first = 0;

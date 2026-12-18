@@ -3,16 +3,19 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
+// Công cụ Editor tự động import sprite VFX 8 frame, tạo AnimationClip, AnimatorController và prefab cho các skill cận chiến.
 public static class MeleeSkillAssetBuilder
 {
     private const string Root = "Assets/Prefabs/Player/Melee/Shared/VFX/MeleeSkills";
 
+    // Chạy từ menu Tools để build đồng loạt 8 bộ VFX kỹ năng cho Assassin, DaoWarrior và QiSwordsman.
     [MenuItem("Tools/Brotato/Build Melee Stage Skills")]
     public static void Build()
     {
         BuildAssets(new[] { "Assassin/TamLienThu", "Assassin/AnTuHuyet", "DaoWarrior/DiaLietTram", "DaoWarrior/HoanhTao", "DaoWarrior/TrongDao", "QiSwordsman/HoiNguyet", "QiSwordsman/PhanQuang", "QiSwordsman/KiemAn" });
     }
 
+    // Import 8 frame PNG (PPU 48, Point filter), dựng AnimationClip 25 FPS, controller và prefab *Visual.prefab cho từng skill.
     private static void BuildAssets(string[] names)
     {
         if (EditorApplication.isPlaying) return;
@@ -40,6 +43,7 @@ public static class MeleeSkillAssetBuilder
                 if (sprite == null) throw new System.InvalidOperationException(file);
                 keys[i] = new ObjectReferenceKeyframe { time = i * .08f, value = sprite };
             }
+            // NOTE: Riêng LuoiDaoHoThe là hiệu ứng xoay quanh người nên lặp về frame 0; các skill khác gán null ở cuối để tự ẩn sprite.
             bool orbitLoop = name == "LuoiDaoHoThe";
             keys[8] = new ObjectReferenceKeyframe { time = .64f, value = orbitLoop ? keys[0].value : null };
             string clipPath = folder + "/" + name + ".anim";
@@ -71,6 +75,7 @@ public static class MeleeSkillAssetBuilder
                 preview.AddComponent<Animator>().runtimeAnimatorController = controller;
                 PrefabUtility.SaveAsPrefabAsset(preview, folder + "/" + name + "Visual.prefab");
             }
+            // NOTE: Hủy GameObject tạm trong finally để tránh để lại object thừa trong scene đang mở nếu xảy ra lỗi.
             finally { Object.DestroyImmediate(preview); }
         }
         AssetDatabase.SaveAssets();

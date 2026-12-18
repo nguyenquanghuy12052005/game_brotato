@@ -1,18 +1,18 @@
 using UnityEngine;
 
-/// <summary>
-/// Mỗi con quái tự mạnh lên theo thời gian NÓ CÒN SỐNG, không phụ thuộc lúc nó ra trận.
-/// Con ra sau không tự động mạnh hơn con ra trước; con nào sống lâu mới mạnh.
-///
-/// Mặc định: máu +2%/giây, sát thương +1%/giây, dừng tăng ở giây thứ 60
-/// (tức máu tối đa 220%, sát thương tối đa 160% so với lúc mới ra).
-/// </summary>
+// Mỗi con quái tự mạnh lên theo thời gian NÓ CÒN SỐNG, không phụ thuộc lúc nó ra trận.
+// Con ra sau không tự động mạnh hơn con ra trước; con nào sống lâu mới mạnh.
+// Mặc định: máu +2%/giây, sát thương +1%/giây, dừng tăng ở giây thứ 60
+// (tức máu tối đa 220%, sát thương tối đa 160% so với lúc mới ra).
 [RequireComponent(typeof(EnemyHealth))]
 public class EnemyGrowth : MonoBehaviour
 {
     [Header("Mạnh lên theo thời gian sống")]
+    [Tooltip("Tỉ lệ tăng HP tối đa mỗi giây còn sống (ví dụ 0.02 = +2%/giây).")]
     [SerializeField, Min(0f)] private float healthPercentPerSecond = 0.02f;
+    [Tooltip("Tỉ lệ tăng sát thương cận chiến mỗi giây còn sống (ví dụ 0.01 = +1%/giây).")]
     [SerializeField, Min(0f)] private float damagePercentPerSecond = 0.01f;
+    [Tooltip("Thời gian sống tối đa được tính tăng trưởng (giây).")]
     [SerializeField, Min(0f)] private float maxGrowthSeconds = 60f;
 
     private EnemyHealth health;
@@ -64,6 +64,7 @@ public class EnemyGrowth : MonoBehaviour
         ApplyGrowth();
     }
 
+    // Lưu lại mốc HP và sát thương gốc hiện tại để bắt đầu đếm thời gian tăng trưởng.
     private void CaptureBase()
     {
         baseHealth = health.MaxHealth;
@@ -73,6 +74,7 @@ public class EnemyGrowth : MonoBehaviour
         aliveTime = 0f;
     }
 
+    // Tính và áp dụng HP/sát thương mới theo số giây đã sống (giới hạn bởi maxGrowthSeconds).
     private void ApplyGrowth()
     {
         float grown = Mathf.Min(aliveTime, maxGrowthSeconds);

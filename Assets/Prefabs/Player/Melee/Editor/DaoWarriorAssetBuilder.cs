@@ -3,10 +3,12 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
+// Công cụ Editor tự động import sprite, tạo AnimationClip, AnimatorController và prefab hiển thị cho form DaoWarrior.
 public static class DaoWarriorAssetBuilder
 {
     private const string Root = "Assets/Prefabs/Player/Melee/DaoWarrior";
 
+    // Chạy từ menu Tools để build toàn bộ 84 frame, 16 AnimationClip, controller và prefab DaoWarriorVisual.
     [MenuItem("Tools/Brotato/Build DaoWarrior Assets")]
     public static void Build()
     {
@@ -64,9 +66,11 @@ public static class DaoWarriorAssetBuilder
                 keys[frame] = new ObjectReferenceKeyframe { time = time, value = sprite };
                 time += timing[action][frame];
             }
+            // NOTE: Nhân bản frame cuối để giữ đủ thời lượng hiển thị cho frame kết thúc trong AnimationClip.
             keys[keys.Length - 1] = new ObjectReferenceKeyframe { time = time, value = keys[keys.Length - 2].value };
             AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
             var clipSettings = AnimationUtility.GetAnimationClipSettings(clip);
+            // NOTE: Chỉ bật loop cho Idle và Run (index 0, 1); Attack và Death chỉ chạy một lần.
             clipSettings.loopTime = action < 2;
             AnimationUtility.SetAnimationClipSettings(clip, clipSettings);
             AnimatorState state = null;
@@ -86,6 +90,7 @@ public static class DaoWarriorAssetBuilder
             preview.AddComponent<Animator>().runtimeAnimatorController = controller;
             PrefabUtility.SaveAsPrefabAsset(preview, Root + "/DaoWarriorVisual.prefab");
         }
+        // NOTE: Hủy GameObject tạm trong finally để tránh sót object trên scene đang mở nếu lưu prefab lỗi.
         finally { Object.DestroyImmediate(preview); }
         AssetDatabase.SaveAssets();
         Debug.Log("DAO WARRIOR READY: 84 sprites, 16 clips, controller and visual prefab.");

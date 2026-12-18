@@ -1,12 +1,18 @@
 using UnityEngine;
 
 // Shared frame cache for the imported skill sheets. Each sprite keeps its authored contact point.
+// Bộ nhớ đệm cắt và tái sử dụng Sprite từ các spritesheet kỹ năng Súng theo đúng điểm neo (pivot) của từng hiệu ứng.
+// Được GunSkillTestArena gắn lên cùng GameObject để dùng chung cho GunLevel11, GunCoreTwo, GunHexcoreUltimate và GunSkillWeapon.
 internal sealed class GunNewSkillArt : MonoBehaviour
 {
+    // ======================== Danh sách Clip & Cấu hình Lưới Atlas ========================
+
+    // Thứ tự enum phải khớp với thứ tự gán mảng sheets và pixelSheets trong GunSkillTestArena.
     internal enum Clip { Quake, Portal, Shield, Orbit, Rocket, SkyCircle, Fireball, Breath, Sweep, Fuse, RecallOut, RecallReturn, Impact, Saw, HotMuzzle, Heavy, DecayAura, DecayHit, Anchor, Tether, AnchorSnap, CageField, CagePulse, CageCollapse, HealRing, HealHearts, HealSlime, PoisonRing, PortalBeam, TeslaCoil, Stunned, Thunderclap, ChainLightning, BallLightning, EnergyCore, PlasmaExplosion, BlizzardVortex }
     private Texture2D[] textures;
     internal Material NoGlowMaterial { get; private set; }
     private readonly Sprite[][] frames = new Sprite[(int)Clip.BlizzardVortex + 1][];
+    // Kích thước mỗi ô (pixel) tương ứng từng Clip trong enum.
     private static readonly Vector2Int[] Cells =
     {
         new Vector2Int(288,104), new Vector2Int(152,116), new Vector2Int(88,84), new Vector2Int(184,100),
@@ -15,6 +21,7 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         new Vector2Int(256,136), new Vector2Int(60,76), new Vector2Int(112,88), new Vector2Int(72,64), new Vector2Int(264,100),
         new Vector2Int(224,136), new Vector2Int(60,64), new Vector2Int(288,156), new Vector2Int(248,104), new Vector2Int(136,104), new Vector2Int(112,100), new Vector2Int(224,200), new Vector2Int(128,116)
     };
+    // Toạ độ điểm neo (pivot) tính theo pixel từ góc trên-trái mỗi ô; dùng để đặt khớp điểm chạm đất hoặc nòng súng.
     private static readonly Vector2[] Anchors =
     {
         new Vector2(144,94), new Vector2(76,65), new Vector2(44,44), new Vector2(140,65),
@@ -24,6 +31,9 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         new Vector2(112,122), new Vector2(30,28), new Vector2(144,126), new Vector2(136,55), new Vector2(90,41), new Vector2(56,89), new Vector2(112,100), new Vector2(64,102)
     };
     private static readonly float[] PixelsPerUnit = { 100, 85, 40, 70, 90, 42, 70, 32, 21f, 95f, 60f, 60f, 70f, 50f, 60f, 40f, 65f, 60f, 50f, 64f, 55f, 32.692308f, 40.384615f, 50f, 112f, 68f, 67f, 48f, 64f, 88f, 68f, 80f, 64f, 54f, 52f, 24f, 34f };
+    // ======================== Thiết lập & Truy xuất Frame ========================
+
+    // Ghép hai mảng texture (sheets thường và pixelSheets) theo đúng thứ tự enum Clip.
     // Clip order matches the texture references in GunSkillTest.
     internal void Setup(Texture2D[] sheets, Texture2D[] pixelSheets, Material noGlowMaterial)
     {
@@ -33,6 +43,7 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         System.Array.Copy(pixelSheets, 0, textures, sheets.Length, pixelSheets.Length);
     }
 
+    // Lấy (hoặc cắt lười và cache) một frame cụ thể của Clip theo kích thước ô và điểm neo tương ứng.
     internal Sprite Frame(Clip clip, int frame)
     {
         int index = (int)clip;
@@ -43,6 +54,7 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         frame = Mathf.Clamp(frame, 0, frames[index].Length - 1);
         if (frames[index][frame] != null) return frames[index][frame];
         Vector2 anchor = Anchors[index];
+        // NOTE: Rocket (frame 19..33) và Fireball (frame 7..42) có vật thể di chuyển bên trong ô, nên tra bảng tâm riêng theo từng frame.
         if (clip == Clip.Rocket && frame >= 19 && frame <= 33) anchor = RocketCenters[frame - 19];
         if (clip == Clip.Fireball && frame >= 7 && frame <= 42) anchor = FireballCenters[frame - 7];
         int columns = textures[index].width / cell.x;
@@ -50,12 +62,14 @@ internal sealed class GunNewSkillArt : MonoBehaviour
             cell.x, cell.y);
         if (clip == Clip.ChainLightning)
         {
+            // NOTE: Loại bỏ 3 mốc đánh dấu mặt đất bên dưới tia sét trong file nguồn.
             // Exclude the source's three ground markers beneath the lightning.
             rect = new Rect(rect.x + 40f, rect.y + 26f, 192f, 64f);
             anchor -= new Vector2(40f, 14f);
         }
         else if (clip == Clip.BlizzardVortex)
         {
+            // NOTE: Cắt bỏ 15 hàng pixel dưới cùng chứa vệt đất tĩnh để cơn lốc trôi tự nhiên trên mọi địa hình.
             // The bottom 15 rows contain the stationary ground streak.
             rect.yMin += 15f;
             anchor.y = rect.height;
@@ -64,9 +78,11 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         return frames[index][frame] = Sprite.Create(textures[index], rect, pivot, PixelsPerUnit[index], 0, SpriteMeshType.FullRect);
     }
 
+    // Lấy frame lặp vòng trong khoảng [first, first + count - 1] theo thời gian trôi qua và tốc độ fps.
     internal Sprite Loop(Clip clip, float elapsed, float fps, int first, int count) =>
         Frame(clip, first + Mathf.FloorToInt(elapsed * fps) % count);
 
+    // Kéo dãn và xoay dải dây sét nối giữa hai điểm `from` và `to` cho cọc Tesla.
     internal void UpdateLightningLink(SpriteRenderer cable, Vector2 from, Vector2 to, float elapsed)
     {
         const float chainSpan = 175f / 64f;
@@ -77,9 +93,13 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         cable.sprite = Loop(Clip.ChainLightning, elapsed, 30f, 10, 12);
     }
 
+    // Lấy frame tương ứng tiến độ chuẩn hoá [0..1] trong đoạn [first..last].
     internal Sprite Progress(Clip clip, float progress, int first, int last) =>
         Frame(clip, Mathf.Min(last, first + Mathf.FloorToInt(Mathf.Clamp01(progress) * (last - first + 1))));
 
+    // ======================== Cắt Mảnh Hiệu Ứng Độc & Dọn dẹp Bộ nhớ ========================
+
+    // 3 lát cắt đầu là vòng độc dưới chân; 3 lát cắt sau tách các đốm độc ở vai, eo và chân để đổi màu riêng qua shader.
     // The first three slices are the ring outside/below the actor. The last three
     // isolate the authored shoulder, waist and leg sparks for color keying.
     private static readonly Rect[] PoisonPieces =
@@ -109,6 +129,7 @@ internal sealed class GunNewSkillArt : MonoBehaviour
         return poisonFrames[piece, frame] = Sprite.Create(atlas, rect, Vector2.one * 0.5f, 48f, 0, SpriteMeshType.FullRect);
     }
 
+    // Huỷ toàn bộ Sprite được tạo động khi object bị xoá để tránh rò rỉ bộ nhớ texture.
     private void OnDestroy()
     {
         foreach (Sprite sprite in poisonFrames)
@@ -118,6 +139,8 @@ internal sealed class GunNewSkillArt : MonoBehaviour
                 foreach (var sprite in clip)
                     if (sprite != null) Destroy(sprite);
     }
+
+    // ======================== Bảng Tâm Tùy Chỉnh theo Frame ========================
 
     private static readonly Vector2[] RocketCenters =
     {

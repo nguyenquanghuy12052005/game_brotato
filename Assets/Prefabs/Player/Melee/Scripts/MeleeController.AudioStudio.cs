@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+// Phần mở rộng của MeleeController phục vụ AudioPreviewScene để tua và phát thử kỹ năng/bị động theo mốc thời gian.
 public sealed partial class MeleeController
 {
     // Used only by AudioPreviewScene. The existing sandbox keeps its own time and GUI.
@@ -8,6 +9,7 @@ public sealed partial class MeleeController
     internal bool StudioReady => actor != null;
     internal float StudioDuration => selection == Preview.Basic && skillIndex != 0 ? AttackDuration : CurrentSkillDuration;
 
+    // Chuẩn bị form, kỹ năng, bia mục tiêu và trạng thái VFX cho phiên nghe thử trong AudioPreviewScene
     internal void StudioPrepare(int form, int skill, bool targets, bool effects)
     {
         hear = hitStop = shake = false;
@@ -31,12 +33,14 @@ public sealed partial class MeleeController
         if (skill == 0) dummy.enabled = targets;
     }
 
+    // Quy đổi một beat (và tỷ lệ nội suy trong beat) sang thời gian giây thực tế của kỹ năng đang chọn
     internal float StudioTimeOf(int beat, float fraction = 0)
     {
         int index = Mathf.Clamp(beat, 0, Chosen.Beats.Length - 1);
         return Mathf.Lerp(Chosen.Starts[index], Chosen.Starts[index + 1], fraction);
     }
 
+    // Lấy mẫu khung hình tại mốc time; hỗ trợ giữ nguyên tư thế nhân vật khi chỉ muốn xem VFX/bia
     internal void StudioSample(float time, float delta, bool effects, bool targets, bool freezeActor)
     {
         Sprite previous = actor.sprite;
@@ -52,6 +56,7 @@ public sealed partial class MeleeController
             foreach (var target in trainingTargets)
                 if (target != null) target.Renderer.enabled = false;
         }
+        // NOTE: Lưu lại sprite, vị trí và màu trước khi Render để khôi phục nếu freezeActor bật (tránh nhân vật di chuyển khi chỉ nghe thử hiệu ứng).
         if (!freezeActor) return;
         actor.sprite = previous;
         actor.transform.position = previousPosition;
@@ -59,6 +64,7 @@ public sealed partial class MeleeController
         actor.enabled = true;
     }
 
+    // Thiết lập kịch bản nghe thử bị động (Passive) với bia mục tiêu đặt sẵn trước mặt nhân vật
     internal void StudioPassive(int choice, bool targets, bool effects)
     {
         StudioPrepare(0, -1, targets, effects);
@@ -67,6 +73,7 @@ public sealed partial class MeleeController
             trainingTargets[0].Renderer.transform.position = FreeSpawn + TrainingFloor + DummyLift + AimVector * 1.45f;
     }
 
+    // Kích hoạt ngay hiệu ứng và âm thanh của bị động đang chọn trong studio
     internal void StudioFirePassive()
     {
         TriggerPassive(ActorPosition, AimVector);

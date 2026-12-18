@@ -5,22 +5,40 @@ using UnityEngine;
 [Serializable]
 public class EnemySpawnEntry
 {
+    // Prefab quái được spawn cho mục này.
     public GameObject prefab;
+    // Trọng số xuất hiện khi chọn ngẫu nhiên (càng cao càng dễ ra).
     [Min(0f)] public float weight = 1f;
+    // Thời gian (giây) từ lúc bắt đầu map trước khi loại quái này được phép xuất hiện.
     [Min(0f)] public float availableAfter;
+    // Đánh dấu đây là quái tinh anh (Elite).
     public bool isElite;
 }
 
+// Bộ sinh quái theo cấu hình WaveSettings: kiểm soát tần suất spawn, giới hạn số quái sống,
+// chọn loại quái theo trọng số/tinh anh và đồng bộ chỉ số cho từng quái khi vào trận.
 public class EnemySpawner : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Danh sách quái")]
+    [Tooltip("Prefab quái mặc định dùng khi danh sách enemies trống hoặc không có mục hợp lệ.")]
     [SerializeField] private GameObject enemyPrefab;
+    [Tooltip("Danh sách các loại quái có thể sinh ra kèm trọng số và thời điểm mở khoá.")]
     [SerializeField] private EnemySpawnEntry[] enemies;
 
+    [Header("Tham chiếu & Vùng sinh")]
+    [Tooltip("Transform của Player dùng để tính khoảng cách an toàn và làm mục tiêu đuổi theo.")]
     [SerializeField] private Transform player;
+    [Tooltip("Transform cha chứa toàn bộ quái sinh ra nhằm quản lý và đếm số lượng sống.")]
     [SerializeField] private Transform enemiesParent;
+    [Tooltip("Camera chính dùng để tính viền ngoài màn hình khi sinh quái ở chế độ thường.")]
     [SerializeField] private Camera gameplayCamera;
+    [Tooltip("Khoảng đệm (đơn vị) cách mép camera hoặc mép bản đồ khi chọn vị trí spawn.")]
     [SerializeField, Min(0.1f)] private float spawnMargin = 1f;
+    [Tooltip("Khoảng cách tối thiểu từ Player để không sinh quái đè trực tiếp lên người chơi.")]
     [SerializeField, Min(0f)] private float minimumPlayerDistance = 3f;
+
+    // ======================== Trạng thái Runtime & Thống kê ========================
 
     private WaveSettings settings;
     private float nextSpawnTime;
@@ -50,6 +68,7 @@ public class EnemySpawner : MonoBehaviour
         ? enemiesParent.GetComponentsInChildren<EnemyHealth>()
         : System.Array.Empty<EnemyHealth>();
 
+    // Trả về con quái đầu tiên còn sống thuộc spawner này.
     public EnemyHealth FirstLivingEnemy()
     {
         foreach (EnemyHealth enemy in GetOwnedEnemies())
@@ -57,6 +76,7 @@ public class EnemySpawner : MonoBehaviour
         return null;
     }
 
+    // Tổng số quái hiện còn sống dưới enemiesParent.
     public int AliveCount
     {
         get
@@ -68,6 +88,8 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
+    // ======================== Cấu hình Wave & Ràng buộc ========================
+    // Cấu hình spawner theo WaveSettings và đồng bộ lại chỉ số cho quái đang có trong scene.
     public void ConfigureForWave(WaveSettings wave)
     {
         settings = wave;
@@ -80,6 +102,7 @@ public class EnemySpawner : MonoBehaviour
                 ConfigureEnemy(enemy.gameObject);
     }
 
+    // Cấu hình spawner cho một pha cụ thể với prefab cố định.
     public void ConfigureForPhase(WaveSettings phase, GameObject prefab)
     {
         settings = phase;
@@ -88,6 +111,7 @@ public class EnemySpawner : MonoBehaviour
         // Quái còn sống giữ nguyên HP/sát thương/tốc độ pha đã spawn; không hồi đầy HP.
     }
 
+    // Kích hoạt chế độ bản đồ live (BalancingTest) với vùng giới hạn area và reset mốc đếm khi đổi map.
     internal void ConfigureLiveMap(Rect area)
     {
         if (!liveMapSpawn || liveMapArea != area)
@@ -121,9 +145,11 @@ public class EnemySpawner : MonoBehaviour
             if (enemy != null) enemy.SetPlayerActor(player);
     }
 
+    // Sinh boss của pha hiện tại vào object encounter riêng dưới enemiesParent và gắn boundary/marker.
     internal EnemyHealth SpawnPhaseBoss(GameObject prefab, Vector2 position)
     {
         if (prefab == null || enemiesParent == null || player == null) return null;
+        // NOTE: Dịch chuyển boss sang trái nếu vị trí truyền vào quá gần Player.
         if (Vector2.Distance(position, player.position) < minimumPlayerDistance)
             position.x -= 10f;
         var encounter = new GameObject($"{prefab.name} encounter");
@@ -143,6 +169,7 @@ public class EnemySpawner : MonoBehaviour
 
     public void StopSpawning() => settings = null;
 
+    // Đặt lại các bộ đếm thống kê spawn/tiêu diệt khi sang map mới.
     public void ResetMapTelemetry()
     {
         spawnAttempts = 0;
@@ -151,6 +178,7 @@ public class EnemySpawner : MonoBehaviour
         defeatedCount = 0;
     }
 
+    // ======================== Unity Lifecycle ========================
     private void OnEnable() => EnemyHealth.Defeated += OnEnemyDefeated;
     private void OnDisable() => EnemyHealth.Defeated -= OnEnemyDefeated;
 
@@ -173,6 +201,7 @@ public class EnemySpawner : MonoBehaviour
         Debug.Log($"[Spawner] Bảng quái mới: {count} loại.");
     }
 
+    // Kiểm tra nhịp spawn theo spawnInterval và sinh tối đa số quái còn trống so với maxEnemiesAlive.
     private void Update()
     {
         if ((gameManager != null && !gameManager.IsPlaying) || settings == null || player == null ||
@@ -181,6 +210,7 @@ public class EnemySpawner : MonoBehaviour
 
         nextSpawnTime = Time.time + Mathf.Max(0.05f, settings.spawnInterval);
         int batch = Mathf.Max(1, settings.spawnBatch);
+        // NOTE: Trừ bossCount ra khỏi AliveCount để boss đang sống không chiếm chỗ giới hạn quái thường.
         int bossCount = phaseBoss != null && phaseBoss.CurrentHealth > 0 ? 1 : 0;
         int room = Mathf.Max(0, settings.maxEnemiesAlive - (AliveCount - bossCount));
         if (room <= 0)
@@ -198,6 +228,8 @@ public class EnemySpawner : MonoBehaviour
         if (batch > count) capBlocked += batch - count;
     }
 
+    // ======================== Logic chọn & sinh quái ========================
+    // Kiểm tra quái có hợp lệ và đã đủ thời gian mở khoá (availableAfter) trên bản đồ live chưa.
     private bool IsAvailable(EnemySpawnEntry entry) => entry != null && entry.prefab != null &&
         entry.weight > 0f && (!liveMapSpawn || Time.time - liveMapStartedAt >= entry.availableAfter);
 
@@ -205,6 +237,7 @@ public class EnemySpawner : MonoBehaviour
     private GameObject PickPrefab()
     {
         if (phasePrefab != null) return phasePrefab;
+        // NOTE: Trên map có boss, ưu tiên ép ra tinh anh theo nhịp EliteSpacing trong cửa sổ rơi chìa.
         if (terrain != null && terrain.HasMapBoss && liveMapSpawn &&
             farmElites < BalancingRunPickups.KeyEliteWindow && farmSpawns >= (farmElites + 1) * EliteSpacing && enemies != null)
         {
@@ -236,6 +269,7 @@ public class EnemySpawner : MonoBehaviour
         return enemyPrefab;
     }
 
+    // Thử tìm vị trí hợp lệ (tối đa 16 lần, ưu tiên hố Moon nếu có) để sinh và cấu hình một quái mới.
     private bool SpawnEnemy()
     {
         GameObject prefab = PickPrefab();
@@ -273,6 +307,7 @@ public class EnemySpawner : MonoBehaviour
         return false;
     }
 
+    // Gán mục tiêu, tốc độ, HP và sát thương theo WaveSettings; áp thêm hệ số cung thủ/tinh anh/BalancingTest.
     private void ConfigureEnemy(GameObject enemy)
     {
         EnemyController controller = enemy.GetComponent<EnemyController>();
@@ -319,6 +354,7 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
+    // Tính sát thương cuối cho quái (tinh anh +25%, bản đồ BalancingTest giảm nhẹ ~10%).
     private int ScaledDamage(GameObject enemy)
     {
         int damage = terrain != null && enemy.TryGetComponent(out EnemyHealth health) && health.IsElite
@@ -326,8 +362,10 @@ public class EnemySpawner : MonoBehaviour
         return liveMapSpawn ? ReducedCombatStat(damage) : damage;
     }
 
+    // Làm tròn giảm nhẹ chỉ số (~90%) cho chế độ BalancingTest.
     private static int ReducedCombatStat(int value) => Mathf.Max(1, Mathf.FloorToInt(value * .9f + .5f));
 
+    // Tắt và huỷ toàn bộ quái hiện có dưới enemiesParent (dùng khi dọn wave hoặc reset).
     public void ClearEnemies()
     {
         if (enemiesParent == null) return;
@@ -338,6 +376,7 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
+    // Kiểm tra vị trí spawn có đè lên collider vật cản tĩnh (tường/chướng ngại vật) hay không.
     private bool IsBlockedSpawn(Vector2 position)
     {
         var filter = new ContactFilter2D { useTriggers = false };
@@ -347,12 +386,14 @@ public class EnemySpawner : MonoBehaviour
             Collider2D obstacle = spawnObstacles[i];
             if (!(obstacle is BoxCollider2D)) continue;
             Rigidbody2D body = obstacle.attachedRigidbody;
+            // NOTE: Bỏ qua collider động và quái khác, chỉ chặn khi gặp vật cản tĩnh thuộc môi trường.
             if ((body == null || body.bodyType == RigidbodyType2D.Static) &&
                 obstacle.GetComponentInParent<EnemyHealth>() == null) return true;
         }
         return false;
     }
 
+    // Chọn ngẫu nhiên một điểm trên 4 cạnh viền camera (hoặc viền liveMapArea nếu đang dùng bản đồ live).
     private Vector3 GetSpawnPosition()
     {
         float halfHeight = gameplayCamera.orthographicSize;

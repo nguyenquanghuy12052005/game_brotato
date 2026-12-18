@@ -4,10 +4,18 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
+// Bộ điều phối trung tâm của Audio Preview Studio (phần logic; phần vẽ giao diện nằm ở AudioPreviewUI.cs).
+// Gắn trên controller chính trong AudioPreviewScene để nạp catalog, điều khiển phát thử và lưu kết quả duyệt vào PlayerPrefs.
 public sealed partial class AudioPreviewController : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Tham chiếu Driver")]
+    [Tooltip("Driver dựng sân minh họa nhân vật và VFX theo thời gian cue")]
     [SerializeField] private AudioPreviewCharacterDriver stage;
+    [Tooltip("Driver nạp và phát file âm thanh Preview")]
     [SerializeField] private AudioPreviewAudioDriver sound;
+
+    // ======================== Trạng thái Runtime & Bộ lọc ========================
     private AudioPreviewEntry[] entries;
     private AudioPreviewEntry current;
     private readonly Dictionary<int,int> available = new();
@@ -27,6 +35,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         "HEXCORE và tiến trình","Sự kiện gameplay","Menu và UI","Môi trường","Nhạc nền"};
     private static readonly string[] CategoryLabels = {"Nhân vật","Hệ Súng","Hệ Cận chiến","Hệ Pháp sư","Quái vật / Boss",
         "HEXCORE & tiến trình","Gameplay & sự kiện","UI","Môi trường","Nhạc nền"};
+    // ======================== Thuộc tính suy diễn trạng thái Cue ========================
     private AudioPreviewVariant Variant => current.variants[version];
     private bool Track => current.id != 141 &&
         (current.category=="Nhạc nền" || current.id is >= 134 and <= 137 or 145);
@@ -44,6 +53,8 @@ public sealed partial class AudioPreviewController : MonoBehaviour
     private string Status => Variant.silent && mode == 0 ? "Không có tiếng riêng" :
         sound.Problem ?? (pendingSource ? "Đang mở take nguồn" : sound.Loading ? "Đang đọc âm thanh" : sound.Playing ? (Loop ? "Đang lặp" : "Đang phát") : reachedEnd ? "Đã phát hết" : "Sẵn sàng");
 
+    // ======================== Unity Lifecycle ========================
+    // Nạp catalog, tìm biến thể đầu tiên có file hợp lệ cho mỗi cue, chờ sân Cận chiến sẵn sàng rồi chọn cue khởi đầu.
     private IEnumerator Start()
     {
         entries=AudioPreviewCatalog.Load()?.entries;
@@ -58,6 +69,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         Select(Array.Find(entries, row=>row.id==71) ?? entries[0], false);
     }
 
+    // Cập nhật mix âm thanh, đợi video take nguồn (nếu có) trước khi phát và đồng bộ stage.Sample theo đồng hồ audio.
     private void Update()
     {
         if (current == null) return;
@@ -80,6 +92,8 @@ public sealed partial class AudioPreviewController : MonoBehaviour
             animate, vfx, dummy, zoom, AnimatedTake && playing);
     }
 
+    // ======================== Điều khiển phát & Duyệt biến thể ========================
+    // Chọn một cue mới, đặt lại bộ lọc nhánh nếu đổi danh mục, khôi phục ghi chú đã lưu và chuẩn bị sân minh họa.
     private void Select(AudioPreviewEntry item, bool audition)
     {
         sound.StopClip();
@@ -123,6 +137,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         return Variant.mix;
     }
 
+    // Chuẩn bị sân minh họa rồi phát âm thanh; nếu có video take nguồn đang prepare thì chờ tối đa 3 giây để đồng bộ tiếng và hình.
     private void PlayCue()
     {
         reachedEnd=false;
@@ -180,15 +195,18 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         PlayCue();
     }
 
+    // Bật/tắt bù nhìn mục tiêu và dựng lại sân Cận chiến nếu cần.
     private void SetDummy()
     {
         dummy=!dummy;
         // The melee sandbox places its training dummies at the start of each take.
+        // NOTE: Sân Cận chiến chỉ đặt bù nhìn lúc bắt đầu take nên cần phát lại hoặc chuẩn bị lại sân để cập nhật.
         if (!stage.IsMelee) return;
         if (sound.Playing || sound.Loading || pendingSource) PlayCue();
         else PrepareStage();
     }
 
+    // Trả về nhãn trạng thái duyệt của cue hiện tại dựa trên catalog và đánh dấu lưu trong PlayerPrefs.
     private string ReviewStatus(AudioPreviewEntry item)
     {
         if (!available.TryGetValue(item.id, out int first)) return "Thiếu audio";
@@ -204,6 +222,7 @@ public sealed partial class AudioPreviewController : MonoBehaviour
         };
     }
 
+// ======================== Hỗ trợ Editor Test ========================
 #if UNITY_EDITOR
     internal bool StudioAvailable => entries?.Length==146 && current!=null;
     internal void StudioSelect(int id, bool audition) => Select(Array.Find(entries,row=>row.id==id), audition);

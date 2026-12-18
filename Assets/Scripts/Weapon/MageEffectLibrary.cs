@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// Định danh các hiệu ứng hình ảnh của Pháp sư; thứ tự phải khớp đúng với mảng atlases trong Inspector.
 public enum MageEffectId
 {
     Heal, Shockwave, Gravity, Fireball, Explosion, Burn, IceBreath, Freeze,
@@ -8,6 +9,7 @@ public enum MageEffectId
     RuneCircle, ArcaneOrb, ArcaneMissiles
 }
 
+// Kho hiệu ứng sprite-sheet của Pháp sư: cắt khung hình từ Texture2D atlas theo thông số cố định và sinh GameObject phát animation.
 public sealed class MageEffectLibrary : MonoBehaviour
 {
     // The PNG exports have no JSON in the project. Frame sizes and counts are
@@ -28,10 +30,16 @@ public sealed class MageEffectLibrary : MonoBehaviour
         }
     }
 
+    // ======================== Cấu hình Inspector & Cache ========================
+    [Header("Cấu hình Sprite Atlas")]
+    [Tooltip("Danh sách Texture2D sprite-sheet theo đúng thứ tự enum MageEffectId (18 phần tử).")]
     [SerializeField] private Texture2D[] atlases = new Texture2D[18];
+    [Tooltip("Hệ số phóng đại chung áp dụng cho mọi hiệu ứng khi hiển thị trên màn hình.")]
     [SerializeField, Range(0.5f, 3f)] private float visualScale = 2.2f;
     private readonly Dictionary<MageEffectId, Sprite[]> sprites = new Dictionary<MageEffectId, Sprite[]>();
 
+    // ======================== Bảng thông số Sprite Sheet ========================
+    // Trả về kích thước 1 khung hình, tổng số frame, FPS và cờ lặp lại cho từng hiệu ứng.
     private static Sheet GetSheet(MageEffectId id)
     {
         switch (id)
@@ -57,6 +65,8 @@ public sealed class MageEffectLibrary : MonoBehaviour
         }
     }
 
+    // ======================== Logic chính: Phát & Cắt Sprite ========================
+    // Tạo GameObject hiệu ứng tại vị trí chỉ định và gắn MageEffectPlayer để chạy animation.
     public MageEffectPlayer Play(MageEffectId id, Vector3 position, float scale = 1f,
         Transform parent = null, int sortingOrder = 20, bool loop = false)
     {
@@ -75,12 +85,14 @@ public sealed class MageEffectLibrary : MonoBehaviour
         return player;
     }
 
+    // Lấy một khung hình cụ thể trong bộ sprite của hiệu ứng (dùng cho UI/overlay tĩnh).
     public Sprite GetFrame(MageEffectId id, int index)
     {
         Sprite[] frames = GetFrames(id);
         return frames == null ? null : frames[Mathf.Clamp(index, 0, frames.Length - 1)];
     }
 
+    // Cắt và cache mảng Sprite[] từ Texture2D atlas theo thông số Sheet tương ứng.
     private Sprite[] GetFrames(MageEffectId id)
     {
         if (sprites.TryGetValue(id, out Sprite[] cached)) return cached;
@@ -122,6 +134,8 @@ public sealed class MageEffectLibrary : MonoBehaviour
         return result;
     }
 
+    // ======================== Dọn dẹp tài nguyên ========================
+    // NOTE: Sprite tạo bằng Sprite.Create nằm ngoài quản lý tự động của scene nên cần Destroy thủ công khi hủy object để tránh rò rỉ bộ nhớ.
     private void OnDestroy()
     {
         foreach (Sprite[] frames in sprites.Values)

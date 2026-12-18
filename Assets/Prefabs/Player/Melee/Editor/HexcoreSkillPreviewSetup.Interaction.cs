@@ -6,8 +6,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
+// Phần mở rộng của HexcoreSkillPreviewSetup để kiểm thử tự động tương tác bàn phím, free-play và chụp ảnh UI.
 public static partial class HexcoreSkillPreviewSetup
 {
+    // ======================== Cấu hình & Trạng thái QA Tương tác ========================
     private const string VerifyingInteraction = "HexcoreSkillPreview.VerifyingInteraction";
     private const string InteractionFolder = "Library/HexcoreInteraction";
     private static readonly string[] HeadingNames = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -32,6 +34,8 @@ public static partial class HexcoreSkillPreviewSetup
     private static bool CaptureInteractionUi =>
         Array.IndexOf(Environment.GetCommandLineArgs(), "-hexcoreInteractionUi") >= 0;
 
+    // ======================== Điểm vào & Vòng lặp Kiểm thử Tương tác ========================
+    // Mở scene preview, focus Game View nếu cần chụp UI và kích hoạt Play Mode kiểm thử tương tác.
     public static void VerifyInteraction()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -44,12 +48,14 @@ public static partial class HexcoreSkillPreviewSetup
         EnterVerification();
     }
 
+    // Máy trạng thái từng bước kiểm thử: di chuyển 8 hướng x 4 form, cast skill Q1/R1, replay và reset.
     private static bool AdvanceInteraction(MeleeController preview)
     {
         if (testKeyboard == null)
         {
             if (!preview.InFreePlay || preview.CastingInFreePlay)
                 throw new InvalidOperationException("Scene must start ready for free movement.");
+            // NOTE: Thêm thiết bị Keyboard ảo qua Input System để giả lập phím WASD/Arrows mà không phụ thuộc thao tác tay.
             testKeyboard = InputSystem.AddDevice<Keyboard>("HexcorePreviewQA");
             spawn = preview.ActorPosition;
             StartMovement(preview);
@@ -66,6 +72,7 @@ public static partial class HexcoreSkillPreviewSetup
             if (delta.magnitude < .35f || Vector3.Dot(delta.normalized, expected) < .98f ||
                 preview.Phase != "Run · " + HeadingNames[direction])
                 throw new InvalidOperationException($"Incorrect movement for form {movementCase / 8 + 1}, {HeadingNames[direction]}.");
+            // NOTE: Với các hướng chéo (index lẻ), kiểm tra tên sprite để chắc chắn anim Run không lấy nhầm hướng lân cận.
             if (direction % 2 != 0 && !preview.CurrentSprite.name.StartsWith(HeadingNames[direction] + "_", StringComparison.Ordinal))
                 throw new InvalidOperationException("Run loop sampled a neighboring direction.");
             Press();
@@ -87,6 +94,7 @@ public static partial class HexcoreSkillPreviewSetup
             if (preview.CastingInFreePlay)
             {
                 jumpHeight = Mathf.Max(jumpHeight, preview.ActorPosition.y - interactionOrigin.y);
+                // NOTE: Chụp màn hình Game View đúng thời điểm nhân vật đang nhảy trên không của R1 (skill 12) để kiểm tra UI.
                 if (testedSkill == 12 && preview.Elapsed > .49f && CaptureInteractionUi && !tookUi)
                 {
                     Directory.CreateDirectory(InteractionFolder);
@@ -131,6 +139,8 @@ public static partial class HexcoreSkillPreviewSetup
         return false;
     }
 
+    // ======================== Helpers Điều khiển & Chụp kiểm tra ========================
+    // Chuyển form khi đủ 8 hướng và gửi tổ hợp phím WASD (form chẵn) hoặc phím mũi tên (form lẻ) tương ứng.
     private static void StartMovement(MeleeController preview)
     {
         int form = movementCase / 8;
@@ -144,6 +154,7 @@ public static partial class HexcoreSkillPreviewSetup
         AdvanceInteractionStep(1);
     }
 
+    // Chọn form/skill mục tiêu rồi giữ hướng D + Space để kích hoạt free-cast trong Play Mode.
     private static void StartTestCast(MeleeController preview, int form, int skill)
     {
         testedSkill = skill;
@@ -155,6 +166,7 @@ public static partial class HexcoreSkillPreviewSetup
         AdvanceInteractionStep(3);
     }
 
+    // Chụp các frame cao trào của R3 (VanAnh) và kiểm tra shader gold VFX có hoạt động, không bị hồng pixel.
     private static void CaptureTransparencyCases(MeleeController preview)
     {
         var material = Load<Material>(PlayerRoot + "MeleeUltimates/VanAnh/HexcoreGoldVfx.mat");
@@ -172,16 +184,20 @@ public static partial class HexcoreSkillPreviewSetup
         camera.orthographicSize = previousSize;
     }
 
+    // Đẩy sự kiện trạng thái phím bấm vào hàng đợi Input System cho bàn phím ảo.
     private static void Press(params Key[] keys) => InputSystem.QueueStateEvent(testKeyboard, new KeyboardState(keys));
 
+    // Chuyển sang bước kiểm thử tiếp theo và ghi lại mốc thời gian bắt đầu.
     private static void AdvanceInteractionStep(int next)
     {
         interactionStep = next;
         interactionStart = EditorApplication.timeSinceStartup;
     }
 
+    // Dọn thiết bị bàn phím ảo và đưa toàn bộ biến trạng thái kiểm thử tương tác về mặc định.
     private static void ResetInteractionVerification()
     {
+        // NOTE: Gỡ Keyboard ảo khỏi Input System khi kết thúc để tránh nhiễu input trong Editor sau khi thoát Play Mode.
         if (testKeyboard != null) InputSystem.RemoveDevice(testKeyboard);
         testKeyboard = null;
         SessionState.SetBool(VerifyingInteraction, false);

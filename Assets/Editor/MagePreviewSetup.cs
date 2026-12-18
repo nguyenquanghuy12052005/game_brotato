@@ -2,8 +2,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
+// Công cụ Editor dựng prefab Mage và thiết lập scene preview Magical.unity để test kỹ năng pháp sư.
 public static class MagePreviewSetup
 {
+    // ======================== Cấu hình đường dẫn và Atlas ========================
+
     private const string Art = "Assets/Art/Mage/";
     private const string ScenePath = "Assets/Scenes/Magical.unity";
     private const string PrefabPath = "Assets/Prefabs/Player/Mage.prefab";
@@ -20,6 +23,9 @@ public static class MagePreviewSetup
         "ulti/arcane-orb.png", "ulti/arcane-missiles.png"
     };
 
+    // ======================== Menu Editor (Dựng & Căn chỉnh Preview) ========================
+
+    // Import lại art Mage, tạo mới Mage.prefab và dựng toàn bộ scene preview Magical.unity.
     [MenuItem("Tools/Brotato/Build Mage Preview")]
     public static void Build()
     {
@@ -47,6 +53,7 @@ public static class MagePreviewSetup
         if (follow == null) follow = camera.gameObject.AddComponent<CameraFollow>();
         SetReference(follow, "target", instance.transform);
 
+        // Đặt 7 quái mẫu đứng thành vòng tròn quanh Mage để test diện tích và hiệu ứng chiêu.
         GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown.prefab");
         if (enemyPrefab == null) { Debug.LogError("Enemy prefab missing."); return; }
         var enemies = new GameObject("Preview Enemies");
@@ -75,6 +82,7 @@ public static class MagePreviewSetup
         Debug.Log("Mage preview built in Magical.unity. Choose loadout on the Mage prefab instance, then Play.");
     }
 
+    // Cập nhật kích thước hiển thị, pivot gậy phép và camera trong Magical.unity mà vẫn giữ nguyên loadout hiện tại.
     [MenuItem("Tools/Brotato/Apply Mage Preview Scale")]
     public static void ApplyPresentation()
     {
@@ -108,6 +116,7 @@ public static class MagePreviewSetup
         CameraFollow follow = camera.GetComponent<CameraFollow>();
         if (follow == null) follow = camera.gameObject.AddComponent<CameraFollow>();
         SetReference(follow, "target", mage.transform);
+        // NOTE: Bật sẵn bất tử trên MageDemoHUD để người test thoải mái thử combo mà không bị quái đánh chết.
         MageDemoHUD hud = Object.FindFirstObjectByType<MageDemoHUD>();
         if (hud != null)
         {
@@ -128,6 +137,9 @@ public static class MagePreviewSetup
         Debug.Log("Mage effects enlarged and staff grip aligned with hand. Existing loadout was kept.");
     }
 
+    // ======================== Cấu hình Sprite & Asset ========================
+
+    // Cấu hình import không nén, filter Point cho toàn bộ sprite nhân vật, gậy phép và atlas hiệu ứng.
     private static void ConfigureArt()
     {
         string[] paths = new string[AtlasPaths.Length + 2];
@@ -138,6 +150,8 @@ public static class MagePreviewSetup
         {
             TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Missing mage art: " + path); continue; }
+            // NOTE: Chỉ MageStaff.png import dạng Sprite với pivot tại tay cầm; các atlas hiệu ứng giữ Default
+            // để MageEffectLibrary tự cắt frame theo lưới pixel.
             importer.textureType = path.EndsWith("MageStaff.png") ? TextureImporterType.Sprite : TextureImporterType.Default;
             if (path.EndsWith("MageStaff.png"))
             {
@@ -157,6 +171,7 @@ public static class MagePreviewSetup
         }
     }
 
+    // Đặt pivot tùy chỉnh (0.38, 0.5) tại vị trí tay cầm để gậy xoay đúng quanh bàn tay Mage.
     private static void ConfigureStaffPivot()
     {
         TextureImporter importer = AssetImporter.GetAtPath(Art + "MageStaff.png") as TextureImporter;
@@ -170,6 +185,7 @@ public static class MagePreviewSetup
         importer.SaveAndReimport();
     }
 
+    // Căn chỉnh vị trí tay cầm và đầu gậy (nơi xuất phát đạn phép) trên MageAim.
     private static void SetAimPlacement(MageAim aim)
     {
         SerializedObject serialized = new SerializedObject(aim);
@@ -178,6 +194,9 @@ public static class MagePreviewSetup
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    // ======================== Khởi tạo Prefab & Boss Marker ========================
+
+    // Tạo cấu trúc GameObject hoàn chỉnh cho Mage (Visual, Staff, collider, combat, effect library) và lưu thành prefab.
     private static GameObject BuildPrefab()
     {
         Texture2D sheet = AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Mage_Neutral_FullSheet_52frames.png");
@@ -229,6 +248,7 @@ public static class MagePreviewSetup
         return prefab;
     }
 
+    // Gắn MageBossMarker lên các prefab boss để kỹ năng khống chế của Mage nhận diện và không đóng băng boss.
     private static void MarkBossPrefabs()
     {
         string[] paths =
@@ -249,6 +269,9 @@ public static class MagePreviewSetup
         }
     }
 
+    // ======================== Helpers ========================
+
+    // Gán reference cho một field private/serialized trên component thông qua SerializedObject.
     private static void SetReference(Object component, string property, Object value)
     {
         var serialized = new SerializedObject(component);

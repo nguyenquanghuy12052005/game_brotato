@@ -1,9 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// Các kỹ năng bị động cơ bản của nghề Súng.
 public enum GunSkill { None, Ricochet, Piercing, DeathScatter }
+
+// Các nhánh vũ khí của nghề Súng: Cơ bản, Shotgun (Spread), SMG (Burst) và Rocket (Piercing).
 public enum GunBranch { Basic, Spread, Burst, Piercing }
 
+// Gói thông số hiệu ứng và theo dõi loạt bắn gắn kèm cho từng viên đạn khi rời nòng.
 internal struct GunShotEffects
 {
     public GunLevel11.Volley Volley;
@@ -19,9 +23,13 @@ internal struct GunShotEffects
     public float SlowFraction;
 }
 
+// Điều khiển chuyển động, hoạt ảnh tracer, xuyên cổng và xử lý va chạm/nảy mục tiêu của đạn Súng.
+// Được GunSkillWeapon gắn trực tiếp lên mỗi GameObject viên đạn sinh ra ở runtime.
 [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D))]
 public sealed class GunSkillProjectile : MonoBehaviour
 {
+    // ======================== Trạng thái Runtime ========================
+
     private readonly HashSet<int> hitEnemies = new HashSet<int>();
     private GunSkillWeapon weapon;
     private Rigidbody2D body;
@@ -37,6 +45,9 @@ public sealed class GunSkillProjectile : MonoBehaviour
     private int damage;
     private float flightTime;
 
+    // ======================== Khởi tạo & Unity Lifecycle ========================
+
+    // Thiết lập hướng bay, sát thương, hiệu ứng đi kèm và tự huỷ sau 2.5 giây nếu không trúng đích.
     internal void Launch(GunSkillWeapon owner, Vector2 heading, int hitDamage,
         GunShotEffects effectsOnHit, GunCoreTwo core, SpriteRenderer visual, Sprite[] tracer)
     {
@@ -72,6 +83,7 @@ public sealed class GunSkillProjectile : MonoBehaviour
         if (effects.Piercing && !crossedPortal && coreTwo != null &&
             coreTwo.CrossPortal(effects.CoreVolley, body.position, next, direction, out Vector2 exit, out Vector2 back))
         {
+            // NOTE: Gán trực tiếp body.position và return ngay để tránh MovePosition nội suy kéo vệt va chạm giữa 2 cổng.
             crossedPortal = true;
             body.position = exit;
             direction = back;
@@ -83,6 +95,9 @@ public sealed class GunSkillProjectile : MonoBehaviour
         body.MovePosition(next);
     }
 
+    // ======================== Xử lý Va chạm & Nảy Đạn ========================
+
+    // Xử lý trúng địch: gây sát thương (giảm theo hệ số xuyên từ mục tiêu thứ 2), kích hoạt Lõi 1/2, nổ AoE và tìm mục tiêu nảy kế tiếp.
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (consumed) return;
@@ -90,6 +105,7 @@ public sealed class GunSkillProjectile : MonoBehaviour
         EnemyHealth enemy = other.GetComponentInParent<EnemyHealth>();
         if (enemy == null || enemy.CurrentHealth <= 0)
             return;
+        // NOTE: Đạn vừa xuyên vừa nảy vẫn có thể gây sát thương cho địch đứng chắn đường bay tới ricochetTarget, nhưng không đổi mục tiêu nảy.
         // A piercing shot can hit another enemy on the way to its selected bounce target.
         bool passingEnemy = ricochetTarget != null && ricochetTarget.CurrentHealth > 0 && enemy != ricochetTarget;
         if (passingEnemy && !effects.Piercing) return;
@@ -144,10 +160,12 @@ public sealed class GunSkillProjectile : MonoBehaviour
 
     private void OnTriggerStay2D(Collider2D other)
     {
+        // NOTE: Mục tiêu nảy mới chọn có thể đang chạm sẵn collider của đạn ngay lúc đổi hướng nên OnTriggerEnter2D không bắn lại.
         // A new ricochet target may already overlap this projectile.
         if (ricochetTarget != null) OnTriggerEnter2D(other);
     }
 
+    // Tìm kẻ địch còn sống gần điểm va chạm nhất và chưa bị viên đạn này trúng trước đó.
     private EnemyHealth FindNearestEnemy(Vector2 impact)
     {
         EnemyHealth nearest = null;

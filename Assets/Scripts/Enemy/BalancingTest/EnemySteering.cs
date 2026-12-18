@@ -3,29 +3,17 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Di chuyển có né núi đá bằng cách VÒNG QUA MÉP.
-    ///
-    /// Quái dùng Rigidbody2D.MovePosition nên Unity không tự chặn khi đụng tường.
-    ///
-    /// Vật cản được nhận diện bằng LAYER, không phải bằng "collider không trigger":
-    /// Player cũng có collider không trigger nên nếu đoán theo kiểu đó thì quái sẽ
-    /// coi Player là đá và đi vòng quanh Player mãi.
-    ///
-    /// Thứ tự xử lý:
-    ///   1. Đang lọt trong đá  -> đẩy ra ngoài.
-    ///   2. Đi thẳng được      -> đi thẳng tới đích.
-    ///   3. Bị chặn            -> nhắm tới góc khối đá có tổng đường đi ngắn nhất.
-    ///   4. Bí                 -> trượt dọc mặt đá.
-    /// </summary>
+    // Hệ thống điều hướng 2D cho quái (static helper): di chuyển có né núi đá bằng cách vòng qua mép.
+    // Thứ tự xử lý mỗi bước: (1) thoát nếu lọt trong đá -> (2) đi thẳng -> (3) vòng góc đá -> (4) trượt dọc mặt đá.
     public static class EnemySteering
     {
+        // ======================== Hằng số cấu hình ========================
         private const int ProbeCount = 5;
         private const float ProbePadding = 0.35f;
 
-        /// <summary>
-        /// Dời rigidbody theo vector step, né vật cản. Trả về true nếu có di chuyển.
-        /// </summary>
+        // ======================== API di chuyển chính ========================
+
+        // Dời Rigidbody2D theo vector step có né núi đá và kẹp trong biên map; trả về true nếu có dịch chuyển.
         public static bool MoveAvoiding(Rigidbody2D body, Vector2 step, float radius, int instanceId)
         {
             if (body == null || step.sqrMagnitude <= 0.0001f) return false;
@@ -34,8 +22,8 @@ namespace BalancingTestEnemies
             float distance = step.magnitude;
             Vector2 direction = step / distance;
 
-            // 1. Lọt trong đá thì đẩy ra, nhưng VẪN tiếp tục tìm đường trong frame này
-            //    (trước đây return luôn nên không bao giờ đi vòng được).
+            // NOTE: Lọt trong đá thì đẩy ra nhưng vẫn tiếp tục tìm đường trong frame này;
+            // nếu return sớm sẽ không bao giờ vòng qua góc được.
             Vector2 escape = PushOut(from, radius, body);
             if (escape != Vector2.zero)
             {
@@ -73,9 +61,9 @@ namespace BalancingTestEnemies
             return escape != Vector2.zero;
         }
 
-        // ------------------------------------------------------------------
-        // Tìm góc đá có tổng đường đi ngắn nhất: quái -> góc -> đích.
-        // ------------------------------------------------------------------
+        // ======================== Tìm đường vòng qua góc đá ========================
+
+        // Quét các tia rẻ quạt phía trước để tìm góc khối đá có tổng quãng đường (quái -> góc -> đích) ngắn nhất.
         private static Vector2 FindWaypoint(Vector2 from, Vector2 direction,
                                             float distance, float radius, Rigidbody2D self)
         {
@@ -87,9 +75,8 @@ namespace BalancingTestEnemies
                 float spread = (i - (ProbeCount - 1) * 0.5f) * 20f;
                 Vector2 dir = Rotate(direction, spread);
 
-                // Dùng OverlapCircle dọc theo tia thay vì CircleCast: CircleCast bỏ sót
-                // collider mà hình tròn đã chồng lên ngay từ đầu — đúng tình huống
-                // quái đang áp sát đá.
+                // NOTE: Dùng OverlapCircle dọc theo tia thay vì CircleCast vì CircleCast bỏ sót
+                // collider mà hình tròn đã chồng lên ngay từ điểm xuất phát (khi quái đang áp sát đá).
                 GatherRocksAlong(from, dir, probe, radius, self, rocks);
             }
 
@@ -132,6 +119,7 @@ namespace BalancingTestEnemies
             }
         }
 
+        // Trả về 4 góc ngoài của collider đá đã nới rộng theo bán kính thân quái.
         private static Vector2[] Corners(Collider2D rock, float radius)
         {
             Bounds b = rock.bounds;
@@ -146,6 +134,9 @@ namespace BalancingTestEnemies
             };
         }
 
+        // ======================== Trượt & đẩy khỏi vật cản ========================
+
+        // Tính bước di chuyển tiếp tuyến để quái trượt dọc theo mặt đá gần nhất khi bị bí hướng.
         private static Vector2 SlideAlongWall(Vector2 from, Vector2 direction,
                                               float distance, float radius, Rigidbody2D self)
         {
@@ -176,6 +167,7 @@ namespace BalancingTestEnemies
             return tangent.normalized * distance;
         }
 
+        // Tính vector đẩy quái ra ngoài nếu tâm đang bị lún vào bên trong collider đá.
         private static Vector2 PushOut(Vector2 from, float radius, Rigidbody2D self)
         {
             Collider2D[] hits = Physics2D.OverlapCircleAll(from, radius);
@@ -194,15 +186,11 @@ namespace BalancingTestEnemies
             return push.sqrMagnitude < 0.000001f ? Vector2.zero : push * 1.2f;
         }
 
-        /// <summary>
-        /// Có phải núi đá không?
-        ///
-        /// KHÔNG dùng tag: Player trong dự án là "Untagged" và layer 0 (cùng layer
-        /// với đá), nên không phân biệt được bằng tag/layer. Dùng đặc điểm hình dạng:
-        ///   - Núi đá: BoxCollider2D không trigger, KHÔNG có Rigidbody2D động.
-        ///   - Player: CapsuleCollider2D (không trigger) + có PlayerHealth/PlayerController.
-        ///   - Quái: collider trigger -> loại sớm.
-        /// </summary>
+        // ======================== Helpers nhận diện & hình học ========================
+
+        // Kiểm tra collider có phải núi đá không.
+        // NOTE: Không dùng tag/layer vì Player đang Untagged và cùng layer 0 với đá;
+        // nhận diện theo loại collider: đá là BoxCollider2D không trigger, còn Player có PlayerHealth/PlayerController.
         private static bool IsRock(Collider2D c, Rigidbody2D self)
         {
             if (c == null) return false;
@@ -223,6 +211,7 @@ namespace BalancingTestEnemies
             return c is BoxCollider2D;
         }
 
+        // Tính pháp tuyến hướng từ bề mặt collider ra vị trí hiện tại.
         private static Vector2 NormalFrom(Collider2D c, Vector2 from)
         {
             Vector2 closest = c.ClosestPoint(from);
@@ -235,6 +224,7 @@ namespace BalancingTestEnemies
             return away.normalized;
         }
 
+        // Xoay vector 2D một góc tính bằng độ.
         private static Vector2 Rotate(Vector2 v, float degrees)
         {
             float rad = degrees * Mathf.Deg2Rad;
@@ -242,11 +232,9 @@ namespace BalancingTestEnemies
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
-        // Đường đi có bị đá chặn không?
-        //
-        // Dùng bán kính ĐÚNG BẰNG thân quái. Nếu thu nhỏ (vd x0.9) thì quái lách
-        // được vào sát đá, tới khi bị đẩy ra thì mắc kẹt và không tìm được hướng
-        // vòng. Đây từng là lỗi làm quái đứng yên trước núi.
+        // Kiểm tra đoạn đường phía trước có bị đá chặn không.
+        // NOTE: Phải dùng bán kính đúng bằng thân quái; nếu thu nhỏ hơn, quái sẽ lách vào sát đá
+        // rồi bị đẩy ra gây kẹt và đứng yên trước núi.
         private static bool Blocked(Vector2 from, Vector2 direction, float distance,
                                     float radius, Rigidbody2D self)
         {
@@ -258,9 +246,8 @@ namespace BalancingTestEnemies
                 if (IsRock(hit.collider, self)) return true;
             }
 
-            // Kiểm tra thêm điểm cuối: CircleCast KHÔNG báo collider mà hình tròn
-            // đã chồng lên ngay tại vị trí xuất phát, nên quái áp sát đá sẽ tưởng
-            // là trống và đi xuyên vào.
+            // NOTE: Kiểm tra thêm điểm cuối vì CircleCast không báo collider đang chồng sẵn
+            // tại điểm xuất phát, tránh trường hợp quái áp sát đá đi xuyên vào trong.
             Vector2 end = from + direction * distance;
             Collider2D[] endHits = Physics2D.OverlapCircleAll(end, radius);
             foreach (Collider2D c in endHits)

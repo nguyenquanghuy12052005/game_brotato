@@ -3,14 +3,8 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Hiệu ứng một lần: hiện sprite rồi phóng to + mờ dần rồi tự xoá.
-    ///
-    /// Trước đây VFX chiêu chỉ là sprite tĩnh bật/tắt -> trông cứng đơ. Script này
-    /// cho nó "bung ra" và tan dần, rẻ hơn nhiều so với làm animation clip.
-    ///
-    /// Dùng cho cả tia lửa Golem, vòng tuyết Yeti, hiệu ứng hồi máu...
-    /// </summary>
+    // Hiệu ứng VFX dùng một lần: hiện sprite, phóng to theo đường cong ease-out rồi mờ dần và tự huỷ.
+    // Gắn động lên GameObject VFX khi kích hoạt chiêu (tia lửa Golem, vòng tuyết Yeti, hồi máu...).
     public class BurstVfx : MonoBehaviour
     {
         private SpriteRenderer view;
@@ -20,10 +14,7 @@ namespace BalancingTestEnemies
         private Vector3 endScale;
         private float startAlpha;
 
-        /// <summary>
-        /// sprite: hình hiệu ứng. duration: sống bao lâu. growTo: scale cuối
-        /// (1 = giữ nguyên, 1.4 = nở ra 40%). fadeFrom: độ đậm ban đầu.
-        /// </summary>
+        // Khởi tạo sprite, thời gian tồn tại, tỉ lệ phóng to cuối (growTo) và độ mờ ban đầu (fadeFrom).
         public void Setup(Sprite sprite, float duration, float growTo = 1.25f,
                           float fadeFrom = 1f, int sortingOrder = 100)
         {
@@ -34,12 +25,14 @@ namespace BalancingTestEnemies
             view.sortingOrder = sortingOrder;
             view.color = new Color(1f, 1f, 1f, fadeFrom);
 
+            // NOTE: Kẹp duration tối thiểu 0.05s để tránh chia cho 0 khi tính t trong Update.
             this.duration = Mathf.Max(0.05f, duration);
             startAlpha = fadeFrom;
             startScale = transform.localScale;
             endScale = startScale * Mathf.Max(0.01f, growTo);
         }
 
+        // Cập nhật kích thước phóng to và độ mờ alpha theo tiến trình thời gian sống.
         private void Update()
         {
             if (view == null) return;

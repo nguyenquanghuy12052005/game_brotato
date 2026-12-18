@@ -3,10 +3,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+// Phần mở rộng (partial) của MainMenuController hiển thị màn hình tải Concept B và nạp scene gameplay bất đồng bộ.
 public sealed partial class MainMenuController
 {
     private const float LoadingBarWidth = 1620f;
 
+    // Dựng giao diện màn hình tải theo map đích, khóa input menu và cập nhật thanh tiến độ cho đến khi scene sẵn sàng.
     private IEnumerator LoadWithConceptBScreen(bool resume, string mapName)
     {
         var screen = Box(frame, "Màn tải Concept B", 0, 0, 1920, 1080, Deep);
@@ -38,6 +40,7 @@ public sealed partial class MainMenuController
         operation.allowSceneActivation = false;
         try
         {
+            // NOTE: Unity giữ LoadSceneAsync tối đa ở 0.9 khi allowSceneActivation = false, nên chia cho 0.9 để hiển thị đủ 0%–100%.
             while (operation.progress < .9f)
             {
                 SetLoadingProgress(bar, percent, operation.progress / .9f);
@@ -53,6 +56,7 @@ public sealed partial class MainMenuController
         }
     }
 
+    // Vẽ các lớp ảnh nền chiến trường, ảnh map đích, khung overlay và logo cho màn hình tải.
     internal static void DrawConceptBStage(Transform root, string mapName)
     {
         Picture(root, "Chiến trường", "Home/Battlefield", 0, 0, 1920, 1080);
@@ -61,6 +65,7 @@ public sealed partial class MainMenuController
         Picture(root, "Logo BROTATO 2D", "Home/Logo", 1215, 38, 630, 255);
     }
 
+    // Co giãn chiều rộng thanh tiến độ và lặp họa tiết sọc chéo (uvRect) tỷ lệ theo chiều dài hiện tại.
     private static void SetLoadingProgress(RawImage fill, Text percent, float progress)
     {
         float width = Mathf.Clamp01(progress) * LoadingBarWidth;

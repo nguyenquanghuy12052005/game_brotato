@@ -3,6 +3,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+// Công cụ Editor tự động tạo/cập nhật MapManager và gán dữ liệu 4 biome cùng prefab quái tương ứng trong GameScene.
 /// <summary>
 /// Nối MapManager + 4 bảng màu quái vào GameScene rồi lưu.
 /// Menu Tools > Brotato > Nối 4 map vào Scene.
@@ -12,6 +13,7 @@ public static class MapSetupTool
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
     private const string MapManagerName = "MapManager";
 
+    // Bảng cấu hình 4 map theo thứ tự: tên biome, tọa độ tâm X (cách nhau 35 unit khớp RobodenMapBuilder), và prefab quái.
     private static readonly (string biome, float centerX, string[] prefabs)[] Maps =
     {
         ("Forest", 0f, new[] { "Normal/Brown/Enemy_Normal_Brown" }),
@@ -20,6 +22,7 @@ public static class MapSetupTool
         ("Tundra", 105f, new[] { "Normal/Snow/Enemy_Normal_Snow" })
     };
 
+    // Nối MapManager với Player, EnemySpawner, WaveManager và nạp danh sách 4 map + prefab quái vào scene.
     [MenuItem("Tools/Brotato/Nối 4 map vào Scene")]
     public static void Apply()
     {
@@ -53,6 +56,8 @@ public static class MapSetupTool
             Debug.Log("[Setup] Đã tạo object MapManager.");
         }
 
+        // NOTE: Gán toàn bộ reference qua SerializedObject để lưu cứng vào scene Asset
+        // và cập nhật cả WaveManager.mapManager nhằm đồng bộ chuyển map theo wave.
         SerializedObject map = new SerializedObject(manager);
         map.FindProperty("player").objectReferenceValue = health.transform;
         map.FindProperty("playerHealth").objectReferenceValue = health;

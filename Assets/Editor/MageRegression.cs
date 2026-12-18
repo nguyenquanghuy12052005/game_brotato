@@ -6,20 +6,25 @@ using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
+// Bộ kiểm thử tự động (Regression Test) chạy trong Play Mode trên scene Magical.unity để kiểm tra toàn bộ kỹ năng Mage.
 // Runs against Magical.unity in real Play Mode. Test edits are not saved.
 [InitializeOnLoad]
 public static class MageRegression
 {
+    // ======================== Trạng thái Test & Đăng ký Lifecycle ========================
+
     private const string Pending = "Brotato.MageRegression";
     private static IEnumerator routine;
     private static readonly List<string> results = new List<string>();
     private static double deadline;
     private static bool runtimeError;
 
+    // Đăng ký callback để tự động chạy coroutine test ngay khi Editor chuyển xong vào Play Mode.
     static MageRegression()
     {
         EditorApplication.playModeStateChanged += state =>
         {
+            // NOTE: Dùng SessionState vì mọi biến static đều bị reset khi Unity reload domain lúc vào Play Mode.
             if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending, false)) return;
             SessionState.SetBool(Pending, false);
             results.Clear();
@@ -31,6 +36,9 @@ public static class MageRegression
         };
     }
 
+    // ======================== Khởi chạy & Vòng lặp Test ========================
+
+    // Điểm vào từ menu Editor: kiểm tra đúng scene Magical.unity rồi bật Play Mode để bắt đầu test.
     [MenuItem("Tools/Brotato/Run Mage Regression")]
     public static void Start()
     {
@@ -41,6 +49,7 @@ public static class MageRegression
         EditorApplication.isPlaying = true;
     }
 
+    // Ghi nhận mọi log Error/Exception/Assert phát sinh trong lúc chạy test để đánh trượt bài kiểm tra.
     private static void TrackErrors(string message, string trace, LogType type)
     {
         if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
@@ -48,6 +57,7 @@ public static class MageRegression
         results.Add("RUNTIME ERROR: " + message);
     }
 
+    // Đẩy coroutine test tiến từng frame và kiểm soát timeout tổng (45 giây).
     private static void Tick()
     {
         try
@@ -59,6 +69,7 @@ public static class MageRegression
         catch (Exception error) { Finish(error); }
     }
 
+    // Dọn listener, ghi kết quả ra Temp/MageRegression.txt và thoát Play Mode.
     private static void Finish(Exception error)
     {
         EditorApplication.update -= Tick;
@@ -73,12 +84,16 @@ public static class MageRegression
         EditorApplication.isPlaying = false;
     }
 
+    // ======================== Reflection & Coroutine Helpers ========================
+
+    // Khẳng định điều kiện test; ném Exception ngay nếu sai để dừng suite.
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
         results.Add("PASS: " + message);
     }
 
+    // Gán giá trị cho field private bằng Reflection phục vụ thiết lập kịch bản test.
     private static void Set(object target, string field, object value)
     {
         FieldInfo info = target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
@@ -86,6 +101,7 @@ public static class MageRegression
         info.SetValue(target, value);
     }
 
+    // Gọi hàm private trên component bằng Reflection để test trực tiếp từng kỹ năng.
     private static object Call(object target, string method, params object[] args)
     {
         MethodInfo info = target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic);
@@ -94,12 +110,17 @@ public static class MageRegression
         catch (TargetInvocationException error) { throw error.InnerException ?? error; }
     }
 
+    // NOTE: Đo thời gian bằng EditorApplication.timeSinceStartup thay vì WaitForSeconds
+    // để không bị sai lệch nếu chiêu TimeStop làm thay đổi Time.timeScale.
     private static IEnumerator Wait(float seconds)
     {
         double end = EditorApplication.timeSinceStartup + seconds;
         while (EditorApplication.timeSinceStartup < end) yield return null;
     }
 
+    // ======================== Kịch bản Kiểm thử (Regression Suite) ========================
+
+    // Thực thi lần lượt các bài kiểm tra: camera, scale, loadout, atlas, skill starter, 4 nguyên tố, ultimate và boss immunity.
     private static IEnumerator Run()
     {
         IEnumerator wait = Wait(0.3f);
@@ -117,6 +138,7 @@ public static class MageRegression
         Check(tipVector.magnitude > 0.85f && tipVector.magnitude < 1f &&
             Vector2.Dot(tipVector.normalized, aim.Direction) > 0.99f,
             "Projectile cast point matches the visible staff tip");
+        // NOTE: Đẩy nextAttack ra xa và tắt điều khiển tay/aim để đòn đánh tự động không làm sai lệch HP mục tiêu khi test từng chiêu.
         Set(combat, "nextAttack", Time.time + 1000f);
         player.SetDamageEnabled(false);
         player.GetComponent<PlayerController>().enabled = false;

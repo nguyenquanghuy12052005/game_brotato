@@ -1,8 +1,11 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+// Điều phối vòng đời một lượt chơi (Playing, WaveComplete, MapClear, Victory, GameOver),
+// tạm dừng game khi mở minigame/màn kết quả và chuyển/tải lại scene. Gắn lên GameManager trong scene gameplay.
 public class GameManager : MonoBehaviour
 {
+    // Các trạng thái chính của lượt chơi hiện tại.
     public enum GameState
     {
         Playing,
@@ -12,14 +15,22 @@ public class GameManager : MonoBehaviour
         MapClear
     }
 
+    // ======================== Cấu hình Inspector ========================
+    [Header("Tham chiếu hệ thống")]
+    [Tooltip("Thành phần máu của Player để lắng nghe sự kiện chết (GameOver) và tắt nhận sát thương khi kết thúc lượt.")]
     [SerializeField] private PlayerHealth playerHealth;
+    [Tooltip("Bộ sinh quái trong scene để bật/tắt và dọn sạch quái khi qua wave hoặc kết thúc trận.")]
     [SerializeField] private EnemySpawner enemySpawner;
+    [Tooltip("Bộ quản lý tiến trình wave/map và chuyển giao giữa các giai đoạn.")]
     [SerializeField] private WaveManager waveManager;
 
+    // ======================== Trạng thái Runtime & Minigame ========================
     public GameState State { get; private set; } = GameState.Playing;
+    // Chỉ tính là đang chơi khi trạng thái là Playing và không có minigame chen ngang.
     public bool IsPlaying => State == GameState.Playing && !MinigameOpen;
     internal bool MinigameOpen { get; private set; }
 
+    // Tạm dừng thời gian gameplay khi mở minigame trong lúc đang chơi; trả về false nếu game đã dừng sẵn.
     internal bool PauseForMinigame()
     {
         if (!IsPlaying || Time.timeScale <= 0f)
@@ -29,6 +40,7 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    // Đóng trạng thái minigame và khôi phục lại Time.timeScale trước đó.
     internal void ResumeAfterMinigame(float previousScale)
     {
         if (!MinigameOpen)
@@ -36,16 +48,20 @@ public class GameManager : MonoBehaviour
         MinigameOpen = false;
         Time.timeScale = previousScale;
     }
+    // Bật cờ này khi đã có HUD tiến trình riêng thay thế hộp OnGUI mặc định.
     internal bool UseProgressionHud { get; set; }
+    // Chuỗi tóm tắt map, giai đoạn và thời gian còn lại để hiển thị nhanh lên HUD.
     internal string RunStatusText => waveManager != null
         ? $"Map {waveManager.CurrentMapNumber}/{waveManager.TotalMaps} · {waveManager.StageLabel} · {Mathf.CeilToInt(waveManager.RemainingTime)}s"
         : "";
+    // Lưu trạng thái enabled trước khi khóa điều khiển lúc hết wave/kết thúc trận để khôi phục đúng khi vào wave mới.
     private PlayerController movement;
     private bool movementWasEnabled;
     private WeaponAim[] weapons;
     private bool[] weaponsWereEnabled;
     private ConceptBRunResult runResult;
 
+    // Gắn lại PlayerHealth khi sinh nhân vật mới lúc bắt đầu trận, đồng thời gỡ listener khỏi nhân vật cũ nếu có.
     public void BindPlayerHealth(PlayerHealth selectedPlayerHealth)
     {
         if (selectedPlayerHealth == null || playerHealth == selectedPlayerHealth) return;
@@ -54,8 +70,10 @@ public class GameManager : MonoBehaviour
         if (isActiveAndEnabled) playerHealth.Died += GameOver;
     }
 
+    // ======================== Unity Lifecycle ========================
     private void Awake()
     {
+        // NOTE: Đảm bảo Time.timeScale luôn về 1 khi vào scene mới phòng trường hợp scene trước bị pause lúc chuyển.
         Time.timeScale = 1f;
     }
 
@@ -85,10 +103,13 @@ public class GameManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        // NOTE: Đóng popup kết quả (nếu đang mở) và trả lại timeScale = 1 để tránh treo thời gian khi rời scene.
         if (runResult != null) runResult.Close();
         Time.timeScale = 1f;
     }
 
+    // ======================== Điều phối Wave & Map ========================
+    // Xử lý khi hết thời gian một wave: thắng trận nếu là wave cuối của map cuối, ngược lại chuyển sang nghỉ giữa wave.
     public void CompleteWave()
     {
         if (!IsPlaying || waveManager == null) return;
@@ -117,6 +138,7 @@ public class GameManager : MonoBehaviour
         EndRound(GameState.Victory);
     }
 
+    // Tạm dừng trận, lưu checkpoint sang map kế tiếp và mở màn hình tổng kết hoàn thành map.
     internal bool ShowMapClear()
     {
         if (!IsPlaying || Time.timeScale <= 0f) return false;
@@ -128,6 +150,7 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    // Đóng màn hình hoàn thành map và tiếp tục gameplay ở trạng thái Playing.
     internal bool ResumeFromMapClear()
     {
         if (State != GameState.MapClear) return false;
@@ -138,6 +161,7 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    // Mở lại điều khiển Player, vũ khí, nhận sát thương, spawner và thời gian để bắt đầu wave tiếp theo.
     public void BeginNextWave()
     {
         if (State != GameState.WaveComplete) return;
@@ -151,11 +175,13 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
     }
 
+    // ======================== Kết thúc trận & Chuyển Scene ========================
     private void GameOver()
     {
         EndRound(GameState.GameOver);
     }
 
+    // Dọn quái, hủy đạn trong cùng scene, khóa Player/vũ khí, dừng timeScale và hiển thị màn hình kết quả nếu cần.
     private void EndRound(GameState result)
     {
         if (!IsPlaying)
@@ -176,6 +202,7 @@ public class GameManager : MonoBehaviour
             enemySpawner.ClearEnemies();
         }
 
+        // NOTE: Lọc theo gameObject.scene để tránh xóa nhầm đạn thuộc scene khác nếu có load scene song song.
         foreach (Bullet bullet in FindObjectsByType<Bullet>(FindObjectsSortMode.None))
         {
             if (bullet.gameObject.scene != gameObject.scene) continue;
@@ -214,6 +241,7 @@ public class GameManager : MonoBehaviour
         Debug.Log(result == GameState.GameOver ? "GAME OVER" : $"WAVE {waveManager.CurrentWave} COMPLETE");
     }
 
+    // Tải lại scene hiện tại để chơi lại từ đầu (có fallback riêng trong Editor cho scene thử nghiệm ngoài Build Profile).
     private void RestartRound()
     {
         string scenePath = gameObject.scene.path;
@@ -236,12 +264,15 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(scenePath);
     }
 
+    // Khôi phục timeScale và quay về màn hình sảnh chính (MainMenu).
     private static void ReturnToLobby()
     {
         Time.timeScale = 1f;
         SceneManager.LoadScene("Assets/Scenes/MainMenu.unity");
     }
 
+    // ======================== UI Debug (OnGUI Fallback) ========================
+    // Vẽ HUD tối giản và hộp kết quả dự phòng khi không bật UseProgressionHud hoặc chưa có popup ConceptBRunResult.
     private void OnGUI()
     {
         if (MinigameOpen || runResult != null) return;

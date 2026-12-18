@@ -1,8 +1,12 @@
 using System.Collections;
 using UnityEngine;
 
+// Điều khiển AI tấn công của Boss trong chế độ "Boss tấn công" trên sân thử súng (bắn quạt 5 viên và lướt tới).
+// Được GunSkillTestArena gắn tự động vào GameObject boss khi khởi tạo mục tiêu tập luyện.
 internal sealed class GunLabBoss : MonoBehaviour
 {
+    // ======================== Trạng thái & Tham chiếu Runtime ========================
+
     private Rigidbody2D bossBody;
     private Transform player;
     private System.Func<bool> playerStanding;
@@ -16,6 +20,9 @@ internal sealed class GunLabBoss : MonoBehaviour
     private Sprite projectile;
     private Material material;
 
+    // ======================== Thiết lập & Vòng lặp Tấn công ========================
+
+    // Gán mục tiêu người chơi, sprite đạn, callback nhận sát thương và bắt đầu chu kỳ tấn công của boss.
     internal void Setup(Transform target, Sprite shot, Material spriteMaterial,
         System.Func<bool> targetAlive, System.Action<Vector2, int> onHit, Vector2 offset)
     {
@@ -32,6 +39,7 @@ internal sealed class GunLabBoss : MonoBehaviour
         StartCoroutine(Attack());
     }
 
+    // Vòng lặp chính luân phiên giữa chiêu bắn quạt và chiêu lướt; tự tạm dừng khi boss bị choáng hoặc người chơi đã ngã.
     private IEnumerator Attack()
     {
         yield return new WaitForSeconds(1.45f);
@@ -49,6 +57,9 @@ internal sealed class GunLabBoss : MonoBehaviour
         }
     }
 
+    // ======================== Chiêu thức: Bắn Quạt & Lướt ========================
+
+    // Vẽ đường cảnh báo hướng bắn, chờ windup rồi phóng 5 viên đạn hình quạt lệch nhau mỗi viên 13 độ.
     private IEnumerator Fan()
     {
         Vector2 origin = bossBody.position;
@@ -66,6 +77,7 @@ internal sealed class GunLabBoss : MonoBehaviour
         }
     }
 
+    // Điều khiển quỹ đạo 1 viên đạn của boss và kiểm tra va chạm theo đoạn di chuyển để không xuyên mục tiêu.
     private IEnumerator Orb(Vector2 origin, Vector2 heading)
     {
         var obj = new GameObject("Boss fan projectile");
@@ -79,6 +91,7 @@ internal sealed class GunLabBoss : MonoBehaviour
         sprite.sortingOrder = 6;
         obj.transform.localScale = new Vector3(0.44f / projectile.bounds.size.x, 0.23f / projectile.bounds.size.y, 1f);
         Vector2 previous = origin;
+        // NOTE: Kiểm tra khoảng cách tới đoạn thẳng previous -> next thay vì chỉ vị trí cuối để tránh đạn lướt qua người chơi giữa 2 frame.
         for (float elapsed = 0f; elapsed < 1.75f; elapsed += Time.deltaTime)
         {
             Vector2 next = origin + heading * (7.5f * elapsed);
@@ -94,6 +107,7 @@ internal sealed class GunLabBoss : MonoBehaviour
         Destroy(obj);
     }
 
+    // Hiện vạch cảnh báo vùng lướt trong 0.7s rồi lao nhanh theo tốc độ 3.2x (bị ngắt ngay nếu boss trúng choáng).
     private IEnumerator Dash()
     {
         Vector2 start = bossBody.position;
@@ -122,6 +136,9 @@ internal sealed class GunLabBoss : MonoBehaviour
         }
     }
 
+    // ======================== Helpers Cảnh báo & Hình học ========================
+
+    // Tạo LineRenderer màu đỏ cam để báo trước đường đạn hoặc đường lướt của boss.
     private LineRenderer Telegraph(Vector2 start, Vector2 end, float width)
     {
         var obj = new GameObject("Boss attack warning");
@@ -138,12 +155,14 @@ internal sealed class GunLabBoss : MonoBehaviour
         return line;
     }
 
+    // Giới hạn vị trí boss trong phạm vi sân thử súng quanh arenaOffset.
     private Vector2 ClampToArena(Vector2 position)
     {
         Vector2 local = position - arenaOffset;
         return arenaOffset + new Vector2(Mathf.Clamp(local.x, -7.1f, 7.1f), Mathf.Clamp(local.y, -4f, 4f));
     }
 
+    // Tính bình phương khoảng cách ngắn nhất từ điểm `point` tới đoạn thẳng [from, to].
     private static float DistanceSquared(Vector2 point, Vector2 from, Vector2 to)
     {
         Vector2 segment = to - from;

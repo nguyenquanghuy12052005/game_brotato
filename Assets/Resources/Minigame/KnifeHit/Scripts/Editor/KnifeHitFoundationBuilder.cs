@@ -14,8 +14,11 @@ using UnityEngine.UI;
 
 namespace MiniGames.KnifeHit.Editor
 {
+    // Bộ công cụ Editor (menu Tools/Minigame/Knife Hit/...) giúp dựng nền scene, nối reference và kiểm tra hợp lệ cho minigame Knife Hit.
+    // Thiết kế theo hướng không phá hủy (non-destructive): chỉ bổ sung phần còn thiếu, không tự ý ghi đè tùy chỉnh sẵn có của người dùng.
     internal static class KnifeHitFoundationBuilder
     {
+        // ======================== Hằng số Đường dẫn & Thông số Mặc định ========================
         private const string ScenePath = "Assets/Scenes/KnifeHit.unity";
         private const string ModulePath = "Assets/Resources/Minigame/KnifeHit";
         private const string SpritesPath = ModulePath + "/Sprites";
@@ -37,6 +40,8 @@ namespace MiniGames.KnifeHit.Editor
         private const string ArtBackgroundSpritePath = SpritesPath + "/EnchantedForest.png";
         private const string ParticleTexturePath = SpritesPath + "/ParticleSpark.png";
 
+        // ======================== Menu Tools (Build, Validate, Setup & Capture) ========================
+        // Tạo hoặc bổ sung đầy đủ asset, hierarchy, UI, âm thanh, VFX và kiểm tra lại toàn bộ scene KnifeHit.
         [MenuItem("Tools/Minigame/Knife Hit/Build Foundation")]
         private static void BuildFoundation()
         {
@@ -120,6 +125,7 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // Kiểm tra cấu trúc scene, asset và Inspector references của nền móng KnifeHit mà không sửa đổi dữ liệu.
         [MenuItem("Tools/Minigame/Knife Hit/Validate Foundation")]
         private static void ValidateFoundation()
         {
@@ -156,6 +162,7 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // Chụp ảnh màn hình Game View hiện tại vào thư mục Evidence khi đang chạy Play Mode.
         [MenuItem("Tools/Minigame/Knife Hit/Capture Game View Evidence")]
         private static void CaptureGameViewEvidence()
         {
@@ -178,6 +185,7 @@ namespace MiniGames.KnifeHit.Editor
             Debug.Log($"[KnifeHit] Screenshot capture requested: {path} (Game View state={state}, attached={count}).");
         }
 
+        // Gắn script KnifeHitProjectile vào prefab (nếu thiếu) và nối KnifeInput/KnifePreview/ProjectilePrefab vào Controller.
         [MenuItem("Tools/Minigame/Knife Hit/Setup Core Gameplay")]
         private static void SetupCoreGameplay()
         {
@@ -267,6 +275,7 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // Kiểm tra các kết nối Core Gameplay (Input, Preview, ProjectilePrefab, Scale đồng nhất).
         [MenuItem("Tools/Minigame/Knife Hit/Validate Core Gameplay")]
         private static void ValidateCoreGameplay()
         {
@@ -301,6 +310,7 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // Kiểm tra các tham số va chạm hình học trong KnifeHitConfig và sửa riêng các field lỗi về giá trị mặc định.
         [MenuItem("Tools/Minigame/Knife Hit/Setup Collision")]
         private static void SetupCollision()
         {
@@ -364,6 +374,7 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // Chạy kiểm tra scene va chạm cùng bộ test hình học swept collision.
         [MenuItem("Tools/Minigame/Knife Hit/Validate Collision")]
         private static void ValidateCollision()
         {
@@ -401,6 +412,8 @@ namespace MiniGames.KnifeHit.Editor
             }
         }
 
+        // ======================== Kiểm tra Va chạm & Gameplay Trong Scene ========================
+        // Tổng hợp kiểm tra reference va chạm, thông số Sprite và chạy các phép thử hình học cắt tia/lưỡi dao.
         private static string ValidateCollisionScene(Scene scene, out List<string> failures)
         {
             string gameplayReport = ValidateCoreGameplayScene(scene, out failures);
@@ -503,6 +516,7 @@ namespace MiniGames.KnifeHit.Editor
             return count;
         }
 
+        // Chạy nhanh các unit check toán học cho swept circle, swept blade và chuyển đổi pivot gắn dao.
         private static int RunCollisionGeometryChecks(out List<string> failures)
         {
             failures = new List<string>();
@@ -619,6 +633,7 @@ namespace MiniGames.KnifeHit.Editor
             if (property.objectReferenceValue == null) property.objectReferenceValue = value;
         }
 
+        // Kiểm tra các kết nối giữa Controller, Input, Preview, ProjectilePrefab và tỷ lệ scale thống nhất.
         private static string ValidateCoreGameplayScene(Scene scene, out List<string> failures)
         {
             string foundationReport = ValidateScene(scene, out failures);
@@ -674,6 +689,8 @@ namespace MiniGames.KnifeHit.Editor
                    (failures.Count == 0 ? "PASS" : "FAIL (" + failures.Count + " issues)");
         }
 
+        // ======================== Chuẩn bị Scene & Xác nhận An toàn Dữ liệu ========================
+        // NOTE: Mở scene KnifeHit ở chế độ Additive nếu chưa load để tránh ghi đè hay làm mất scene khác đang mở dở trong Editor.
         private static bool TryPrepareScene(out Scene scene, out bool wasLoaded)
         {
             scene = default;
@@ -770,6 +787,7 @@ namespace MiniGames.KnifeHit.Editor
                 "Cập nhật camera", "Hủy");
         }
 
+        // Kiểm tra trước cây hierarchy hiện có để phát hiện object trùng tên hoặc sai cha trước khi build.
         private static bool ValidateExistingObjectPlacements(Scene scene)
         {
             string[,] relationships =
@@ -835,6 +853,8 @@ namespace MiniGames.KnifeHit.Editor
             return valid;
         }
 
+        // ======================== Dựng Hierarchy, Camera, Dao & UI trong Scene ========================
+        // Tạo mới hoặc tái sử dụng các GameObject và component trong scene KnifeHit rồi nối reference còn thiếu.
         private static void BuildSceneObjects(Scene scene, Sprite targetSprite, Sprite knifeSprite,
             Sprite backgroundSprite, Sprite placeholderTarget, Sprite placeholderKnife, KnifeHitConfig config,
             float knifeVisualScale,
@@ -1192,6 +1212,7 @@ namespace MiniGames.KnifeHit.Editor
             if (IsNew(defeatPanel, created)) defeatPanel.SetActive(false);
         }
 
+        // NOTE: Giữ lại ThrowProgressBar nếu người dùng đã tùy chỉnh nội dung; chỉ xóa tự động nếu đúng là thanh sinh mặc định cũ.
         private static void RemoveLegacyProgressBar(Transform canvas, List<string> created, List<string> reused)
         {
             Transform legacy = canvas.Find("ThrowProgressBar");
@@ -1309,6 +1330,7 @@ namespace MiniGames.KnifeHit.Editor
             rect.sizeDelta = size;
         }
 
+        // ======================== Tạo & Nạp Asset (Config, Texture, Material, Prefab, Audio) ========================
         private static GameObject EnsureChild(Transform parent, string name, List<string> created,
             List<string> reused)
         {
@@ -1360,6 +1382,7 @@ namespace MiniGames.KnifeHit.Editor
             return created.Contains(gameObject.name);
         }
 
+        // NOTE: Chỉ gán property khi đang null để không bao giờ ghi đè reference người dùng đã tự nối trong Inspector.
         private static void SetReferenceIfEmpty(Component component, string propertyName, UnityEngine.Object value)
         {
             var serialized = new SerializedObject(component);
@@ -1464,6 +1487,7 @@ namespace MiniGames.KnifeHit.Editor
             return texture;
         }
 
+        // Nạp hoặc sinh mới Material dùng shader URP Particles/Unlit chế độ trong suốt để tránh lỗi ô vuông đục hoặc thiếu shader (magenta).
         private static Material LoadOrCreateParticleMaterial(Texture2D particleTexture,
             List<string> created, List<string> reused)
         {
@@ -1504,6 +1528,7 @@ namespace MiniGames.KnifeHit.Editor
             return material;
         }
 
+        // Cấu hình thông số blend Alpha/Transparent và tắt ZWrite cho material hạt URP 2D.
         private static void ConfigureTransparentParticleMaterial(Material material)
         {
             material.SetFloat("_Surface", 1f);
@@ -1607,6 +1632,7 @@ namespace MiniGames.KnifeHit.Editor
 
         private static Sprite BackgroundPlaceholder() => AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundSpritePath);
 
+        // Nạp audio từ thư mục module và ép import setting chuẩn (Mono, PCM, DecompressOnLoad) để phát tức thì không trễ.
         private static AudioClip LoadModuleAudio(string clipName, List<string> created, List<string> reused)
         {
             string path = AudioPath + "/" + clipName + ".wav";
@@ -1633,6 +1659,7 @@ namespace MiniGames.KnifeHit.Editor
             return clip;
         }
 
+        // Nạp sprite art chính thức (hoặc dùng fallback placeholder nếu chưa có) và chuẩn hóa PPU = 100, Point filter.
         private static Sprite LoadAuthoredSprite(string path, Sprite fallback, List<string> created,
             List<string> reused)
         {
@@ -1674,6 +1701,8 @@ namespace MiniGames.KnifeHit.Editor
         private static string ToFullPath(string assetPath) =>
             Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath));
 
+        // ======================== Kiểm tra Toàn vẹn Scene (Validation) & Tạo Texture Placeholder ========================
+        // Kiểm tra toàn diện cấu trúc scene, camera, UI, EventSystem, config, prefab, particle material và Missing Script.
         private static string ValidateScene(Scene scene, out List<string> failures)
         {
             failures = new List<string>();
@@ -1987,6 +2016,7 @@ namespace MiniGames.KnifeHit.Editor
             return path;
         }
 
+        // Sinh texture hình tròn vân gỗ placeholder khi chưa có sprite art EnchantedLog.
         private static Texture2D CreateTargetTexture()
         {
             const int size = 256;

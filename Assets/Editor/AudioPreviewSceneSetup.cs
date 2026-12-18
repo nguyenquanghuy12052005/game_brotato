@@ -7,8 +7,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
+// Công cụ Editor dựng lại scene AudioPreviewScene.unity và file Catalog.json cho studio nghe thử audio.
+// Chạy qua menu Tools/Brotato/Audio Preview/Xây lại scene và catalog ở Edit Mode.
 public static class AudioPreviewSceneSetup
 {
+    // ========================
+    // Đường dẫn và dữ liệu cấu hình
+    // ========================
     public const string PathToScene = "Assets/Scenes/AudioPreviewScene.unity";
     private const string MeleeScene = "Assets/Scenes/HexcoreSkillPreview.unity";
     private const string GunScene = "Assets/Scenes/GunSkillTest.unity";
@@ -22,6 +27,11 @@ public static class AudioPreviewSceneSetup
         "Yeti/SkillAssets/Yeti_Snowball", "Yeti/SkillAssets/Yeti_IcePrison", "Yeti/SkillAssets/Yeti_Snowflake"
     };
 
+    // ========================
+    // Logic dựng scene và catalog
+    // ========================
+
+    // Đọc catalog web, giữ lại các mục đã duyệt, rồi lắp ghép actor/animation/effect từ các scene tham chiếu vào AudioPreviewScene.
     [MenuItem("Tools/Brotato/Audio Preview/Xây lại scene và catalog")]
     public static void Build()
     {
@@ -31,6 +41,7 @@ public static class AudioPreviewSceneSetup
         if (!script.StartsWith(prefix) || !script.EndsWith(";")) throw new InvalidDataException("Catalog web không hợp lệ.");
         var catalog = JsonUtility.FromJson<AudioPreviewCatalog>("{\"entries\":" + script[prefix.Length..^1] + "}");
         if (catalog?.entries == null || catalog.entries.Length != 146) throw new InvalidDataException("Catalog phải có đủ 146 mục.");
+        // NOTE: Giữ lại revision đã được duyệt trước đó để tránh ghi đè dữ liệu audio đã chỉnh tay khi build lại từ catalog web.
         var approved = AudioPreviewCatalog.Load()?.entries
             ?.Where(entry => entry.revision == "approved-audio-20261202")
             .ToDictionary(entry => entry.id);
@@ -52,6 +63,7 @@ public static class AudioPreviewSceneSetup
         if (enemySprite != null) dummy.sprite = enemySprite;
         dummy.gameObject.name = "Bia · lính Nâu";
 
+        // NOTE: Tạo camera nền cullingMask=0 để xóa nền sạch phía sau camera preview chính của scene Melee.
         var display = new GameObject("Studio Display Camera").AddComponent<Camera>();
         display.clearFlags=CameraClearFlags.SolidColor;
         display.backgroundColor=new Color(.047f,.078f,.10f);
@@ -98,6 +110,7 @@ public static class AudioPreviewSceneSetup
             bossArt.GetArrayElementAtIndex(i).objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Prefabs/Enemy/Boss/"+BossArt[i]+".png");
 
+        // NOTE: Mở tạm scene GunSkillTest ở chế độ Additive để copy reference sheet/material/sprite rồi đóng ngay.
         var gunScene = EditorSceneManager.OpenScene(GunScene, OpenSceneMode.Additive);
         var guns = new SerializedObject(FindInScene<GunSkillTestArena>(gunScene));
         ArrayFrom(guns.FindProperty("updatedSkillSheets"),stageData.FindProperty("gunSheets"));
@@ -120,16 +133,24 @@ public static class AudioPreviewSceneSetup
         Debug.Log("AUDIO STUDIO BUILT · 146 ENTRIES");
     }
 
+    // ========================
+    // Helpers
+    // ========================
+
+    // Lấy sprite mặc định của prefab quái từ đường dẫn tương đối trong Assets/Prefabs/Enemy/.
     private static Sprite EnemySprite(string prefab) =>
         AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/"+prefab+".prefab")
             .GetComponentInChildren<SpriteRenderer>().sprite;
 
+    // Tìm component T đầu tiên (kể cả object đang inactive) trong một scene bất kỳ.
     private static T FindInScene<T>(Scene scene) where T : Component =>
         scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<T>(true)).First();
 
+    // Gán nhanh objectReferenceValue cho một SerializedProperty theo tên field.
     private static void Set(SerializedObject obj,string name,Object reference) =>
         obj.FindProperty(name).objectReferenceValue = reference;
 
+    // Sao chép toàn bộ phần tử object reference từ mảng SerializedProperty nguồn sang đích.
     private static void ArrayFrom(SerializedProperty source,SerializedProperty dest)
     {
         dest.arraySize=source.arraySize;

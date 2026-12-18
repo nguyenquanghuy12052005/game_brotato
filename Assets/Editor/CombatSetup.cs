@@ -2,8 +2,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
+// Công cụ Editor nối các reference cốt lõi (Player, WaveManager, EnemySpawner, GameManager, CameraFollow) cho GameScene.unity.
+// Đồng thời thiết lập 3 wave MVP (10/15/30 quái, 10/20/30 HP, 30/30/45 giây) và tắt BoxCollider2D dư trên prefab Bullet.
 public static class CombatSetup
 {
+    // Áp dụng cấu hình combat mặc định vào GameScene đang mở và lưu lại scene + prefab Bullet.
     [MenuItem("Tools/Brotato/Apply Combat Setup")]
     public static void Apply()
     {
@@ -61,7 +64,8 @@ public static class CombatSetup
         {
             if (!prefab.GetComponent<CircleCollider2D>())
                 throw new System.InvalidOperationException("Bullet needs its circle collider.");
-            // Keep the redundant collider for easy recovery, but disable it.
+            // NOTE: Không xóa BoxCollider2D mà chỉ disable để dễ khôi phục lại nếu cần rollback cấu hình cũ.
+        // Keep the redundant collider for easy recovery, but disable it.
             foreach (var box in prefab.GetComponents<BoxCollider2D>()) box.enabled = false;
             PrefabUtility.SaveAsPrefabAsset(prefab, bulletPath);
         }
@@ -72,6 +76,7 @@ public static class CombatSetup
         Debug.Log("Combat setup saved: 10/15/30 enemies, 10/20/30 HP, 30/30/45 seconds, camera follow.");
     }
 
+    // Gán object reference vào field serialized của component đích qua SerializedObject để Unity ghi nhận vào scene.
     private static void SetReference(Object owner, string field, Object value)
     {
         var serialized = new SerializedObject(owner);

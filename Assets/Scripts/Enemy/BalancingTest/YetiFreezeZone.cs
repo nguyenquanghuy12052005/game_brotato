@@ -4,6 +4,7 @@ using UnityEngine;
 namespace BalancingTestEnemies
 {
     /// <summary>Biên nguy hiểm cố định; vòng đếm ngược khép vào rồi băng trồi lên.</summary>
+    // Gắn động lên vòng cảnh báo đóng băng (chiêu 2 của Yeti); tự kiểm tra né và tạo khối băng giam Player.
     public class YetiFreezeZone : MonoBehaviour
     {
         private float radius, warningTime, freezeDuration, startTime;
@@ -13,6 +14,7 @@ namespace BalancingTestEnemies
         private Vector3 startScale;
         private bool resolved;
 
+        // Khởi tạo bán kính, thời gian cảnh báo/đóng băng và tạo vòng tròn đếm ngược thu nhỏ bên trong.
         public void Setup(Vector2 center, float zoneRadius, float warning, float freeze, Sprite prison)
         {
             transform.position = center;
@@ -35,11 +37,13 @@ namespace BalancingTestEnemies
             }
         }
 
+        // Thu nhỏ vòng đếm ngược theo tiến độ; hết giờ thì đóng băng nếu Player còn trong vùng, ngược lại làm tan vòng.
         private void Update()
         {
             if (resolved) return;
             float progress = Mathf.Clamp01((Time.time - startTime) / warningTime);
             // Biên ngoài không co lại: hình ảnh luôn khớp bán kính kiểm tra trúng.
+            // NOTE: Tách riêng vòng ngoài cố định và vòng Countdown thu nhỏ để Player đọc rõ ranh giới an toàn.
             if (view != null) view.color = new Color(0.6f, 0.85f, 1f, 0.45f + progress * 0.4f);
             if (countdown != null)
             {
@@ -48,6 +52,7 @@ namespace BalancingTestEnemies
                 countdown.color = new Color(0.85f, 0.97f, 1f, 0.55f * (1f - progress));
             }
             if (progress < 1f) return;
+            // NOTE: Dùng cờ resolved để chỉ phán xét trúng/trượt đúng một lần khi kết thúc đếm ngược.
             resolved = true;
             if (player != null && Vector2.Distance(player.transform.position, transform.position) <= radius)
             {
@@ -57,6 +62,7 @@ namespace BalancingTestEnemies
             else StartCoroutine(Dissolve());
         }
 
+        // Làm mờ vòng cảnh báo trong 0.2s rồi tự hủy khi Player đã né kịp.
         private IEnumerator Dissolve()
         {
             for (float age = 0f; age < 0.2f; age += Time.deltaTime)
@@ -67,6 +73,7 @@ namespace BalancingTestEnemies
             Destroy(gameObject);
         }
 
+        // Ẩn vòng cảnh báo, dựng sprite khối băng trồi lên quanh Player trong suốt freezeDuration rồi tự hủy.
         private IEnumerator Prison()
         {
             if (view != null) view.enabled = false;
@@ -80,6 +87,7 @@ namespace BalancingTestEnemies
             sr.sortingOrder = 150;
             float scale = prisonSprite != null ? 2.6f / Mathf.Max(0.01f, prisonSprite.bounds.size.x) : 1f;
             // Zone đã scale để phủ vòng; đặt world scale của băng độc lập với vòng.
+            // NOTE: Chia cho startScale để triệt tiêu tỷ lệ scale của zone cha, giữ kích thước khối băng đúng theo world.
             Vector3 full = new Vector3(scale / startScale.x, scale / startScale.y, 1f);
             for (float age = 0f; age < freezeDuration; age += Time.deltaTime)
             {

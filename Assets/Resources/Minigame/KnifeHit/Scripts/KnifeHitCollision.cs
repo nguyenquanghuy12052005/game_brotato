@@ -2,8 +2,13 @@ using UnityEngine;
 
 namespace MiniGames.KnifeHit
 {
+    // Thư viện toán học và hình học va chạm 2D cho minigame Knife Hit (không dùng Physics2D).
+    // Cung cấp các hàm sweep kiểm tra dao bay trúng bia tròn hoặc va chạm dao đã cắm trên bia.
     public static class KnifeHitCollision
     {
+        // ======================== Kiểu dữ liệu hình học & Kết quả va chạm ========================
+
+        // Mô tả hình dạng dao gồm 3 đoạn (chuôi, chắn bảo vệ, lưỡi dao) quy đổi từ Sprite.
         public struct BladeShape
         {
             public BladeSegment HandleAndPommel;
@@ -16,6 +21,7 @@ namespace MiniGames.KnifeHit
                 Mathf.Max(Guard.Radius, Blade.Radius));
             public int PartCount => 3;
 
+            // Lấy đoạn thành phần theo chỉ số: 0 = chuôi, 1 = chắn bảo vệ, 2 = lưỡi dao.
             public BladeSegment GetPart(int index)
             {
                 switch (index)
@@ -27,11 +33,13 @@ namespace MiniGames.KnifeHit
                 }
             }
 
+            // Quy đổi trực tiếp từ Sprite sang BladeShape; trả về default nếu Sprite không hợp lệ.
             public static BladeShape FromSprite(Sprite sprite)
             {
                 return TryFromSprite(sprite, out BladeShape shape, out _) ? shape : default;
             }
 
+            // Kiểm tra tính hợp lệ của Sprite (rect, pivot, PPU, bounds) trước khi tạo BladeShape.
             public static bool TryFromSprite(Sprite sprite, out BladeShape shape, out string failure)
             {
                 shape = default;
@@ -67,6 +75,7 @@ namespace MiniGames.KnifeHit
                 return TryFromSpriteMetrics(rect, pivotPixels, pixelsPerUnit, out shape, out failure);
             }
 
+            // Tạo BladeShape từ thông số pixel của Sprite theo tỉ lệ chuẩn của hình dao.
             public static bool TryFromSpriteMetrics(Rect rect, Vector2 pivotPixels, float pixelsPerUnit,
                 out BladeShape shape, out string failure)
             {
@@ -86,6 +95,7 @@ namespace MiniGames.KnifeHit
                 float height = rect.height / pixelsPerUnit;
                 float centerX = min.x + width * 0.5f;
                 float bottom = min.y;
+                // NOTE: Các hệ số 0.405f, 0.429f, 0.196f... phản ánh đúng tỉ lệ phần chuôi, chắn và lưỡi trên artwork dao.
                 float guardY = bottom + height * 0.405f;
                 float bladeStartY = bottom + height * 0.429f;
 
@@ -110,12 +120,14 @@ namespace MiniGames.KnifeHit
             }
         }
 
+        // Phân loại đối tượng bị dao bay va chạm đầu tiên.
         public enum HitKind
         {
             Target,
             EmbeddedKnife
         }
 
+        // Một đoạn thẳng có bán kính (capsule 2D) đại diện cho từng phần của dao.
         public struct BladeSegment
         {
             public Vector2 Base;
@@ -129,12 +141,14 @@ namespace MiniGames.KnifeHit
                 Radius = Mathf.Max(0f, radius);
             }
 
+            // Nội suy tuyến tính giữa hai đoạn dao theo tỉ lệ amount trong [0, 1].
             public BladeSegment Lerp(BladeSegment other, float amount) => new BladeSegment(
                 Vector2.Lerp(Base, other.Base, amount),
                 Vector2.Lerp(Tip, other.Tip, amount),
                 Mathf.Lerp(Radius, other.Radius, amount));
         }
 
+        // Thông tin va chạm theo thời gian chuẩn hóa Time trong [0, 1] của một bước sweep.
         public struct SweepHit
         {
             public HitKind Kind;
@@ -144,12 +158,17 @@ namespace MiniGames.KnifeHit
             public int EmbeddedKnifeIndex;
         }
 
+        // ======================== Kiểm tra va chạm Sweep (Dao - Bia & Dao - Dao) ========================
+
+        // Kiểm tra đoạn chuyển động [start, end] của mũi dao có cắt đường tròn tâm (0,0) bán kính radius hay không.
+        // Giải phương trình bậc hai theo tham số t trong [0, 1] để tìm thời điểm chạm đầu tiên.
         public static bool TrySegmentCircle(Vector2 start, Vector2 end, float radius,
             out float time, out Vector2 point, out Vector2 normal)
         {
             radius = Mathf.Max(0f, radius);
             Vector2 direction = end - start;
             float c = Vector2.Dot(start, start) - radius * radius;
+            // NOTE: Nếu c <= 0, điểm xuất phát đã nằm bên trong hoặc trên biên vòng tròn nên coi như chạm ngay tại t = 0.
             if (c <= 0f)
             {
                 time = 0f;
@@ -192,6 +211,9 @@ namespace MiniGames.KnifeHit
             return true;
         }
 
+        // ======================== Tính vị trí gắn dao & Tiện ích toán học ========================
+
+        // Tính vị trí gốc local của dao khi cắm vào bia sao cho mũi dao ngập sâu đúng embedDepth theo pháp tuyến.
         public static Vector2 CalculateAttachmentOrigin(Vector2 contactPoint, Vector2 contactNormal,
             float embedDepth, Vector2 tipLocalOffset, Vector2 attachedScale, Quaternion localRotation)
         {
@@ -202,10 +224,12 @@ namespace MiniGames.KnifeHit
             return embeddedTip - rotatedTipOffset;
         }
 
+        // Kiểm tra giá trị số thực hữu hạn (không phải NaN hoặc Infinity).
         public static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         public static bool IsFinite(Vector2 value) => IsFinite(value.x) && IsFinite(value.y);
         public static bool IsFinite(Vector3 value) => IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
 
+        // Kiểm tra va chạm sweep giữa đoạn dao đang di chuyển [previous, current] và đoạn dao tĩnh đã cắm.
         public static bool TrySweptBladeAgainstStaticBlade(BladeSegment previous, BladeSegment current,
             BladeSegment obstacle, float padding, out float time, out Vector2 contactPoint)
         {
@@ -221,6 +245,7 @@ namespace MiniGames.KnifeHit
                 obstacle.Base, obstacle.Tip, out _, out _);
             float lastDistance = SegmentDistanceSquared(current.Base, current.Tip,
                 obstacle.Base, obstacle.Tip, out _, out _);
+            // NOTE: Loại nhanh trường hợp chắc chắn không chạm dựa trên khoảng cách ở trung điểm cộng nửa quãng đường đi.
             if (midpointDistance > boundedRadius * boundedRadius &&
                 firstDistance > collisionRadius * collisionRadius &&
                 lastDistance > collisionRadius * collisionRadius)
@@ -246,6 +271,7 @@ namespace MiniGames.KnifeHit
             return true;
         }
 
+        // Tính bình phương khoảng cách ngắn nhất giữa hai đoạn thẳng [a0, a1] và [b0, b1], đồng thời trả về cặp điểm gần nhất.
         public static float SegmentDistanceSquared(Vector2 a0, Vector2 a1, Vector2 b0, Vector2 b1,
             out Vector2 closestA, out Vector2 closestB)
         {
@@ -270,6 +296,7 @@ namespace MiniGames.KnifeHit
             return best;
         }
 
+        // Tìm thời điểm tiếp xúc đầu tiên chính xác hơn bằng tìm kiếm nhị phân 10 bước trong khoảng [startTime, endTime].
         private static float RefineFirstContact(BladeSegment start, BladeSegment end,
             BladeSegment obstacle, float radius, float startTime, float endTime)
         {
@@ -287,6 +314,7 @@ namespace MiniGames.KnifeHit
             return Mathf.Lerp(startTime, endTime, high);
         }
 
+        // Tính bình phương khoảng cách từ một điểm tới đoạn thẳng [start, end].
         private static float PointSegmentDistanceSquared(Vector2 point, Vector2 start, Vector2 end,
             out Vector2 closest)
         {
@@ -297,6 +325,7 @@ namespace MiniGames.KnifeHit
             return (point - closest).sqrMagnitude;
         }
 
+        // Kiểm tra hai đoạn thẳng [a0, a1] và [b0, b1] có cắt nhau không bằng tích có hướng 2D.
         private static bool TryIntersection(Vector2 a0, Vector2 a1, Vector2 b0, Vector2 b1,
             out Vector2 intersection)
         {

@@ -14,23 +14,30 @@ namespace BalancingTestEnemies
     [RequireComponent(typeof(EnemyHealth))]
     [RequireComponent(typeof(Animator))]
     [RequireComponent(typeof(Rigidbody2D))]
+    // Gắn lên prefab Boss Yeti (map 4); phối hợp với EnemyHealth, Animator, Rigidbody2D và EnemyController.
     public class YetiBossAI : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
         [Header("Tầm")]
         [Tooltip("Trong tầm này mới ném tuyết được.")]
         [SerializeField, Min(1f)] private float throwRange = 9f;
 
         [Header("Sát thương")]
+        [Tooltip("Sát thương cơ bản của viên tuyết ném ra (chưa tính buff bão tuyết).")]
         [SerializeField, Min(1)] private int snowballDamage = 20;
 
         [Header("Hồi chiêu (giây)")]
+        [Tooltip("Thời gian hồi chiêu ném tuyết khi Player ở gần (giây).")]
         [SerializeField, Min(0.1f)] private float throwCooldown = 6f;
         [Tooltip("Hồi ném tuyết khi Player ở xa.")]
         [SerializeField, Min(0.1f)] private float farThrowCooldown = 4f;
+        [Tooltip("Thời gian hồi chiêu vòng tuyết đóng băng (giây).")]
         [SerializeField, Min(0.1f)] private float freezeCooldown = 12f;
+        [Tooltip("Thời gian hồi chiêu gồng bão tuyết (giây).")]
         [SerializeField, Min(0.1f)] private float blizzardCooldown = 20f;
 
         [Header("Chiêu 2 — vòng tuyết")]
+        [Tooltip("Bán kính vòng tuyết cảnh báo và phạm vi đóng băng Player.")]
         [SerializeField, Min(1f)] private float freezeRadius = 2.2f;
         [Tooltip("Player có 1 giây để chạy ra khỏi vòng.")]
         [SerializeField, Min(0.1f)] private float freezeWarning = 1f;
@@ -50,12 +57,18 @@ namespace BalancingTestEnemies
         [SerializeField, Range(0.1f, 2f)] private float attackBuff = 0.5f;
 
         [Header("Hiệu ứng")]
+        [Tooltip("Sprite quả cầu tuyết cho chiêu 1.")]
         [SerializeField] private Sprite snowballVfx;
+        [Tooltip("Sprite vòng tròn cảnh báo dưới chân Player cho chiêu 2.")]
         [SerializeField] private Sprite freezeWarningVfx;
+        [Tooltip("Sprite khối băng trồi lên giam Player nếu né không kịp.")]
         [SerializeField] private Sprite icePrisonVfx;
+        [Tooltip("Sprite bông tuyết dùng cho hiệu ứng phụ (nếu gọi ShowVfx).")]
         [SerializeField] private Sprite snowflakeVfx;
+        [Tooltip("Thời gian tồn tại của hiệu ứng BurstVfx (giây).")]
         [SerializeField, Min(0.05f)] private float vfxDuration = 0.6f;
 
+        // ======================== Trạng thái Runtime ========================
         private EnemyHealth health;
         private Animator animator;
         private SpriteRenderer view;
@@ -78,10 +91,13 @@ namespace BalancingTestEnemies
         private static readonly int FreezeState = Animator.StringToHash("Skill2_FreezeCast");
         private static readonly int BlizzardState = Animator.StringToHash("Skill3_BlizzardCast");
 
+        // ======================== Unity Lifecycle ========================
+        // Lấy component, tắt EnemyMeleeAttack để giữ animation chiêu, tìm Player và đăng ký sự kiện mất mạng.
         private void Awake()
         {
             health = GetComponent<EnemyHealth>();
             animator = GetComponent<Animator>();
+            // NOTE: Bật Interpolate để chuyển động của boss mượt giữa các nhịp FixedUpdate.
             GetComponent<Rigidbody2D>().interpolation = RigidbodyInterpolation2D.Interpolate;
             view = GetComponentInChildren<SpriteRenderer>();
             movement = GetComponent<EnemyController>();
@@ -101,23 +117,28 @@ namespace BalancingTestEnemies
             health.LifeLost += OnLifeLost;
         }
 
+        // Chốt lại khoảng cách dừng sau khi các Awake khác đã chạy xong.
         private void Start()
         {
             // Chốt sau mọi Awake, tránh EnemyMeleeAttack ghi đè stopDistance.
             if (movement != null) movement.SetStopDistance(3f);
         }
 
+        // Hủy đăng ký sự kiện LifeLost khi boss bị hủy.
         private void OnDestroy()
         {
             if (health != null) health.LifeLost -= OnLifeLost;
         }
 
+        // Reset toàn bộ cooldown và chuỗi đòn khi mất 1 mạng để phase sau đánh ngay.
         private void OnLifeLost(int livesLeft)
         {
             nextThrow = nextFreeze = nextBlizzard = 0f;
             basicStreak = 0;
         }
 
+        // ======================== Logic chính (AI & Chiêu thức) ========================
+        // Lật hướng nhìn theo Player, đồng bộ Walk/Idle và xoay vòng 3 chiêu thức theo cooldown.
         private void Update()
         {
             if (player == null || health == null || health.CurrentHealth <= 0) return;
@@ -136,6 +157,7 @@ namespace BalancingTestEnemies
 
             // Đòn thường là ném tuyết. Dùng 2 lượt liền rồi mới nhường 1 lượt cho
             // chiêu phụ đã hồi: đóng băng trước, bão tuyết sau.
+            // NOTE: Giới hạn tối đa 2 lần ném liên tiếp để đảm bảo boss luân phiên tung chiêu khống chế và bão.
             bool freezeReady = Time.time >= nextFreeze;
             bool blizzardReady = Time.time >= nextBlizzard;
 
@@ -163,6 +185,7 @@ namespace BalancingTestEnemies
         }
 
         // ---- Chiêu 1: ném một viên tuyết ----
+        // Gồng 0.4s rồi tạo YetiSnowball bay thẳng tới vị trí hiện tại của Player.
         private IEnumerator ThrowSnowball(float cooldown)
         {
             busy = true;
@@ -198,6 +221,7 @@ namespace BalancingTestEnemies
         }
 
         // ---- Chiêu 2: vòng tuyết quanh Player ----
+        // Đặt vòng YetiFreezeZone dưới chân Player tại thời điểm ra chiêu.
         private IEnumerator FreezeCast()
         {
             busy = true;
@@ -237,6 +261,7 @@ namespace BalancingTestEnemies
         }
 
         // ---- Chiêu 3: gồng → bão tuyết ----
+        // Gồng chargeTime giây, cộng damageBonus, làm chậm Player và gọi bão tuyết toàn map.
         private IEnumerator Blizzard()
         {
             busy = true;
@@ -248,6 +273,7 @@ namespace BalancingTestEnemies
             yield return new WaitForSeconds(chargeTime);
 
             // Tăng sát thương cho các đòn sau.
+            // NOTE: damageBonus được gán lại theo phần trăm sát thương gốc, không cộng dồn vô hạn qua nhiều lần bão.
             damageBonus = Mathf.RoundToInt(snowballDamage * attackBuff);
 
             // Làm chậm Player 50% trong 3 giây.
@@ -273,6 +299,7 @@ namespace BalancingTestEnemies
         {
             float centerX = transform.position.x;
             const float halfW = 17f, halfH = 10f;
+            // NOTE: Ưu tiên lấy centerX từ MapManager để bão phủ chính giữa màn chơi thay vì lệch theo vị trí boss.
             MapManager map = FindFirstObjectByType<MapManager>();
             if (map != null && map.CurrentSettings != null)
             {
@@ -287,11 +314,14 @@ namespace BalancingTestEnemies
             yield break;
         }
 
+        // ======================== Helpers ========================
+        // Bật/tắt EnemyController để giữ boss đứng yên khi đang cast chiêu.
         private void SetMovement(bool on)
         {
             if (movement != null) movement.enabled = on;
         }
 
+        // Chỉ phát animation khi đổi state để tránh reset animation về frame 0 mỗi frame.
         private void Play(int state)
         {
             if (currentState == state) return;
@@ -300,6 +330,7 @@ namespace BalancingTestEnemies
         }
 
         // Miệng Yeti: sprite pivot ở chân, cộng chiều cao từ đất.
+        // NOTE: Tính điểm xuất phát theo hướng Player và lossyScale hiện tại để khớp kích thước prefab.
         private Vector3 MouthPosition()
         {
             float scale = Mathf.Abs(transform.lossyScale.x);
@@ -315,6 +346,7 @@ namespace BalancingTestEnemies
                    + Vector3.up * (1.6f * scale);
         }
 
+        // Tạo hiệu ứng BurstVfx tại vị trí chỉ định (nở ra rồi mờ dần).
         private void ShowVfx(Vector3 position, Sprite sprite, float scale)
         {
             if (sprite == null) return;

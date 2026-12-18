@@ -6,9 +6,13 @@ using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
+// Công cụ Editor cắt spritesheet nhân vật thành 52 sprite (4 hướng x 13 frame), tạo 12 clip animation
+// kèm AnimatorController, và gắn vào Player.prefab lẫn instance trong GameScene.
 // Prepare chi tao asset; Apply la lenh rieng de gan vao prefab va scene.
 public static class PlayerSpritePreparation
 {
+    // ======================== Cấu hình Spritesheet & Struct ========================
+
     private const string Root = "Assets/Prefabs/Player/CharacterArt";
     private const string Source = Root + "/PlayerSheet_Transparent_v1.png";
     private const int FrameWidth = 192;
@@ -19,12 +23,16 @@ public static class PlayerSpritePreparation
     private static readonly int[] Counts = { 4, 5, 4 };
     private static readonly int[] Rates = { 6, 10, 8 };
 
+    // Vùng bao (bounding box) và mã thành phần liên thông của một frame cắt từ spritesheet.
     private struct CutFrame
     {
         public RectInt Bounds;
         public int Component;
     }
 
+    // ======================== Menu Editor (Gắn Artwork vào Prefab & Scene) ========================
+
+    // Gắn PlayerCharacter.controller và sprite Idle_Down_00 vào cả Player.prefab lẫn Player trong GameScene.
     [MenuItem("Tools/Brotato/Apply Player Artwork")]
     public static void ApplyArtwork()
     {
@@ -60,6 +68,7 @@ public static class PlayerSpritePreparation
         Debug.Log("PLAYER ARTWORK APPLIED: prefab and GameScene saved.");
     }
 
+    // Thiết lập SpriteRenderer, Animator và PlayerSpriteAnimator trên object con PlayerVisual.
     private static void ConfigurePlayer(PlayerController player,
         RuntimeAnimatorController controller, Sprite sprite)
     {
@@ -67,6 +76,8 @@ public static class PlayerSpritePreparation
         if (visual == null || visual.GetComponent<SpriteRenderer>() == null)
             throw new InvalidOperationException("Thieu PlayerVisual/SpriteRenderer.");
 
+        // NOTE: Xóa liên kết playerVisual cũ trên PlayerController vì hướng nhìn mới do Animator + PlayerSpriteAnimator điều khiển,
+        // tránh logic lật/scale cũ can thiệp vào SpriteRenderer.
         Undo.RecordObject(player, "Set directional player artwork");
         var serialized = new SerializedObject(player);
         serialized.FindProperty("playerVisual").objectReferenceValue = null;
@@ -101,6 +112,9 @@ public static class PlayerSpritePreparation
         }
     }
 
+    // ======================== Menu Editor (Cắt Spritesheet & Tạo Animation) ========================
+
+    // Tách 52 frame từ PlayerSheet_Transparent_v1.png, xuất ảnh preview/CSV, tạo 12 clip và kiểm tra toàn vẹn asset.
     [MenuItem("Tools/Brotato/Prepare Player Sprites")]
     public static void Prepare()
     {
@@ -173,6 +187,9 @@ public static class PlayerSpritePreparation
         finally { UnityEngine.Object.DestroyImmediate(source); }
     }
 
+    // ======================== Xử lý Pixel & Animation Helpers ========================
+
+    // Quét BFS 8 hướng để tìm các khối nhân vật tách rời (alpha > 128) và gom đúng 4 hàng x 13 frame.
     private static List<CutFrame>[] FindFrames(Color32[] pixels, int width, int height, out int[] labels)
     {
         var rows = new List<CutFrame>[4];
@@ -210,6 +227,8 @@ public static class PlayerSpritePreparation
             }
 
             if (count < 500) continue; // Bo cac dom alpha roi rat.
+            // NOTE: Quy đổi tọa độ Y tính từ đỉnh ảnh sang chỉ số hàng (0..3) theo khoảng cách 240px của sheet gốc,
+            // rồi kiểm tra đủ 13 frame/hàng để phát hiện lỗi cắt lệch ngay lập tức.
             int bottomFromTop = height - 1 - minY;
             int row = Mathf.Clamp(Mathf.RoundToInt((bottomFromTop - 278f) / 240f), 0, 3);
             int left = Math.Max(0, minX - 2), bottom = Math.Max(0, minY - 2);
@@ -231,6 +250,7 @@ public static class PlayerSpritePreparation
         return rows;
     }
 
+    // Trích xuất một frame kích thước chuẩn 192x224, căn giữa ngang và đặt chân nhân vật ở độ cao GroundY.
     private static Texture2D MakeFrame(Color32[] source, int sourceWidth, int sourceHeight,
         CutFrame cut, int[] labels)
     {
@@ -248,6 +268,7 @@ public static class PlayerSpritePreparation
             int position = sy * sourceWidth + sx;
             Color32 color = source[position];
             // Hai pose co the chong bounding box; chi lay pixel cua dung nhan vat.
+            // NOTE: Chỉ giữ lại pixel bán trong suốt (viền chống răng cưa) nếu nó nằm sát trong bán kính 2px quanh thân nhân vật đang cắt.
             if (labels[position] != cut.Component)
             {
                 if (color.a > 128 || color.a == 0) continue;
@@ -269,6 +290,7 @@ public static class PlayerSpritePreparation
         return result;
     }
 
+    // Thiết lập thông số import chuẩn pixel-art (PPU = 120, FilterMode.Point, FullRect, không nén).
     private static void ConfigureSprite(string path)
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -289,6 +311,7 @@ public static class PlayerSpritePreparation
         importer.SaveAndReimport();
     }
 
+    // Tạo hoặc cập nhật 12 AnimationClip (Idle/Run/Death x 4 hướng) và nối vào PlayerCharacter.controller.
     private static void CreateAnimations()
     {
         string controllerPath = Root + "/PlayerCharacter.controller";
@@ -313,6 +336,7 @@ public static class PlayerSpritePreparation
                 keys[frame] = new ObjectReferenceKeyframe
                 { time = frame / (float)Rates[action], value = AssetDatabase.LoadAssetAtPath<Sprite>(framePath) };
             }
+            // NOTE: Nhân đôi keyframe cuối tại thời điểm Counts/Rates để frame cuối giữ đủ thời lượng 1 nhịp trước khi lặp (hoặc dừng ở Death).
             keys[Counts[action]] = new ObjectReferenceKeyframe
             { time = Counts[action] / (float)Rates[action], value = keys[Counts[action] - 1].value };
             AnimationUtility.SetObjectReferenceCurve(clip,
@@ -331,6 +355,7 @@ public static class PlayerSpritePreparation
         EditorUtility.SetDirty(controller);
     }
 
+    // Kiểm tra chéo đảm bảo đủ 52 sprite, 12 state và mọi keyframe trong AnimationClip không bị null.
     public static void Validate()
     {
         int count = AssetDatabase.FindAssets("t:Sprite", new[] { Root + "/Frames" }).Length;

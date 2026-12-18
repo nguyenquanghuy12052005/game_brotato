@@ -25,6 +25,8 @@ using UnityEngine.Tilemaps;
 /// </summary>
 public static class RobodenMapBuilder
 {
+    // ======================== Cấu hình chung & Cấu trúc Biome ========================
+
     private const string TilesetRoot = "Assets/Tilesets/Roboden";
     private const string TileAssetRoot = "Assets/Tilesets/Roboden/Tiles";
     // Ô vật thể trang trí được tách thành PNG thật để Unity import.
@@ -49,6 +51,7 @@ public static class RobodenMapBuilder
     /// Vì các file này KHÔNG phải tileset lưới vuông, ta tự cắt thành sprite
     /// rồi tạo Tile từ sprite đó.
     /// </summary>
+    // Kiểu bố trí vật thể trang trí: Solid (chặn di chuyển), Cluster (tạo cụm), Scatter (rải thưa).
     private enum DecorPlacement
     {
         Solid,
@@ -56,6 +59,7 @@ public static class RobodenMapBuilder
         Scatter
     }
 
+    // Mô tả một loại file vật thể trang trí trong biome (kích thước ô, số biến thể, số lượng rải).
     private class Decor
     {
         public string FileName;    // tên file trong folder biome
@@ -75,6 +79,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Cấu hình tổng thể của một biome (tên, file trọng số JSON, danh sách vật thể trang trí).
     private class Biome
     {
         public string Name;
@@ -162,6 +167,9 @@ public static class RobodenMapBuilder
         new Biome("Tundra", "snow_tiles.json", TundraDecor, 3, 4),
     };
 
+    // ======================== Dữ liệu Bố cục Cố định cho 4 Biome ========================
+
+    // Một mục đặt vật thể theo tọa độ pixel đối chiếu từ ảnh mẫu của từng biome.
     private struct ForestPlacement
     {
         public string FileName;
@@ -269,6 +277,7 @@ public static class RobodenMapBuilder
         new ForestPlacement("trees.png", 32, 32, 5, 27, 12),
     };
 
+    // Rải thêm cây ở phần rìa ngoài khung ảnh mẫu của biome Forest bằng hình elip ngẫu nhiên có seed cố định.
     private static void AddOuterForestTrees(List<ForestPlacement> placements)
     {
         Vector2Int[] centers =
@@ -350,6 +359,7 @@ public static class RobodenMapBuilder
         new ForestPlacement("oil.png", 32, 32, 4, 308, 92),
     };
 
+    // Bổ sung núi, vết nứt và vũng dầu cho phần ngoài khung ảnh mẫu của biome Moon.
     private static void AddOuterMoonDecorations(List<ForestPlacement> placements)
     {
         placements.Add(new ForestPlacement("mountain_big.png", 64, 64, 1, 32, -128, true));
@@ -442,6 +452,7 @@ public static class RobodenMapBuilder
         new ForestPlacement("geyser.png", 24, 24, 0, 48, 231),
     };
 
+    // Bổ sung núi, hồ dung nham và mạch phun khí cho phần ngoài khung ảnh mẫu của biome Inferno.
     private static void AddOuterInfernoDecorations(List<ForestPlacement> placements)
     {
         placements.Add(new ForestPlacement("mountain_big.png", 64, 64, 1, 20, -128, true));
@@ -583,6 +594,7 @@ public static class RobodenMapBuilder
         new ForestPlacement("trees.png", 32, 32, 11, 199, 198),
     };
 
+    // Bổ sung núi, đống tuyết, vết nứt băng và cụm cây thông cho phần ngoài khung ảnh mẫu của biome Tundra.
     private static void AddOuterTundraDecorations(List<ForestPlacement> placements)
     {
         placements.Add(new ForestPlacement("mountain_big.png", 64, 64, 1, 20, -128, true));
@@ -665,6 +677,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Tách sprite vật thể thành file PNG riêng, đặt GameObject con theo tọa độ tham chiếu và gắn BoxCollider2D ở chân núi nếu cần chặn đường.
     private static void CreateReferenceDecorations(
         Transform parent, Biome biome, List<ForestPlacement> placements)
     {
@@ -754,6 +767,9 @@ public static class RobodenMapBuilder
         }
     }
 
+    // ======================== Menu Editor (Sinh toàn bộ 4 Map) ========================
+
+    // Xóa asset tile/decor cũ, dựng lại 4 map Forest/Moon/Inferno/Tundra trong scene hiện tại và kiểm tra tile thiếu sprite trên đĩa.
     [MenuItem("Tools/Brotato/Generate Roboden Maps")]
     public static void GenerateMaps()
     {
@@ -865,6 +881,7 @@ public static class RobodenMapBuilder
                   MapRootName + "', gồm " + maps.Length + " lớp Tilemap:\n" + report);
     }
 
+    // Dựng 3 lớp Tilemap (Ground, Decor, Block) và đặt vật cản cho một biome tại vị trí mapIndex * MapSpacing.
     private static void GenerateBiome(Transform gridRoot, Biome biome, int mapIndex)
     {
         string texturePath = TilesetRoot + "/" + biome.Name + "/tiles.png";
@@ -964,6 +981,9 @@ public static class RobodenMapBuilder
                   " bo trang tri.");
     }
 
+    // ======================== Helpers (Tilemap, Seed, Trọng số & Cắt Tile) ========================
+
+    // Tạo một GameObject con chứa Tilemap và TilemapRenderer với sortingOrder chỉ định.
     private static Tilemap CreateTilemap(Transform parent, string name, int order)
     {
         GameObject go = new GameObject("Tilemap_" + name);
@@ -976,6 +996,7 @@ public static class RobodenMapBuilder
         return tilemap;
     }
 
+    // Tạo seed băm cố định từ chuỗi tên để các lần sinh map cho kết quả giống hệt nhau.
     private static int GetStableSeed(string value)
     {
         unchecked
@@ -986,6 +1007,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Nạp toàn bộ sub-sprite từ texture tileset và sắp xếp đúng theo chỉ số đuôi.
     private static Sprite[] LoadSprites(string texturePath)
     {
         Object[] assets = AssetDatabase.LoadAllAssetsAtPath(texturePath);
@@ -1004,6 +1026,7 @@ public static class RobodenMapBuilder
         return sprites.ToArray();
     }
 
+    // Tách số thứ tự sau dấu '_' cuối cùng trong tên sprite để sắp xếp chuẩn.
     private static int ParseTileIndex(string spriteName)
     {
         int underscore = spriteName.LastIndexOf('_');
@@ -1014,6 +1037,7 @@ public static class RobodenMapBuilder
         return 0;
     }
 
+    // Tô toàn bộ nền 30x18 ô bằng cách chọn ngẫu nhiên có trọng số theo file JSON.
     private static void PaintWeightedGround(Tilemap tilemap, List<float> weights,
                                             System.Random random, Sprite[] sprites)
     {
@@ -1151,6 +1175,7 @@ public static class RobodenMapBuilder
             PlaceScattered(tilemap, block, occupied, random);
     }
 
+    // Đặt vật thể theo dạng cụm hữu cơ bằng thuật toán random walk.
     private static void PlaceClusters(Tilemap tilemap, List<DecorBlock> blocks,
                                       bool[,] occupied, System.Random random)
     {
@@ -1183,6 +1208,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Rải thưa từng vật thể đơn lẻ vào các ô còn trống trên map.
     private static void PlaceScattered(Tilemap tilemap, DecorBlock block,
                                        bool[,] occupied, System.Random random)
     {
@@ -1229,6 +1255,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Đọc các file PNG trang trí của biome và cắt thành danh sách DecorBlock 32x32.
     private static List<DecorBlock> LoadDecorBlocks(Biome biome)
     {
         List<DecorBlock> result = new List<DecorBlock>();
@@ -1266,6 +1293,7 @@ public static class RobodenMapBuilder
         return result;
     }
 
+    // Cắt từng biến thể vật thể lớn thành lưới các ô Tile 32x32 và loại bỏ biến thể rỗng.
     private static DecorTile[][][] BuildVariants(DecorBlock block)
     {
         int availableVariants = block.Texture.width / Mathf.Max(1, block.SourceWidth);
@@ -1322,6 +1350,7 @@ public static class RobodenMapBuilder
             TileAssetRoot + "/" + block.BiomePrefix + "/" + id + ".asset");
     }
 
+    // Tách một ô 32x32 ra file PNG thật, import thành Sprite rồi tạo hoặc cập nhật Tile asset tương ứng.
     private static Tile GetOrCreateDecorTile(DecorBlock block, int variant,
                                              int col, int row, int sx, int sy,
                                              int copyWidth, int copyHeight)
@@ -1413,6 +1442,7 @@ public static class RobodenMapBuilder
         return tile;
     }
 
+    // Đặt một khối vật thể nhiều ô lên Tilemap hiển thị và đánh dấu các ô đặc lên Tilemap va chạm.
     private static bool StampBlock(Tilemap tilemap, DecorBlock block,
                                    int x, int y, System.Random random,
                                    Tilemap colliderMap)
@@ -1478,6 +1508,7 @@ public static class RobodenMapBuilder
         return IsAreaFree(occupied, x, y, wide, high, null);
     }
 
+    // Đánh dấu vùng ô đã bị chiếm để các vật thể sau không đè lên.
     private static void MarkArea(bool[,] occupied, int x, int y, int wide, int high)
     {
         for (int row = y; row < y + high; row++)
@@ -1490,6 +1521,7 @@ public static class RobodenMapBuilder
         }
     }
 
+    // Đọc mảng trọng số "probability" từ file JSON của tileset; mặc định 1 nếu tất cả bằng 0.
     private static List<float> LoadWeights(string jsonPath, int spriteCount)
     {
         if (!File.Exists(jsonPath)) return null;
@@ -1525,6 +1557,7 @@ public static class RobodenMapBuilder
         return weights;
     }
 
+    // Phân tích giá trị số sau trường "probability" trong chuỗi JSON.
     private static float ReadProbability(string json, int fromIndex)
     {
         int prob = json.IndexOf("\"probability\"", fromIndex, System.StringComparison.Ordinal);
@@ -1551,6 +1584,7 @@ public static class RobodenMapBuilder
         return ok ? parsed : 1f;
     }
 
+    // Tải hoặc tạo mới Tile asset cho một sprite nền theo tiền tố tên biome.
     private static Tile GetOrCreateTile(Sprite sprite, Tilemap tilemap)
     {
         // Tên asset có tiền tố tên biome, vì cả 4 tileset đều có ô trùng tên
@@ -1572,6 +1606,7 @@ public static class RobodenMapBuilder
         return tile;
     }
 
+    // Tạo thư mục asset trong Project nếu chưa tồn tại.
     private static void EnsureFolder(string path)
     {
         if (AssetDatabase.IsValidFolder(path)) return;

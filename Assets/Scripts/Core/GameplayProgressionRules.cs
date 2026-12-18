@@ -1,9 +1,12 @@
 // Điền thông số cân bằng của Gameplay ở đây. 0.10f tương đương 10%.
+// Tập hợp hằng số và quy tắc tiến triển cấp độ, chỉ số, cooldown kỹ năng cho toàn bộ gameplay.
 internal static class GameplayProgressionRules
 {
     // Cấp tối đa của một lượt chơi.
     internal const int MaxLevel = 60;
+    // Cấp tối đa trong chế độ luyện tập (Practice).
     internal const int PracticeMaxLevel = 50;
+    // Ngưỡng EXP cấp đầu tiên và mức tăng mỗi cấp dùng cho chế độ chơi chính (Live).
     internal const int LiveFirstLevelXp = 24;
     internal const int LiveXpIncreasePerLevel = 5;
     // EXP cần để lên từ cấp 1 đến cấp 2.
@@ -46,6 +49,7 @@ internal static class GameplayProgressionRules
     // Số viên bung ra từ quái bị hạ ở bậc 1.
     internal const int GunScatterBaseFragments = 3;
 
+    // Công thức tính tỷ lệ sát thương xuyên thấu từ mục tiêu thứ 2 trở đi theo bậc (tối đa 100%).
     internal static float GunPiercingDamageFraction(int rank) =>
         System.Math.Min(1f, GunPiercingBaseDamageFraction + (rank - 1) * GunPiercingDamagePerRank);
 
@@ -81,6 +85,7 @@ internal static class GameplayProgressionRules
     internal const float MageArcaneOrbCooldown = 12f;
 
     // Các mốc tự cộng HP, tốc chạy, sát thương và chỉ số riêng của hệ.
+    // NOTE: Các mốc ngoài danh sách (như 8, 11, 14, 24...) không cộng chỉ số tự động để nhường chỗ cho mốc chọn lõi hoặc nâng cấp nhánh.
     internal static bool GivesStats(int level) => level is
         (>= 1 and <= 3) or (>= 5 and <= 7) or (>= 9 and <= 10) or (>= 12 and <= 13) or
         (>= 16 and <= 18) or (>= 20 and <= 22) or (>= 25 and <= 27) or 29 or
@@ -88,7 +93,7 @@ internal static class GameplayProgressionRules
 
     // Mỗi lõi nâng cấp chuyên nhánh trong Gameplay tăng tối đa năm bậc.
     internal const int MaxBranchUpgradeRank = 5;
-    // Hệ số cộng dồn theo bậc trên đòn đánh thường của Cận chiến.
+    // Hệ số cộng dồn theo bậc trên đòn đánh thường của Cận chiến (sát thương, tốc đánh, tầm đánh).
     internal const float MeleeBasicDamagePerUpgrade = 0.08f;
     internal const float MeleeBasicSpeedPerUpgrade = 0.06f;
     internal const float MeleeBasicReachPerUpgrade = 0.04f;

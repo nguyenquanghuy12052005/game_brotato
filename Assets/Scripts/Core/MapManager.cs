@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
+// ======================== Dữ liệu cấu hình Map & Pha sinh quái ========================
 /// <summary>
 /// Một map trong scene. Bốn biome đã dựng sẵn nằm cạnh nhau trên trục X,
 /// cách nhau 35 đơn vị: Forest 0, Moon 35, Inferno 70, Tundra 105.
@@ -9,17 +10,23 @@ using UnityEngine;
 [Serializable]
 public class MapSettings
 {
+    // Tên biome, đồng thời dùng làm tên file nhạc nền trong Resources/BiomeMusic.
     public string biomeName = "Forest";
+    // Tọa độ X tâm vùng chơi của map trên trục ngang chung.
     public float centerX = 0f;
     [Tooltip("Quái được phép ra ở map này. Màu quái nên khớp màu biome.")]
     public EnemySpawnEntry[] enemies;
     [Tooltip("Các pha farm nối tiếp trong một lượt map thử nghiệm.")]
     public MapSpawnPhase[] phases;
+    // Bật trộn nhiều loại quái theo cấu hình live map thay vì dùng danh sách phases cố định.
     public bool useEnemyMix;
+    // Ngân sách sinh quái tinh anh (elite) cho map hiện tại.
     [Min(0)] public int eliteBudget;
+    // Cấu hình pha đấu boss ở cuối map (nếu có).
     public MapBossPhase bossPhase;
 }
 
+// Thông số một pha farm quái thông thường trong map (thời lượng, prefab quái, chỉ số và mật độ).
 [Serializable]
 public class MapSpawnPhase
 {
@@ -32,9 +39,11 @@ public class MapSpawnPhase
     [Min(0.05f)] public float spawnInterval = 2f;
     [Min(1)] public int spawnBatch = 1;
     [Min(1)] public int maxEnemiesAlive = 5;
+    // -1 nghĩa là dùng EXP mặc định tính theo HP quái thay vì ghi đè.
     [Min(-1)] public int experienceReward = -1;
 }
 
+// Thông số pha đấu Boss và quái hỗ trợ đi kèm trong lúc đánh Boss.
 [Serializable]
 public class MapBossPhase
 {
@@ -46,6 +55,7 @@ public class MapBossPhase
     [Min(0.1f)] public float supportSpeed = 2f;
     [Min(0.05f)] public float supportSpawnInterval = 6f;
     [Min(0)] public int supportMaxAlive = 3;
+    // -1 nghĩa là dùng EXP mặc định cho quái hỗ trợ.
     [Min(-1)] public int supportExperienceReward = -1;
 }
 
@@ -55,37 +65,53 @@ public class MapBossPhase
 /// </summary>
 public class MapManager : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Tham chiếu đối tượng & Dữ liệu Map")]
+    [Tooltip("Transform của Player để dịch chuyển sang tâm map mới khi chuyển màn.")]
     [SerializeField] private Transform player;
+    [Tooltip("Thành phần máu của Player để hồi đầy HP mỗi khi sang map mới.")]
     [SerializeField] private PlayerHealth playerHealth;
+    [Tooltip("Bộ điều khiển di chuyển của Player để cập nhật biên giới hạn vùng chơi.")]
     [SerializeField] private PlayerController playerController;
+    [Tooltip("Bộ sinh quái để cập nhật bảng quái theo biome và dọn quái cũ khi chuyển map.")]
     [SerializeField] private EnemySpawner enemySpawner;
     private Camera playerCamera;
+    [Tooltip("Danh sách cấu hình các map/biome theo thứ tự xuất hiện trong lượt chơi.")]
     [SerializeField] private MapSettings[] maps;
 
     [Header("Kích thước vùng chơi")]
     [Tooltip("Nửa bề rộng map, tính bằng unit. Map 30 ô thì 15.")]
     [SerializeField, Min(1f)] private float mapHalfWidth = 14f;
+    [Tooltip("Nửa chiều cao map, tính bằng unit, dùng để giới hạn di chuyển theo trục Y.")]
     [SerializeField, Min(1f)] private float mapHalfHeight = 8f;
 
     [Header("Nhạc nền")]
+    [Tooltip("Âm lượng gốc tối đa của nhạc nền biome trước khi nhân với mức âm lượng người chơi cài đặt.")]
     [SerializeField, Range(0f, 1f)] private float musicBedVolume = .36f;
 
+    // ======================== Trạng thái Runtime & Properties ========================
+    // Tiền tố khóa PlayerPrefs dùng chung với MainMenu để đồng bộ bật/tắt và mức âm lượng nhạc.
     private const string MusicPreferences = "Brotato.MainMenu.";
     private const float MusicFadeSeconds = .45f;
     private AudioSource musicSource;
     private Coroutine musicTransition;
     private string requestedBiome;
 
+    // Chỉ số map hiện tại (bắt đầu từ 0).
     public int CurrentMap { get; private set; } = 0;
+    // Sự kiện phát ra ngay sau khi Player bị dịch chuyển sang tọa độ tâm map mới.
     public event Action<Vector3> PlayerRelocated;
     public int TotalMaps => maps != null ? maps.Length : 0;
     public bool IsLastMap => CurrentMap >= TotalMaps - 1;
     public MapSettings CurrentSettings =>
         maps != null && maps.Length > 0 ? maps[Mathf.Clamp(CurrentMap, 0, maps.Length - 1)] : null;
 
+    // Lấy cấu hình map theo chỉ số index, trả về null nếu ngoài phạm vi mảng.
     public MapSettings SettingsAt(int index) =>
         maps != null && index >= 0 && index < maps.Length ? maps[index] : null;
 
+    // ======================== Thiết lập & Chuyển đổi Map ========================
+    // Gắn nhân vật Player đang chọn (cùng Health, Camera, Controller) và áp dụng ngay cấu hình map hiện tại.
     public void BindPlayerActor(Transform actor, PlayerHealth health, Camera camera = null)
     {
         if (actor == null) return;
@@ -116,6 +142,7 @@ public class MapManager : MonoBehaviour
             playerController.SetMapBounds(CurrentSettings.centerX, mapHalfWidth, mapHalfHeight);
         }
 
+        // NOTE: Chế độ thường tự phát nhạc theo biome; chế độ useEnemyMix dùng thêm BalancingMapBoundary khóa vùng chơi cho Player và Camera.
         if (!CurrentSettings.useEnemyMix)
         {
             PlayMapMusic(CurrentSettings.biomeName);
@@ -126,6 +153,8 @@ public class MapManager : MonoBehaviour
         if (playerCamera != null) BalancingMapBoundary.Bind(playerCamera.gameObject, area);
     }
 
+    // ======================== Điều khiển Nhạc nền ========================
+    // Nạp và chuyển sang phát nhạc nền tương ứng với tên biome từ Resources/BiomeMusic.
     private void PlayMapMusic(string biome)
     {
         if (requestedBiome == biome) return;
@@ -144,6 +173,7 @@ public class MapManager : MonoBehaviour
         ChangeMusic(clip);
     }
 
+    // Dừng mượt nhạc nền hiện tại (dùng khi kết thúc trận).
     internal void StopMusic()
     {
         if (musicSource == null) return;
@@ -151,12 +181,14 @@ public class MapManager : MonoBehaviour
         ChangeMusic(null);
     }
 
+    // Hủy coroutine chuyển nhạc cũ (nếu đang chạy) và bắt đầu quá trình fade sang clip mới.
     private void ChangeMusic(AudioClip clip)
     {
         if (musicTransition != null) StopCoroutine(musicTransition);
         musicTransition = StartCoroutine(TransitionMusic(clip));
     }
 
+    // Fade out nhạc cũ, đổi sang clip mới (nếu có) rồi fade in tới mức âm lượng đã cấu hình.
     private IEnumerator TransitionMusic(AudioClip clip)
     {
         if (musicSource.isPlaying) yield return FadeMusic(0f);
@@ -171,9 +203,11 @@ public class MapManager : MonoBehaviour
         musicTransition = null;
     }
 
+    // Tăng/giảm dần âm lượng AudioSource tới giá trị mục tiêu trong MusicFadeSeconds giây.
     private IEnumerator FadeMusic(float target)
     {
         float start = musicSource.volume;
+        // NOTE: Dùng unscaledDeltaTime để nhạc vẫn fade mượt kể cả khi game đang pause (Time.timeScale == 0).
         for (float elapsed = 0f; elapsed < MusicFadeSeconds; elapsed += Time.unscaledDeltaTime)
         {
             musicSource.volume = Mathf.Lerp(start, target, elapsed / MusicFadeSeconds);
@@ -182,6 +216,8 @@ public class MapManager : MonoBehaviour
         musicSource.volume = target;
     }
 
+    // ======================== Chuyển Map & Hồi phục ========================
+    // Hình chữ nhật giới hạn vùng chơi hiện tại theo centerX và nửa kích thước map.
     internal Rect PlayableArea => new Rect(CurrentSettings.centerX - mapHalfWidth, -mapHalfHeight,
         mapHalfWidth * 2f, mapHalfHeight * 2f);
 
@@ -196,6 +232,7 @@ public class MapManager : MonoBehaviour
         MoveToMap(CurrentMap + 1);
     }
 
+    // Chuyển trực tiếp sang map theo index: áp dụng cấu hình map, xóa quái cũ, dời Player và hồi đầy máu.
     internal void MoveToMap(int index)
     {
         if (SettingsAt(index) == null) return;

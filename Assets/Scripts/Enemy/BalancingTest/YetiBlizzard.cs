@@ -12,16 +12,30 @@ namespace BalancingTestEnemies
     ///   3. Hạt tuyết nhỏ ở xa: li ti, chậm, mờ.
     /// Gió thổi chéo nên mọi hạt đều trôi ngang, tạo vệt nghiêng như mưa tuyết.
     /// </summary>
+    // Gắn động lên GameObject hiệu ứng bão tuyết khi Yeti dùng chiêu 3.
     public class YetiBlizzard : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
+        [Header("Mật độ hạt tuyết")]
+        [Tooltip("Số lượng bông tuyết lớp gần (to, rơi nhanh, đậm).")]
         [SerializeField, Min(0)] private int largeFlakes = 90;
+        [Tooltip("Số lượng bông tuyết lớp giữa (cỡ vừa).")]
         [SerializeField, Min(0)] private int smallFlakes = 320;
+        [Tooltip("Số lượng bông tuyết lớp xa (li ti, rơi chậm, mờ).")]
         [SerializeField, Min(0)] private int tinyFlakes = 420;
+
+        [Header("Chuyển động & Độ mờ")]
+        [Tooltip("Tốc độ rơi thẳng đứng cơ bản của hạt tuyết (unit/giây).")]
         [SerializeField, Min(0.5f)] private float fallSpeed = 11f;
+        [Tooltip("Tốc độ gió thổi ngang sang trái làm hạt bay chéo (unit/giây).")]
         [SerializeField, Min(0f)] private float windSpeed = 7f;
+        [Tooltip("Độ mờ tối đa của lớp sương trắng phủ toàn map (0-1).")]
         [SerializeField, Range(0f, 1f)] private float fogOpacity = 0.28f;
+        [Tooltip("Hệ số độ mờ chung áp dụng cho các hạt tuyết (0-1).")]
         [SerializeField, Range(0f, 1f)] private float flakeOpacity = 0.9f;
 
+        // ======================== Dữ liệu & Trạng thái Runtime ========================
+        // NOTE: Cache sprite tĩnh dùng chung giữa các lần bão để không tạo lại Texture2D gây tốn RAM.
         private static Sprite fogSprite;
         private static Sprite dotSprite;
 
@@ -40,6 +54,8 @@ namespace BalancingTestEnemies
         private SpriteRenderer fog;
         private float startedAt, visualDuration;
 
+        // ======================== Khởi tạo & Vòng đời ========================
+        // Thiết lập vùng phủ theo kích thước map, sinh lớp sương cùng 3 lớp hạt rồi hẹn tự hủy sau duration.
         public void Setup(float duration, float centerX, float halfWidth, float halfHeight)
         {
             startedAt = Time.time;
@@ -122,6 +138,7 @@ namespace BalancingTestEnemies
                     Random.Range(minX, maxX), Random.Range(minY, maxY), 0f);
 
                 // Nghiêng vệt theo hướng gió cho khớp chuyển động.
+                // NOTE: Cộng thêm 90 độ vì sprite vệt tuyết được kéo dài theo trục Y.
                 float tilt = Mathf.Atan2(-fallSpeed, -windSpeed) * Mathf.Rad2Deg;
                 go.transform.rotation = Quaternion.Euler(0f, 0f, tilt + 90f);
 
@@ -144,12 +161,14 @@ namespace BalancingTestEnemies
             }
         }
 
+        // Cập nhật độ mờ fade-in/fade-out, gió giật theo sin và vị trí quấn biên của từng hạt tuyết.
         private void Update()
         {
             float dt = Time.deltaTime;
             float t = Time.time;
             float age = t - startedAt;
             float fadeTime = Mathf.Min(0.3f, visualDuration * 0.5f);
+            // NOTE: Dùng min(age, visualDuration - age) để tạo độ mờ mượt cả lúc bão nổi lên lẫn lúc tan đi.
             float fade = Mathf.SmoothStep(0f, 1f,
                 Mathf.Min(age, visualDuration - age) / fadeTime);
             float gust = 1f + 0.22f * Mathf.Sin(age * 2.4f);
@@ -167,6 +186,7 @@ namespace BalancingTestEnemies
                 p.y += flakes[i].Speed.y * dt;
 
                 // Quấn qua biên đối diện ngay, không để hạt nằm ngoài map gây khoảng trống.
+                // NOTE: Dùng Mathf.Repeat để giữ mật độ tuyết đồng đều suốt thời gian hiệu ứng.
                 p.x = minX + Mathf.Repeat(p.x - minX, maxX - minX);
                 p.y = minY + Mathf.Repeat(p.y - minY, maxY - minY);
 
@@ -175,6 +195,7 @@ namespace BalancingTestEnemies
             }
         }
 
+        // ======================== Texture sinh bằng code ========================
         // ---- Texture sinh bằng code ----
 
         // Chấm tròn mềm: tâm đậm, rìa trong suốt.

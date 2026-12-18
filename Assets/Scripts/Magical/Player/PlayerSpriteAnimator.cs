@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Gan vao PlayerVisual; controller va HP van nam tren Player goc.
+// Điều khiển chuyển state Idle/Run/Death theo 4 hướng trên Animator dựa vào phím WASD và sự kiện Died.
 [RequireComponent(typeof(Animator), typeof(SpriteRenderer))]
 public class PlayerSpriteAnimator : MonoBehaviour
 {
@@ -12,6 +13,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private string currentState;
     private bool isDead;
 
+    // Lấy Animator trên object hiện tại và tìm PlayerController/PlayerHealth trên object cha.
     private void Awake()
     {
         animator = GetComponent<Animator>();
@@ -31,6 +33,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
             health.Died -= PlayDeath;
     }
 
+    // Đọc hướng phím WASD để chọn state Idle_<Hướng> hoặc Run_<Hướng>; dừng cập nhật nếu đã chết hoặc đang pause.
     private void Update()
     {
         if (isDead || Time.timeScale == 0f)
@@ -55,6 +58,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
         PlayState((input.sqrMagnitude > 0f ? "Run_" : "Idle_") + facing);
     }
 
+    // Chuyển sang animation chết theo hướng cuối cùng khi nhân vật hết HP.
     private void PlayDeath()
     {
         isDead = true;
@@ -63,6 +67,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
         PlayState("Death_" + facing);
     }
 
+    // Phát state Animator chỉ khi tên state thay đổi để tránh khởi động lại khung đầu mỗi frame.
     private void PlayState(string stateName)
     {
         if (currentState == stateName || animator.runtimeAnimatorController == null)

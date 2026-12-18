@@ -4,11 +4,15 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
+// Công cụ Editor dựng toàn bộ sprite, clip animation, AnimatorController và prefab hiển thị cho form Kiếm Khí (QiSwordsman) và hiệu ứng QiWave.
 public static class QiSwordsmanAssetBuilder
 {
+    // ======================== Cấu hình đường dẫn ========================
     private const string Root = "Assets/Prefabs/Player/Melee/QiSwordsman";
     private const string WaveRoot = "Assets/Prefabs/Player/Melee/Shared/VFX/QiWave";
 
+    // ======================== Dựng Asset chính ========================
+    // Chạy từ menu Tools/Brotato để import 80 frame nhân vật + 4 frame sóng kiếm, tạo 16 clip và prefab QiSwordsmanVisual
     [MenuItem("Tools/Brotato/Build QiSwordsman Assets")]
     public static void Build()
     {
@@ -70,6 +74,7 @@ public static class QiSwordsmanAssetBuilder
                 keys[frame] = new ObjectReferenceKeyframe { time = time, value = sprite };
                 time += timing[action][frame];
             }
+            // NOTE: Lặp lại sprite cuối tại mốc thời gian kết thúc để frame cuối giữ đúng thời lượng trước khi clip dừng hoặc lặp.
             keys[keys.Length - 1] = new ObjectReferenceKeyframe { time = time, value = keys[keys.Length - 2].value };
             AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
             var clipSettings = AnimationUtility.GetAnimationClipSettings(clip);
@@ -83,6 +88,7 @@ public static class QiSwordsmanAssetBuilder
             EditorUtility.SetDirty(clip);
         }
         EditorUtility.SetDirty(controller);
+        // NOTE: Tạo GameObject tạm trong scene để đóng gói thành Prefab rồi xóa ngay nhằm tránh rác scene hiện tại.
         var preview = new GameObject("QiSwordsmanVisual");
         try
         {
@@ -98,6 +104,8 @@ public static class QiSwordsmanAssetBuilder
         Debug.Log("QI SWORDSMAN READY: 80 character sprites, 4 wave sprites, 17 clips and 2 visual prefabs.");
     }
 
+    // ======================== Tạo hiệu ứng QiWave ========================
+    // Tạo AnimationClip, AnimatorController và QiWaveVisual.prefab từ 4 frame sóng kiếm khí
     private static void CreateWave()
     {
         string path = WaveRoot + "/QiWave.anim";
@@ -115,6 +123,7 @@ public static class QiSwordsmanAssetBuilder
             keys[frame] = new ObjectReferenceKeyframe { time = time, value = sprite };
             time += duration[frame];
         }
+        // NOTE: Gán null ở keyframe cuối để sprite tự ẩn đi ngay sau khi sóng kiếm kết thúc clip.
         keys[4] = new ObjectReferenceKeyframe { time = time, value = null };
         AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
         var settings = AnimationUtility.GetAnimationClipSettings(clip);

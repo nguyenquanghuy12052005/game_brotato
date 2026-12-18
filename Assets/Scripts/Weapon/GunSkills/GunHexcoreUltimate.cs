@@ -2,13 +2,19 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Các chiêu cuối thuộc Lõi Hexcore của nghề Súng (mở khóa ở cấp 40, kích hoạt bằng phím R).
 internal enum HexcoreUltimate { None, Tornado, Meteors, Turret, Cage }
 
+// Quản lý cooldown, lượt tích trữ, hiệu ứng hình ảnh và sát thương của 4 chiêu cuối Hexcore.
+// Gắn cùng GameObject với GunSkillTestArena và dùng chung cả ở sân thử lẫn trận đấu thật.
 internal sealed class GunHexcoreUltimate : MonoBehaviour
 {
+    // Thứ tự texture khớp với danh sách tham chiếu được gán trên GunSkillTestArena.
     // Texture order matches GunSkillTest's serialized references.
     private enum Art { Grenade, Blast, Helicopter, AirstrikeMark, AirstrikeImpact,
         Charge, Beam, CageField, CageShot, CageCollapse }
+
+    // ======================== Hằng số & Trạng thái Runtime ========================
 
     internal const int TurretLimit = 3;
     internal const int TornadoCapacity = 3;
@@ -82,6 +88,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         }
     }
 
+    // Cập nhật số lượt Lốc lửa đã hồi theo thời gian thực (tối đa TornadoCapacity lượt).
     private void RefreshTornado()
     {
         while (tornadoCharges < TornadoCapacity && Time.time >= nextTornadoCharge)
@@ -110,6 +117,9 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
     internal float CooldownLeft => Mathf.Max(0f, readyAt - Time.time);
     internal int TurretCount => turretCount;
 
+    // ======================== Thiết lập, Trạng thái & Kích hoạt Chiêu cuối ========================
+
+    // Khởi tạo tham chiếu vũ khí, nòng súng, danh sách mục tiêu và các atlas hiệu ứng chiêu cuối.
     internal void Setup(GunSkillWeapon owner, Transform firePoint, Material spriteMaterial, EnemyHealth[] practiceTargets,
         Texture2D[] textures, Texture2D grenadeTexture, Texture2D meteorTexture, GunNewSkillArt importedArt)
     {
@@ -125,6 +135,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         visuals.SetParent(transform, false);
     }
 
+    // Trả về chuỗi trạng thái hiển thị trên HUD/UI sân thử (cooldown, số lượt hoặc giới hạn trụ).
     internal string SkillStatus(HexcoreUltimate selected)
     {
         if (selected == HexcoreUltimate.Tornado)
@@ -140,6 +151,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         return CooldownLeft > 0f ? $"{CooldownLeft:0.0}s" : "Sẵn sàng";
     }
 
+    // Kiểm tra điều kiện tung chiêu cuối hiện tại (đủ lượt, hết cooldown và chưa vượt giới hạn trụ).
     internal bool CanCast(HexcoreUltimate selected)
     {
         RefreshTornado();
@@ -149,6 +161,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             (selected != HexcoreUltimate.Turret || turretCount < TurretLimit);
     }
 
+    // Kích hoạt chiêu cuối đang chọn về vị trí con trỏ; trả về true nếu tung chiêu thành công.
     internal bool Cast(HexcoreUltimate selected, Vector2 aimPoint)
     {
         if (!CanCast(selected)) return false;
@@ -184,6 +197,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         return true;
     }
 
+    // Kẹp khoảng cách điểm đặt chiêu cuối trong [2, 8] đơn vị từ nòng súng để không quá sát hoặc văng khỏi tầm nhìn.
     internal Vector2 GroundAim(Vector2 point)
     {
         Vector2 origin = muzzle.position;
@@ -192,6 +206,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         return origin + heading * Mathf.Clamp(delta.magnitude, 2f, 8f);
     }
 
+    // Hủy toàn bộ hiệu ứng chiêu cuối đang chạy và đặt lại cooldown, lượt tích trữ và số trụ.
     internal void ResetEffects()
     {
         StopAllCoroutines();
@@ -208,6 +223,9 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         lineHits.Clear();
     }
 
+    // ======================== Hiệu ứng 4 Chiêu Cuối Hexcore ========================
+
+    // Phóng cơn lốc di chuyển thẳng, liên tục hút quái vào tâm và gây sát thương mỗi 0.5 giây.
     private IEnumerator Tornado(Vector2 origin, Vector2 heading)
     {
         GameplayAudio.Play(this, 45);
@@ -241,6 +259,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         GameplayAudio.Play(this, 45, GameplayAudio.Phase.End);
     }
 
+    // Cắt và cache 118 frame lựu đạn SMG với pivot bám theo tâm quỹ đạo ném; dùng chung cho GunSkillWeapon.
     internal Sprite[] GetGrenadeFrames()
     {
         if (grenadeFrames != null) return grenadeFrames;
@@ -255,6 +274,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         return grenadeFrames;
     }
 
+    // Gọi 5 thiên thạch rơi lệch nhau theo cụm quanh điểm ngắm khi nhấn R.
     private IEnumerator MeteorShower(Vector2 center)
     {
         // Keep every strike within one region around the point selected when R was pressed.
@@ -293,6 +313,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
             sprite.color = new Color(1f, 1f, 1f, Mathf.Clamp01((count - frame) / 12f));
             yield return null;
         }
+        // NOTE: Nếu tốc độ khung hình tụt khiến frame nhảy qua impactFrame, vẫn phải đảm bảo gây sát thương khi kết thúc animation.
         // Preserve damage even if a long frame skips the contact frame.
         if (!hit)
         {
@@ -302,6 +323,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // Cắt và cache 144 frame thiên thạch với pivot cố định tại điểm tiếp đất.
     private Sprite[] GetMeteorFrames()
     {
         if (meteorFrames != null) return meteorFrames;
@@ -309,6 +331,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         for (int i = 0; i < meteorFrames.Length; i++)
         {
             var rect = new Rect(i % 12 * 272, meteorAtlas.height - (i / 12 + 1) * 232, 272, 232);
+            // NOTE: Giữ cố định điểm chạm đất làm pivot để thiên thạch lao chéo từ trên trái xuống đúng vị trí ngắm.
             // Ground contact stays fixed while the artwork moves from the upper left.
             var pivot = new Vector2(150f / 272f, 1f - 208f / 232f);
             meteorFrames[i] = Sprite.Create(meteorAtlas, rect, pivot, 60f, 0, SpriteMeshType.FullRect);
@@ -316,6 +339,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         return meteorFrames;
     }
 
+    // Đặt trụ năng lượng phát xung sát thương diện rộng mỗi giây trong 15 giây (tối đa TurretLimit trụ).
     private IEnumerator Turret(Vector2 position)
     {
         GameplayAudio.Play(this, 47);
@@ -356,6 +380,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         turretCount--;
     }
 
+    // Dựng lồng Hexcore bắn 6 đợt tia đối xứng xoay góc 60 độ xuyên qua tâm rồi sập lồng.
     private IEnumerator Cage(Vector2 center, Vector2 heading)
     {
         GameplayAudio.Play(this, 48);
@@ -410,6 +435,9 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         Destroy(sprite.gameObject);
     }
 
+    // ======================== Gây Sát Thương & Helpers Animation ========================
+
+    // Tìm điểm gần nhất trên collider của từng địch để tính sát thương vùng tròn chính xác với boss lớn.
     private void DamageArea(Vector2 center, float radius, int damage)
     {
         foreach (EnemyHealth enemy in targets)
@@ -422,6 +450,7 @@ internal sealed class GunHexcoreUltimate : MonoBehaviour
         }
     }
 
+    // Quét CircleCast dọc đoạn tia của lồng Hexcore; dùng HashSet `damaged` để mỗi nhịp chỉ trúng 1 lần.
     private void DamageLine(Vector2 start, Vector2 end, float radius, int damage)
     {
         Vector2 segment = end - start;

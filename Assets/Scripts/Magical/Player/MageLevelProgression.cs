@@ -1,11 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// Quản lý tiến trình lên cấp, thanh EXP trên HUD và bảng chọn nâng cấp của Pháp sư.
+// Gắn lên Player (do MageCombat tự gắn và gọi Initialize); đồng thời giữ bảng tên/mô tả dùng chung cho CharacterProgressionTest.
 public sealed class MageLevelProgression : MonoBehaviour
 {
+    // Phân loại nhóm thẻ nâng cấp xuất hiện khi lên cấp.
     private enum ChoiceKind { Stat, Starter, Element, Tier, Core, Ultimate }
+    // Ba nhóm chỉ số cơ bản có thể nâng tối đa 5 lần.
     private enum StatKind { Vitality, Agility, Focus }
 
+    // Dữ liệu hiển thị và tham số áp dụng cho một thẻ nâng cấp.
     private struct Choice
     {
         public ChoiceKind kind;
@@ -23,6 +28,8 @@ public sealed class MageLevelProgression : MonoBehaviour
             this.description = description;
         }
     }
+
+    // ======================== Dữ liệu mô tả & bảng tra cứu ========================
 
     internal static readonly string[] ElementNames = { "Hỏa", "Băng", "Quang", "Ám" };
     internal static readonly string[] StarterNames = { "Hồi phục", "Sóng xung kích", "Vùng trọng lực" };
@@ -74,6 +81,8 @@ public sealed class MageLevelProgression : MonoBehaviour
         new[] { 20, 21, 22, 23 }, new[] { 24, 25, 26, 27 }
     };
 
+    // ======================== Trạng thái Runtime & UI ========================
+
     private MageCombat combat;
     private MageLoadout loadout;
     private MageExperience experience;
@@ -115,6 +124,9 @@ public sealed class MageLevelProgression : MonoBehaviour
     public bool IsChoosing => activeChoices != null;
     public float AttackSpeedMultiplier => attackSpeedMultiplier;
 
+    // ======================== Khởi tạo & Unity Lifecycle ========================
+
+    // Liên kết các component của Pháp sư, đăng ký sự kiện lên cấp và tải atlas icon nâng cấp.
     public void Initialize(MageCombat mageCombat, MageLoadout mageLoadout,
         MageExperience mageExperience, PlayerController playerMovement,
         PlayerHealth playerHealth, MageUltimate mageUltimate)
@@ -136,6 +148,7 @@ public sealed class MageLevelProgression : MonoBehaviour
             ShowNextChoice();
     }
 
+    // Vẽ thanh EXP trên HUD và hiển thị bảng chọn nâng cấp khi đến mốc.
     private void OnGUI()
     {
         if (experience == null) return;
@@ -144,6 +157,9 @@ public sealed class MageLevelProgression : MonoBehaviour
         if (activeChoices != null) DrawChoicePanel();
     }
 
+    // ======================== Vẽ HUD EXP & Bảng chọn nâng cấp ========================
+
+    // Vẽ khung cấp độ/thanh EXP ở góc trên trái (kèm nút test +10 EXP và bật thử skill trong Editor).
     private void DrawExperienceHud()
     {
         float width = Mathf.Min(400f, Screen.width - 16f);
@@ -175,6 +191,7 @@ public sealed class MageLevelProgression : MonoBehaviour
 #endif
     }
 
+    // Vẽ lớp nền phủ màn hình và dàn các thẻ nâng cấp ở giữa.
     private void DrawChoicePanel()
     {
         Color old = GUI.color;
@@ -210,12 +227,14 @@ public sealed class MageLevelProgression : MonoBehaviour
             if (DrawChoiceCard(card, activeChoices[i]))
                 selectedIndex = i;
         }
+        // NOTE: Tiêu thụ sự kiện chuột/phím để click trên bảng nâng cấp không lọt xuống gameplay phía dưới.
         if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp ||
             Event.current.type == EventType.KeyDown)
             Event.current.Use();
         if (selectedIndex >= 0) SelectChoice(selectedIndex);
     }
 
+    // Vẽ một thẻ nâng cấp (icon, tiêu đề, mô tả, nút chọn) và trả về true khi người chơi bấm chọn.
     private bool DrawChoiceCard(Rect rect, Choice choice)
     {
         Color old = GUI.color;
@@ -243,6 +262,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         return selected;
     }
 
+    // Cắt UV tương ứng từ atlas 4 cột x 8 hàng để vẽ icon cho thẻ nâng cấp.
     private void DrawIcon(Rect rect, int iconIndex)
     {
         if (iconAtlas == null)
@@ -257,10 +277,12 @@ public sealed class MageLevelProgression : MonoBehaviour
         }
         int column = iconIndex % 4;
         int row = iconIndex / 4;
+        // NOTE: GUI.DrawTextureWithTexCoords lấy gốc Y từ cạnh dưới texture, nên cần đảo chiều theo (row + 1) / 8f.
         Rect uv = new Rect(column / 4f, 1f - (row + 1) / 8f, 0.25f, 1f / 8f);
         GUI.DrawTextureWithTexCoords(rect, iconAtlas, uv, true);
     }
 
+    // Khởi tạo một lần bộ GUIStyle và texture màu cho toàn bộ UI IMGUI.
     private void EnsureStyles()
     {
         if (panelStyle != null) return;
@@ -342,6 +364,9 @@ public sealed class MageLevelProgression : MonoBehaviour
         return texture;
     }
 
+    // ======================== Logic lên cấp & Áp dụng lựa chọn ========================
+
+    // Cấp 2 tự kích hoạt thưởng EXP x1.3; các cấp có thẻ chọn được đưa vào hàng đợi.
     private void OnLevelReached(int level)
     {
         if (level == 2)
@@ -364,6 +389,7 @@ public sealed class MageLevelProgression : MonoBehaviour
             (level >= 16 && level <= 18);
     }
 
+    // Lấy mốc cấp kế tiếp trong hàng đợi, dựng danh sách thẻ và tạm dừng game.
     private void ShowNextChoice()
     {
         if (pendingChoiceLevels.Count == 0) return;
@@ -375,6 +401,7 @@ public sealed class MageLevelProgression : MonoBehaviour
             activeChoices = null;
             return;
         }
+        // NOTE: Ghi nhớ previousTimeScale trước khi dừng thời gian và dùng cờ ownsPause để không ghi đè trạng thái pause khác.
         if (!ownsPause)
         {
             previousTimeScale = Time.timeScale;
@@ -383,6 +410,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         Time.timeScale = 0f;
     }
 
+    // Tạo danh sách thẻ phù hợp theo mốc cấp (chỉ số, chiêu khởi đầu, nguyên tố, bậc nhánh, lõi, chiêu cuối).
     private List<Choice> BuildChoices(int level)
     {
         var choices = new List<Choice>(4);
@@ -425,6 +453,7 @@ public sealed class MageLevelProgression : MonoBehaviour
                 choices.Add(new Choice(ChoiceKind.Core, i, CoreIcons[branch][i],
                     CoreNames[branch][i], CoreDescriptions[branch][i]));
             }
+            // NOTE: Xáo trộn Fisher-Yates khi còn hơn 3 lõi chưa mở để chọn ngẫu nhiên tối đa 3 thẻ hiển thị.
             if (choices.Count > 3)
             {
                 for (int i = choices.Count - 1; i > 0; i--)
@@ -467,6 +496,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         }
     }
 
+    // Áp dụng lựa chọn của người chơi, chuyển sang cấp chờ tiếp theo hoặc trả lại timeScale.
     private void SelectChoice(int index)
     {
         if (activeChoices == null || index < 0 || index >= activeChoices.Count) return;
@@ -476,6 +506,7 @@ public sealed class MageLevelProgression : MonoBehaviour
             case ChoiceKind.Stat: ApplyStat((StatKind)choice.value); break;
             case ChoiceKind.Starter:
                 loadout.SelectStarter((MageStarterSkill)choice.value);
+                // NOTE: Xóa trạng thái thử nghiệm preview khi người chơi chính thức chọn chiêu trong lượt chơi.
                 combat.ResetPreviewStarter();
                 selectedStarter = choice.value;
                 break;
@@ -507,6 +538,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         }
     }
 
+    // Cộng thêm hạng chỉ số và cập nhật trực tiếp máu tối đa, tốc chạy hoặc tốc đánh tự động.
     private void ApplyStat(StatKind stat)
     {
         statRanks[(int)stat]++;
@@ -524,6 +556,7 @@ public sealed class MageLevelProgression : MonoBehaviour
         }
     }
 
+    // Hủy lắng nghe sự kiện, trả lại timeScale nếu đang giữ pause và dọn texture UI đã tạo.
     private void OnDestroy()
     {
         if (experience != null) experience.LevelReached -= OnLevelReached;

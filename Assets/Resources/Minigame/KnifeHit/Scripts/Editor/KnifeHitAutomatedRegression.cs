@@ -19,9 +19,12 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace MiniGames.KnifeHit.EditorTests
 {
+    // Công cụ kiểm thử hồi quy tự động (Edit Mode + Play Mode) cho minigame Knife Hit trong Unity Editor.
+    // Chạy qua menu Tools/Minigame/Knife Hit/Run Regression hoặc CLI -batchmode; tự xuất báo cáo vào thư mục Evidence.
     // Explicitly started with -executeMethod. Runtime changes are made only while in Play Mode.
     public static class KnifeHitAutomatedRegression
     {
+        // ======================== Hằng số đường dẫn & Trạng thái Runner ========================
         private const string ScenePath = "Assets/Scenes/KnifeHit.unity";
         private const string ConfigPath = "Assets/Resources/Minigame/KnifeHit/Configs/KnifeHitConfig.asset";
         private const string ProjectilePath = "Assets/Resources/Minigame/KnifeHit/Prefabs/KnifeHitProjectile.prefab";
@@ -48,6 +51,8 @@ namespace MiniGames.KnifeHit.EditorTests
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
         }
 
+        // ======================== Điều phối Chạy Kiểm thử (Batch & Play Mode) ========================
+        // Điểm vào cho Unity CLI -batchmode để chạy toàn bộ bộ kiểm thử không cần thao tác tay.
         public static void RunBatch()
         {
             if (!Application.isBatchMode)
@@ -67,6 +72,7 @@ namespace MiniGames.KnifeHit.EditorTests
             BeginRegression();
         }
 
+        // Chuẩn bị thư mục tạm, dựng lại nền scene, chạy các test Edit Mode rồi bật Play Mode để chạy phần runtime.
         private static void BeginRegression()
         {
             if (EditorApplication.isPlaying)
@@ -98,6 +104,7 @@ namespace MiniGames.KnifeHit.EditorTests
             }
         }
 
+        // NOTE: Lưu cờ qua SessionState vì chuyển giữa Edit Mode và Play Mode sẽ làm domain reload và mất toàn bộ biến static.
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(PendingKey, false))
@@ -116,6 +123,7 @@ namespace MiniGames.KnifeHit.EditorTests
             }
         }
 
+        // NOTE: Tự vận hành stack IEnumerator trên EditorApplication.update để chạy coroutine kiểm thử mà không cần gắn MonoBehaviour vào scene.
         private static void TickPlayMode()
         {
             try
@@ -219,6 +227,7 @@ namespace MiniGames.KnifeHit.EditorTests
             }
         }
 
+        // Chạy một test case coroutine trong Play Mode, luôn dọn fixture dù pass hay fail.
         private static IEnumerator PlayCase(string name, IEnumerator test)
         {
             Exception failure = null;
@@ -258,6 +267,8 @@ namespace MiniGames.KnifeHit.EditorTests
             yield return null;
         }
 
+        // ======================== Các Test Case Edit Mode (Hình học & Sprite) ========================
+        // Chạy nhóm kiểm tra toán học va chạm swept, chuyển đổi pivot sprite và các trường hợp dữ liệu đầu vào lỗi.
         private static void RunEditModeCases()
         {
             EditCase("Compile/load Editor regression runner", () =>
@@ -431,6 +442,8 @@ namespace MiniGames.KnifeHit.EditorTests
                 "Zero contact normal uses deterministic upward fallback");
         }
 
+        // ======================== Các Test Case Play Mode (Gameplay, Loop & Hiệu năng) ========================
+        // Kiểm tra binding Space/chuột trái của KnifeHitInput và cơ chế chống trùng lặp ném trong cùng 1 frame.
         private static IEnumerator TestInputBindings()
         {
             var inputObject = new GameObject("KH04_Input_Binding_Test");
@@ -464,6 +477,7 @@ namespace MiniGames.KnifeHit.EditorTests
             }
         }
 
+        // Danh sách tuần tự các kịch bản Play Mode từ kiểm tra scene đã lưu, gameplay thắng/thua đến đo hiệu năng.
         private static IEnumerator RunPlayModeCases()
         {
             yield return PlayCase("KH04-P01 saved scene wiring and initialization", TestSavedSceneInitialization());
@@ -646,6 +660,7 @@ namespace MiniGames.KnifeHit.EditorTests
             return root.childCount >= 3;
         }
 
+        // Mô phỏng 24 lượt chơi với nhịp bấm ngẫu nhiên kiểu người chơi để kiểm chứng độ khó có cả thắng lẫn thua.
         private static IEnumerator TestDifficultySimulation()
         {
             const int simulatedRuns = 24;
@@ -802,6 +817,7 @@ namespace MiniGames.KnifeHit.EditorTests
                 "Victory cannot accept another throw or publish another result");
         }
 
+        // Kiểm tra 20 chu kỳ thắng -> bấm Retry -> reset và thêm 1 lượt thua để đảm bảo không rò rỉ listener hay dao thừa.
         private static IEnumerator TestGameLoopAndRetry()
         {
             Fixture fixture = CreateFixture(2, 2, 120f, 0.001f, 0.01f);
@@ -992,6 +1008,7 @@ namespace MiniGames.KnifeHit.EditorTests
             yield return WaitFrames(2);
         }
 
+        // Đo thời gian xử lý va chạm (mean/p95/max ms) với 2, 5, 10 dao cắm sẵn ở các tốc độ 15, 30, 60 units/s và ghi CSV.
         private static IEnumerator TestPerformance()
         {
             File.WriteAllText(PerformancePath, "embedded_knives,projectile_speed_units_s,samples,mean_ms,p95_ms,max_ms,substeps_estimate,gc_allocation_bytes\n");
@@ -1038,6 +1055,8 @@ namespace MiniGames.KnifeHit.EditorTests
             }
         }
 
+        // ======================== Tạo Fixture Runtime & Helpers ========================
+        // Gói các đối tượng tạm tạo ra cho mỗi test case Play Mode độc lập để dễ dọn dẹp sau khi chạy xong.
         private sealed class Fixture
         {
             public GameObject Root;
@@ -1057,6 +1076,7 @@ namespace MiniGames.KnifeHit.EditorTests
 
         private static Fixture activeFixture;
 
+        // Dựng một màn chơi KnifeHit cô lập trong RAM dùng config và prefab thật của module để test không làm bẩn scene gốc.
         private static Fixture CreateFixture(int initialKnives, int requiredKnives, float projectileSpeed,
             float rotationSpeed, float cooldown, bool addInitialKnives = true, float[] initialAngles = null)
         {
@@ -1252,6 +1272,7 @@ namespace MiniGames.KnifeHit.EditorTests
             return false;
         }
 
+        // Đặt góc mục tiêu đồng thời đồng bộ trạng thái góc trước/hiện tại trong KnifeHitTarget để swept collision tính đúng ngay lập tức.
         private static void SetTargetAngle(KnifeHitTarget target, float angle)
         {
             Quaternion rotation = Quaternion.Euler(0f, 0f, angle);
@@ -1269,6 +1290,7 @@ namespace MiniGames.KnifeHit.EditorTests
                 .Count(projectile => projectile != null && projectile.IsFlying);
         }
 
+        // NOTE: Gọi trực tiếp HandleThrowRequested qua reflection vì sự kiện Input ảo từ Editor không đi tới InputAction của Player trong batchmode.
         private static void TriggerGameplayThrow(Fixture fixture)
         {
             MethodInfo requestThrow = typeof(KnifeHitController).GetMethod("HandleThrowRequested",
@@ -1333,6 +1355,8 @@ namespace MiniGames.KnifeHit.EditorTests
             SetField(target, "<" + propertyName + ">k__BackingField", value);
         }
 
+        // ======================== Xuất Báo cáo & Bằng chứng Kiểm thử ========================
+        // Tổng hợp kết quả phiên chạy thành file Markdown báo cáo, JUnit-style XML (Edit/Play) và CSV hiệu năng.
         private static void WriteEvidence(int passes, int failures)
         {
             string prefix = EvidencePrefix();

@@ -1,14 +1,18 @@
 using System.Collections;
 using UnityEngine;
 
+// Quản lý bắn đạn, cooldown nhịp bắn, chiêu nâng cấp và hiệu ứng nòng súng cho nghề Súng (Basic, Shotgun, SMG, Rocket).
+// Gắn lên vũ khí súng của người chơi; nhận cấu hình nhánh từ GunBranch/ranks và tạo các GunSkillProjectile khi khai hỏa.
 public sealed class GunSkillWeapon : MonoBehaviour
 {
+    // ======================== Thông số & Trạng thái Runtime ========================
     private const float BasicShotInterval = 0.5f;
     private const float ShotgunShotInterval = 1.25f;
     private const float RocketShotInterval = 1.75f;
     private const float ShotgunDamageMultiplier = 1.25f;
     private const float RocketDamageMultiplier = 1.75f;
     private const float BurstSpacing = 0.32f;
+    // Tính góc tỏa của Shotgun theo cấp nâng cấp: giảm 15 độ mỗi cấp đến cấp 3, sau đó giảm 5 độ mỗi cấp.
     internal static float ShotgunSpreadAngle(int rank) =>
         60f - 15f * Mathf.Min(rank, 3) - 5f * Mathf.Max(0, rank - 3);
 
@@ -47,6 +51,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
     internal void SetIntegratedCoreStats(CharacterProgressionTest stats) => coreStats = stats;
     private float AttackSpeedMultiplier => coreStats != null ? coreStats.AttackSpeedMultiplier : 1f;
 
+    // Khởi tạo điểm bắn (muzzle), gốc chứa hiệu ứng, material và sprite đạn cơ bản/xuyên thấu.
     public void Setup(Transform firePoint, Transform effectsRoot, Material spriteMaterial,
         Sprite basic, Sprite piercing)
     {
@@ -57,6 +62,8 @@ public sealed class GunSkillWeapon : MonoBehaviour
         piercingSprite = piercing;
     }
 
+    // ======================== Nạp & Cắt Sprite Sheet ========================
+    // Cắt frame tia lửa đầu nòng và đạn tracer cho súng lục cơ bản từ spritesheet.
     internal void SetPistolShots(Texture2D atlas)
     {
         if (atlas == null) return;
@@ -81,6 +88,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         };
     }
 
+    // Cắt một frame từ texture atlas theo tọa độ góc trên-trái và chuyển đổi pivot sang hệ tọa độ UV (gốc dưới-trái) của Unity.
     private static Sprite PistolFrame(Texture2D atlas, int frame, int x, int y,
         int width, int height, int pivotX, int pivotY)
     {
@@ -146,6 +154,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
             rocketFlight[i] = importedArt.Frame(GunNewSkillArt.Clip.Rocket, 25 + i);
     }
 
+    // Cắt hàng loạt frame liên tiếp từ spritesheet theo kích thước ô và điểm neo (anchor) quy ước theo pixel trên-trái.
     private static Sprite[] SliceFrames(Texture2D atlas, int width, int height,
         int count, Vector2 anchor, float pixelsPerUnit, Rect? crop = null)
     {
@@ -163,6 +172,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         return frames;
     }
 
+    // Phát hiệu ứng tia lửa đầu nòng (muzzle flash) một lần theo hướng bắn rồi tự hủy object.
     private IEnumerator PlayMuzzleFlash(string label, Sprite[] frames, Vector2 position, Vector2 direction, float fps, bool fade = false)
     {
         var flash = new GameObject(label);
@@ -181,6 +191,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
 
     private void OnDestroy()
     {
+        // NOTE: Phải hủy thủ công các Sprite tạo lúc runtime bằng Sprite.Create để tránh rò rỉ bộ nhớ khi đổi scene.
         DestroyFrames(pistolFlash);
         DestroyFrames(pistolTracer);
         DestroyFrames(shotgunFlash);
@@ -199,6 +210,8 @@ public sealed class GunSkillWeapon : MonoBehaviour
         foreach (var sprite in frames) Destroy(sprite);
     }
 
+    // ======================== Cấu hình Nhánh & Gây Sát Thương ========================
+    // Cập nhật chỉ số nảy, xuyên, nhánh vũ khí và cấp nâng cấp; chỉ reset nhịp bắn khi thông số thực sự thay đổi.
     internal void Select(int ricochet, int piercing, GunBranch firingMode, Vector3Int upgradeRanks)
     {
         if (ricochet == ricochetRank && piercing == piercingRank && firingMode == branch && upgradeRanks == ranks) return;
@@ -211,6 +224,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
 
     internal void SetCoreTwo(GunCoreTwo core) => coreTwo = core;
 
+    // Bắn tỏa các viên đạn phản công theo hình quạt quanh hướng ngắm (ví dụ từ kỹ năng GunCoreTwo).
     internal void FireCounter(Vector2 position, Vector2 aim, int count, float angle)
     {
         for (int i = 0; i < count; i++)
@@ -233,6 +247,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         ApplyCoreDamage(enemy, DamageAgainst(enemy, damage), damageFraction);
     }
 
+    // Tính sát thương cuối cùng (kèm chí mạng từ coreStats và tỷ lệ giảm dần theo lần xuyên) rồi trừ HP mục tiêu.
     internal void ApplyCoreDamage(EnemyHealth enemy, int damage, float damageFraction = 1f)
     {
         if (enemy == null || enemy.CurrentHealth <= 0 || damage <= 0) return;
@@ -246,6 +261,8 @@ public sealed class GunSkillWeapon : MonoBehaviour
     internal void FireEcho(Vector2 position, Vector2 heading) =>
         SpawnProjectile(position, heading, 6, default, projectileName: "Echo laser bolt", tracerFrames: echoLaser);
 
+    // ======================== Logic Khai Hỏa & Đạn Đạo ========================
+    // Ngắt loạt bắn dở hiện tại và cho phép súng bắn ngay ở frame kế tiếp.
     public void ResetShots()
     {
         level11?.InterruptEchoBurst();
@@ -255,6 +272,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         nextShot = Time.time;
     }
 
+    // Cập nhật nhịp xả loạt đạn SMG đang dở hoặc kiểm tra cooldown để bắn loạt đạn mới theo nhánh hiện tại.
     public void Tick(bool fireRequested, Vector2? aimPoint = null)
     {
         if (burstRemaining > 0)
@@ -296,6 +314,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 int burstCount = 5 + 2 * ranks.z;
                 burstVolley = level11?.BeginVolley(muzzle.position, heading, burstCount);
                 coreBurstVolley = coreTwo?.BeginVolley();
+                // NOTE: Nhánh SMG bắn viên đầu ngay lập tức rồi dùng burstRemaining để rải các viên còn lại theo BurstSpacing; hết loạt mới tính cooldown nghỉ 1.20s.
                 FireSmgRound(heading, first: true, last: burstCount == 1);
                 burstRemaining = burstCount - 1;
                 nextBurstRound = Time.time + BurstSpacing / AttackSpeedMultiplier;
@@ -327,6 +346,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         level11?.MirrorSmgRound(heading, first, last);
     }
 
+    // Đóng gói hiệu ứng khi trúng đòn (xuyên, nảy, làm chậm, đẩy lùi, nổ lan), chọn tracer phù hợp và sinh đạn tại nòng.
     private void FireRound(Vector2 heading, GunLevel11.Volley volley, GunCoreTwo.Volley coreVolley)
     {
         bool isBurst = branch == GunBranch.Burst;
@@ -380,6 +400,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
             StartCoroutine(PlayMuzzleFlash("SMG muzzle flash", smgFlash, muzzle.position, heading, 30f));
     }
 
+    // Bắn tỏa các mảnh đạn phụ theo vòng tròn 360 độ khi đạn tách tại điểm va chạm.
     internal void ScatterFrom(Vector2 position, int count)
     {
         float startAngle = Random.Range(0f, 360f);
@@ -395,6 +416,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         GameplayAudio.Play(this, 26);
     }
 
+    // Tạo GameObject đạn có Rigidbody2D Continuous, CircleCollider2D trigger và gắn GunSkillProjectile để điều khiển bay.
     private void SpawnProjectile(Vector2 position, Vector2 direction, int damage, GunShotEffects effectsOnHit,
         Color? tint = null, string projectileName = null, Sprite[] tracerFrames = null, Sprite fallbackSprite = null)
     {
@@ -428,6 +450,8 @@ public sealed class GunSkillWeapon : MonoBehaviour
         projectile.AddComponent<GunSkillProjectile>().Launch(this, direction, damage, effectsOnHit, coreTwo, artwork, tracerFrames);
     }
 
+    // ======================== Nổ Rocket, Lựu Đạn SMG & Helpers ========================
+    // Gây sát thương nổ vùng cho quái xung quanh (trừ mục tiêu gốc đã nhận sát thương trực tiếp) và chạy hoạt ảnh nổ Rocket.
     internal void RocketBlast(Vector2 position, float radius, int blastDamage, EnemyHealth source)
     {
         DamageNearby(position, radius, blastDamage, source);
@@ -445,6 +469,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
                 ApplyCoreDamage(enemy, damage);
     }
 
+    // Ném hàng ngang các quả lựu đạn SMG quanh điểm ngắm trên mặt đất.
     private void ThrowSmgGrenades(Vector2? aimPoint)
     {
         Vector2 origin = muzzle.position;
@@ -458,6 +483,7 @@ public sealed class GunSkillWeapon : MonoBehaviour
         }
     }
 
+    // Điều khiển một quả lựu đạn SMG bay theo quỹ đạo parabol rồi phát nổ gây sát thương diện rộng.
     private IEnumerator ThrowSmgGrenade(Vector2 origin, Vector2 impact)
     {
         const float flight = 0.55f;

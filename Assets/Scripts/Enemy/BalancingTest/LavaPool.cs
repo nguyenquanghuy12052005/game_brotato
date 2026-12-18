@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>Bẫy dung nham đứng yên: tồn tại rồi nguội dần; chỉ đau khi ở trong hố.</summary>
+    // Bẫy dung nham đứng yên trên mặt đất: gây sát thương theo chu kỳ khi Player đứng trong bán kính,
+    // sau đó nguội dần và tự huỷ. Gắn động lên GameObject LavaPool do GolemFireball sinh ra.
     public class LavaPool : MonoBehaviour
     {
         public const float Radius = 1.1f;
@@ -11,6 +12,7 @@ namespace BalancingTestEnemies
         private SpriteRenderer view;
         private PlayerHealth player;
 
+        // Thiết lập sát thương, nhịp tick, thời gian tồn tại và chuẩn hoá kích thước sprite khớp bán kính Radius.
         public void Setup(float duration, int dmg, float interval)
         {
             damage = dmg;
@@ -22,13 +24,14 @@ namespace BalancingTestEnemies
             player = FindFirstObjectByType<PlayerHealth>();
             if (view != null && view.sprite != null)
             {
-                // Hình hố rộng đúng vùng gây sát thương, không lệ thuộc PPU ảnh.
+                // NOTE: Chuẩn hoá scale theo bề rộng sprite để hình ảnh khớp đúng đường kính gây sát thương (2 * Radius).
                 float width = Mathf.Max(0.01f, view.sprite.bounds.size.x);
                 transform.localScale = Vector3.one * (Radius * 2f / width);
             }
             Destroy(gameObject, expiresAt - Time.time);
         }
 
+        // Cập nhật hiệu ứng mờ dần ở giây cuối và gây sát thương định kỳ nếu Player đứng trong hố.
         private void Update()
         {
             if (view != null)
@@ -36,7 +39,7 @@ namespace BalancingTestEnemies
                 float fade = Mathf.Clamp01(expiresAt - Time.time);
                 view.color = new Color(1f, 1f, 1f, fade);
             }
-            // Pha nguội chỉ là hình ảnh, không còn gây sát thương ẩn.
+            // NOTE: Từ thời điểm fadeAt trở đi hố chỉ đang nguội về mặt hình ảnh, không gây sát thương ẩn.
             if (Time.time >= fadeAt || Time.time < nextTick || player == null) return;
             if (Vector2.Distance(transform.position, player.transform.position) > Radius) return;
             player.TakeCombatDamage(damage, transform.position);

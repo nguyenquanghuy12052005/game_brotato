@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
+// Nút bấm tùy biến cho trang chủ MainMenu, kế thừa từ Unity UI Button.
+// Tạo hiệu ứng nhấc nút khi hover/chọn, lún khi nhấn, bật nảy sau khi thả chuột và bật tắt viền focus.
 public sealed class MainMenuHomeButton : Button
 {
     private float reboundUntil;
@@ -9,6 +11,7 @@ public sealed class MainMenuHomeButton : Button
     public bool MotionEnabled { private get; set; }
     public Outline FocusOutline { private get; set; }
 
+    // Ghi nhận mốc thời gian kết thúc hiệu ứng nảy (rebound) ngay sau khi nhả chuột trái.
     public override void OnPointerUp(PointerEventData eventData)
     {
         base.OnPointerUp(eventData);
@@ -16,6 +19,7 @@ public sealed class MainMenuHomeButton : Button
             reboundUntil = Time.unscaledTime + .22f;
     }
 
+    // Cập nhật viền focus theo EventSystem và nội suy vị trí/tỷ lệ nút mượt mà bằng unscaledDeltaTime.
     private void Update()
     {
         var visual = targetGraphic.rectTransform;
@@ -27,6 +31,7 @@ public sealed class MainMenuHomeButton : Button
         float rebound = active ? Mathf.Clamp01((reboundUntil - Time.unscaledTime) / .22f) : 0;
         float lift = pressed ? -3f : raised ? 4f : 0f;
         float scale = (pressed ? .98f : raised ? 1.025f : 1f) + Mathf.Sin(rebound * Mathf.PI) * .018f;
+        // NOTE: Dùng hệ số làm mượt hàm mũ theo unscaledDeltaTime để chuyển động ổn định ở mọi FPS và không phụ thuộc Time.timeScale.
         float blend = MotionEnabled ? 1f - Mathf.Exp(-24f * Time.unscaledDeltaTime) : 1f;
         visual.localScale = Vector3.Lerp(visual.localScale, Vector3.one * scale, blend);
         visual.anchoredPosition = Vector2.Lerp(visual.anchoredPosition, Vector2.up * lift, blend);

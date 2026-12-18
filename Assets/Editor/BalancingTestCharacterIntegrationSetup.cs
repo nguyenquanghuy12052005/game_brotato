@@ -8,8 +8,13 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 
+// Bộ công cụ Editor dùng để setup CharacterProgressionTest cho BalancingTest và chạy các bài smoke test trong Play Mode.
+// Tập trung kiểm tra chọn hệ/nhánh, Q/E/R Mage, pause timer khi lên cấp, hút máu Melee, và giữ tiến trình qua map/restart.
 public static class BalancingTestCharacterIntegrationSetup
 {
+    // ========================
+    // Cấu hình và Trạng thái Smoke Test
+    // ========================
     private const string TestPath = "Assets/Scenes/BalancingTest.unity";
     private const string ReferencePath = "Assets/Scenes/CharacterProgressionTest.unity";
     private static bool timerPauseSmokePending;
@@ -27,6 +32,11 @@ public static class BalancingTestCharacterIntegrationSetup
     private static bool mageSkillSmokeQ, mageSkillSmokeE, mageSkillSmokeR;
     private static float mageSkillSmokeQCooldown, mageSkillSmokeECooldown;
 
+    // ========================
+    // Smoke Test Input và Skill Mage
+    // ========================
+
+    // Giả lập phím Q/E/R qua Input System để xác nhận Mage nhận input và bắt đầu cooldown đúng trong Play Mode.
     [MenuItem("Tools/Brotato/Run Balancing Test Mage QER Input Event Smoke (Play Mode)")]
     private static void RunMageQerInputEventSmoke()
     {
@@ -66,6 +76,7 @@ public static class BalancingTestCharacterIntegrationSetup
         float eBefore = (float)remainingMethod.Invoke(mage, new object[] { skills[1] });
         try
         {
+            // NOTE: Chuyển sang ProcessEventsManually để ép Input System xử lý sự kiện phím giả lập ngay trong cùng frame gọi Update.
             InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
             SendKeyboardKey(Key.Q, progression, updateMethod);
             float qCooldown = (float)remainingMethod.Invoke(mage, new object[] { skills[0] }) - qBefore;
@@ -87,6 +98,7 @@ public static class BalancingTestCharacterIntegrationSetup
         }
     }
 
+    // Đẩy một sự kiện nhấn rồi nhả phím giả lập và gọi thẳng CharacterProgressionTest.Update.
     private static void SendKeyboardKey(Key key, CharacterProgressionTest progression, MethodInfo updateMethod)
     {
         Keyboard keyboard = Keyboard.current;
@@ -97,6 +109,11 @@ public static class BalancingTestCharacterIntegrationSetup
         InputSystem.Update();
     }
 
+    // ========================
+    // Smoke Test Tiến trình và Pause Timer
+    // ========================
+
+    // Tăng EXP cho tới khi mở bảng chọn nâng cấp và kiểm tra Time.timeScale = 0 cũng như RemainingTime đứng yên.
     [MenuItem("Tools/Brotato/Run Balancing Test Upgrade Timer Pause Smoke (Play Mode)")]
     private static void RunUpgradeTimerPauseSmoke()
     {
@@ -141,6 +158,7 @@ public static class BalancingTestCharacterIntegrationSetup
         EditorApplication.update += TickUpgradeTimerPauseSmoke;
     }
 
+    // Theo dõi trong 1.25 giây thực tế của Editor để chắc chắn timer wave không trôi khi bảng chọn đang mở.
     private static void TickUpgradeTimerPauseSmoke()
     {
         if (!timerPauseSmokePending) return;
@@ -167,18 +185,21 @@ public static class BalancingTestCharacterIntegrationSetup
                   "wait=1.25s editor real time; XP used to open choice was synthetic.");
     }
 
+    // Đẩy nhanh nhân vật lên Level 15 trong Play Mode để test mốc chọn kỹ năng Q.
     [MenuItem("Tools/Brotato/Advance Balancing Test Progression to Level 15 (Play Mode)")]
     private static void AdvanceProgressionToLevel15()
     {
         AdvanceProgression(15);
     }
 
+    // Đẩy nhanh nhân vật lên Level 40 trong Play Mode để test đủ bộ kỹ năng Q/E/R.
     [MenuItem("Tools/Brotato/Advance Balancing Test Progression to Level 40 (Play Mode)")]
     private static void AdvanceProgressionToLevel40()
     {
         AdvanceProgression(40);
     }
 
+    // Tự động tăng lên Level 40, chọn lần lượt các thẻ nâng cấp qua hàng đợi và xác nhận mở đủ Q/E/R.
     [MenuItem("Tools/Brotato/Run Balancing Test Progression Choice Smoke (Play Mode)")]
     private static void RunProgressionChoiceSmoke()
     {
@@ -250,6 +271,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   "XP was synthetic, not kill-earned.");
     }
 
+    // Gọi TryCast trực tiếp cho 3 slot Q/E/R của Mage và đợi 0.5s để kiểm tra cooldown/trạng thái Ultimate.
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Mage QER Cast Smoke (Play Mode)")]
     private static void RunSelectedMageQerCastSmoke()
     {
@@ -298,12 +320,14 @@ public static class BalancingTestCharacterIntegrationSetup
         EditorApplication.update += TickSelectedMageQerCastSmoke;
     }
 
+    // Đọc property IsChargingOrb qua reflection để biết Ultimate của Mage có đang tụ cầu hay không.
     private static bool ReadMageUltimateOrbCharging(MageUltimate ultimate)
     {
         PropertyInfo property = typeof(MageUltimate).GetProperty("IsChargingOrb", BindingFlags.Instance | BindingFlags.NonPublic);
         return ultimate != null && property?.GetValue(ultimate) is bool charging && charging;
     }
 
+    // Kiểm tra kết quả cast Q/E/R sau khoảng trễ 0.5s trên Editor update loop.
     private static void TickSelectedMageQerCastSmoke()
     {
         if (!mageSkillSmokePending || EditorApplication.timeSinceStartup < mageSkillSmokeDeadline) return;
@@ -325,6 +349,11 @@ public static class BalancingTestCharacterIntegrationSetup
         mageSkillSmokeUltimate = null;
     }
 
+    // ========================
+    // Smoke Test EXP và Hút máu theo Hệ
+    // ========================
+
+    // Kiểm tra khi chọn hệ Mage ở Level 4 thì ExperienceMultiplier được cộng đúng mức thưởng theo rule.
     [MenuItem("Tools/Brotato/Run Balancing Test Mage XP Bonus Smoke (Play Mode)")]
     private static void RunMageXpBonusSmoke()
     {
@@ -405,6 +434,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"branch={branchName}; XP was synthetic, not kill-earned.");
     }
 
+    // Hạ một quái sống do EnemySpawner tạo ra khi đang dùng hệ Mage để kiểm tra EXP nhận được khớp công thức nhân hệ số.
     [MenuItem("Tools/Brotato/Run Balancing Test Mage Kill XP Smoke (Play Mode)")]
     private static void RunMageKillXpSmoke()
     {
@@ -521,6 +551,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"branch={branchName}; XP to reach Mage choice was synthetic.");
     }
 
+    // Đọc hằng số XpPerEnemyHp từ GameplayProgressionRules làm fallback khi quái không đặt ExperienceReward riêng.
     private static float ReadXpPerEnemyHp()
     {
         System.Type rulesType = typeof(CharacterProgressionTest).Assembly.GetType("GameplayProgressionRules");
@@ -528,6 +559,7 @@ public static class BalancingTestCharacterIntegrationSetup
         return xpPerHp != null ? (float)xpPerHp.GetRawConstantValue() : 0f;
     }
 
+    // Chọn hệ Melee ở Level 4, đánh vào quái sống của spawner và kiểm tra lượng HP hồi theo chỉ số LifeSteal.
     [MenuItem("Tools/Brotato/Run Balancing Test Melee Lifesteal Smoke (Play Mode)")]
     private static void RunMeleeLifestealSmoke()
     {
@@ -653,6 +685,11 @@ public static class BalancingTestCharacterIntegrationSetup
                   "damage method invoked by Editor harness; no input/animation timing asserted.");
     }
 
+    // ========================
+    // Smoke Test Giữ tiến trình qua Map và Restart
+    // ========================
+
+    // Đưa Mage lên Level 40, ép chuyển sang map Moon bằng phím N và kiểm tra Level/EXP/nhánh/skill/passive được giữ nguyên.
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Mage Map Persistence Smoke (Play Mode)")]
     private static void RunSelectedMageMapPersistenceSmoke()
     {
@@ -776,6 +813,7 @@ public static class BalancingTestCharacterIntegrationSetup
         InputSettings.UpdateMode previousMode = InputSystem.settings.updateMode;
         try
         {
+            // NOTE: Chuyển sang ProcessEventsManually để ép Input System xử lý sự kiện phím giả lập ngay trong cùng frame gọi Update.
             InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
             for (int i = 0; i < 3; i++)
             {
@@ -821,6 +859,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"progressionPreserved={progressionPreserved}; synthetic XP/N events; WaveManager.Update transitions.");
     }
 
+    // So sánh từng phần tử của hai mảng int để kiểm tra snapshot kỹ năng/passive sau khi chuyển map.
     private static bool SameValues(int[] expected, int[] actual)
     {
         if (expected == null || actual == null || expected.Length != actual.Length) return false;
@@ -829,6 +868,7 @@ public static class BalancingTestCharacterIntegrationSetup
         return true;
     }
 
+    // Chọn hệ Melee ở Level 4, chuyển sang map Moon và kiểm tra vị trí nhân vật cùng EXP không bị reset.
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Melee Map Persistence Smoke (Play Mode)")]
     private static void RunSelectedMeleeMapPersistenceSmoke()
     {
@@ -925,6 +965,7 @@ public static class BalancingTestCharacterIntegrationSetup
                   "level-4 setup XP was synthetic; phases advanced through the existing WaveManager method.");
     }
 
+    // Chọn hệ Melee rồi gọi RestartRound để xác nhận class, Level/EXP về mặc định và không nhân bản manager.
     [MenuItem("Tools/Brotato/Run Balancing Test Selected Class Restart Smoke (Play Mode)")]
     private static void RunSelectedClassRestartSmoke()
     {
@@ -1008,12 +1049,14 @@ public static class BalancingTestCharacterIntegrationSetup
         restart.Invoke(game, null);
     }
 
+    // Đặt hạn chờ 10s sau khi load lại scene để đợi spawner tạo quái kiểm chứng phần thưởng EXP hậu restart.
     private static void OnSelectedClassRestartSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (!selectedRestartSmokePending || scene.name != "BalancingTest") return;
         selectedRestartDeadline = EditorApplication.timeSinceStartup + 10;
     }
 
+    // Kiểm tra trạng thái sạch sau RestartRound và thử hạ 1 quái để xác nhận EXP hoạt động lại bình thường.
     private static void TickSelectedClassRestartSmoke()
     {
         if (!selectedRestartSmokePending || selectedRestartDeadline <= 0) return;
@@ -1063,6 +1106,11 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"singleReward={oneReward}; setup XP to select Melee was synthetic; restart/kill used existing runtime paths.");
     }
 
+    // ========================
+    // Helpers và Setup Scene BalancingTest
+    // ========================
+
+    // Cộng dồn EXP các cấp trước cùng phần hiện tại để tính tổng EXP tích lũy.
     private static long ReadTotalExperience(MageExperience experience)
     {
         if (experience == null) return -1;
@@ -1072,6 +1120,7 @@ public static class BalancingTestCharacterIntegrationSetup
         return total;
     }
 
+    // Cấp từng +1 EXP cho tới khi đạt targetLevel nhằm kích hoạt các mốc chọn nâng cấp trong Play Mode.
     private static void AdvanceProgression(int targetLevel)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
@@ -1098,12 +1147,15 @@ public static class BalancingTestCharacterIntegrationSetup
                   $"{awards} synthetic +1 EXP awards; this is not kill-earned EXP.");
     }
 
+    // Tắt nhận sát thương của Player trong Play Mode để test các bài smoke mà không bị chết giữa chừng.
     [MenuItem("Tools/Brotato/Disable Balancing Test Player Damage (Play Mode)")]
     private static void DisableTestPlayerDamage() => SetTestPlayerDamage(false);
 
+    // Bật lại nhận sát thương của Player trong Play Mode.
     [MenuItem("Tools/Brotato/Enable Balancing Test Player Damage (Play Mode)")]
     private static void EnableTestPlayerDamage() => SetTestPlayerDamage(true);
 
+    // Bật/tắt sát thương lên PlayerHealth đang hoạt động trong scene BalancingTest.
     private static void SetTestPlayerDamage(bool enabled)
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
@@ -1123,6 +1175,7 @@ public static class BalancingTestCharacterIntegrationSetup
         Debug.Log($"[BalancingTest Editor Hook] Player damage enabled={enabled}; runtime only.");
     }
 
+    // Copy các root chọn hệ từ CharacterProgressionTest.unity sang BalancingTest.unity và nối với EnemySpawner/GameManager thật.
     [MenuItem("Tools/Brotato/Setup Balancing Test Live Character Progression")]
     private static void Setup()
     {
@@ -1189,6 +1242,7 @@ public static class BalancingTestCharacterIntegrationSetup
         mageRoot.SetActive(false);
         managerRoot.transform.SetSiblingIndex(0);
 
+        // NOTE: Tắt Player và Main Camera gốc của BalancingTest để nhường quyền điều khiển cho hệ nhân vật được chọn từ CharacterProgressionTest.
         foreach (GameObject root in test.GetRootGameObjects())
         {
             if (root == managerRoot || root == gunRoot || root == meleeRoot || root == mageRoot) continue;
@@ -1203,6 +1257,7 @@ public static class BalancingTestCharacterIntegrationSetup
         Debug.Log("BalancingTest đã nhận các root chọn hệ hiện có; CharacterProgressionTest dùng quái của EnemySpawner làm nguồn EXP, scene chính không đổi.");
     }
 
+    // Bật cờ serialized "integrated" để component dùng nguồn quái và vòng đời từ BalancingTest thay vì scene preview.
     private static void SetIntegrated(Object component)
     {
         if (component == null) return;
@@ -1213,6 +1268,7 @@ public static class BalancingTestCharacterIntegrationSetup
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    // Nhân bản một root GameObject sang scene đích và giữ nguyên tên gốc.
     private static GameObject CopyRoot(GameObject source, Scene destination)
     {
         GameObject copy = Object.Instantiate(source);
@@ -1221,6 +1277,7 @@ public static class BalancingTestCharacterIntegrationSetup
         return copy;
     }
 
+    // Tìm component T đầu tiên gắn trực tiếp trên các root GameObject của scene.
     private static T FindRoot<T>(Scene scene) where T : Component
     {
         foreach (GameObject root in scene.GetRootGameObjects())

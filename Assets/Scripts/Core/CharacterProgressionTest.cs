@@ -3,9 +3,21 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
+// Điều phối trung tâm cho hệ thống tiến trình nhân vật 3 hệ (Súng / Cận chiến / Pháp sư).
+// Hỗ trợ 2 chế độ: Practice (bia tập) và Live Run (gắn GameManager, EnemySpawner, MapManager).
+// Quản lý EXP, hàng đợi lên cấp, chọn thẻ, chỉ số cộng thêm, kỹ năng Q/E/R và HUD.
 public sealed class CharacterProgressionTest : MonoBehaviour
 {
+    // ========================
+    // Kiểu dữ liệu nội bộ
+    // ========================
+
     private enum Path { Gun, Melee, Mage }
+
+    // Các mốc chọn thẻ theo cấp độ:
+    // - Cấp 4: Branch (chọn Hệ -> chọn Chuyên nhánh)
+    // - Cấp 15 / 28 / 40: FirstCore (Q) / SecondCore (E) / Ultimate (R)
+    // - Các cấp còn lại: BranchUpgrade hoặc Passive theo GameplayProgressionRules
     private enum Stage { Base, Branch, BranchUpgrade, Passive, FirstCore, SecondCore, Ultimate }
 
     private struct Card
@@ -40,21 +52,37 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         public bool Critical;
     }
 
+    // ========================
+    // Cấu hình Inspector
+    // ========================
+
+    [Header("Nhân vật 3 hệ")]
+    [Tooltip("GameObject gốc của từng hệ; chỉ bật 1 root tương ứng hệ đang chọn.")]
     [SerializeField] private GameObject gunRoot, meleeRoot, mageRoot;
+
     [Header("BalancingTest live run")]
+    [Tooltip("Bật khi chạy màn chơi thật (Wave/Map/GameManager). Tắt khi chạy phòng tập bia.")]
     [SerializeField] private bool liveRunMode;
     [SerializeField] private EnemySpawner liveEnemySpawner;
     [SerializeField] private GameManager liveGameManager;
     private MapManager liveMapManager;
 
     [Header("Mô tả lõi")]
+    [Tooltip("Ghi đè mô tả hiển thị trên thẻ chọn lõi theo đúng tên thẻ (cardName).")]
     [SerializeField] private CardDescription[] coreDescriptions;
 
     [Header("Số sát thương")]
+    [Tooltip("Thời gian tồn tại (giây) của mỗi số sát thương nổi.")]
     [SerializeField, Min(.05f)] private float damageNumberLifetime = .7f;
+    [Tooltip("Quãng đường (đơn vị World) số sát thương bay lên theo trục Y.")]
     [SerializeField, Min(0f)] private float damageNumberRise = .85f;
     [SerializeField, Min(8)] private int damageNumberFontSize = 21;
     [SerializeField] private Color damageNumberColor = new Color(1f, .89f, .50f);
+
+    // ========================
+    // Tham chiếu & Trạng thái Runtime
+    // ========================
+
     private readonly List<DamageNumber> damageNumbers = new List<DamageNumber>(48);
     private GUIStyle damageNumberStyle;
     private int damageNumberSequence;
@@ -78,6 +106,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private readonly int[] skills = { -1, -1, -1 };
     private readonly string[] skillNames = { "Chưa mở", "Chưa mở", "Chưa mở" };
     private readonly float[] nextCast = new float[3];
+    // Cửa sổ đệm lệnh (giây) cho kỹ năng Cận chiến khi bấm sát lúc chiêu trước sắp kết thúc.
     private const float SkillBufferWindow = .16f;
     private int queuedSkill = -1;
     private int rejectedSkill = -1;
@@ -93,6 +122,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private readonly List<BalancingRunSave.Pick> runPicks = new List<BalancingRunSave.Pick>();
     private bool restoringCheckpoint;
 
+    // ========================
+    // Save / Restore Checkpoint
+    // ========================
+
+    // Lưu cấp độ, EXP hiện tại và lịch sử các thẻ đã chọn vào checkpoint.
     internal void CaptureProgress(BalancingRunSave.Entry entry)
     {
         entry.level = experience.Level;
@@ -101,8 +135,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         entry.picks = new List<BalancingRunSave.Pick>(runPicks);
     }
 
+    // Khôi phục tiến trình bằng cách replay từng lần lên cấp từ cấp 2 và chọn lại đúng thẻ đã lưu.
     internal void RestoreProgress(BalancingRunSave.Entry entry)
     {
+        // NOTE: Bật restoringCheckpoint để tắt âm thanh lên cấp và giữ đủ danh sách thẻ
+        // (không cắt ngẫu nhiên 3 thẻ ở LimitCoreOffers), đảm bảo luôn tìm thấy thẻ đã lưu.
         restoringCheckpoint = true;
         int pick = 0;
         for (int level = 2; level <= entry.level; level++)
@@ -133,6 +170,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     private string branchName = "Súng cơ bản";
     private GUIStyle title, label, button, small;
 
+    // ========================
+    // Công thức chỉ số & Sát thương
+    // ========================
+
     internal float MoveSpeedMultiplier => 1f + CombatBalanceTrialSettings.MovementPerStatLevel * statLevels;
     internal float DamageMultiplier => 1f + CombatBalanceTrialSettings.DamagePerStatLevel * statLevels;
     internal float AttackSpeedMultiplier => 1f;
@@ -145,8 +186,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             GameplayProgressionRules.MeleeLifeStealPerStatLevel * branchStatLevels,
             0f, GameplayProgressionRules.MeleeLifeStealMax) : 0f;
 
+    // Quy đổi sát thương theo hệ số sát thương chung (làm tròn lên, tối thiểu 1).
     internal int ScaleCoreDamage(int damage) => damage <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(damage * DamageMultiplier));
 
+    // Quy đổi sát thương hệ Súng và roll tỉ lệ chí mạng.
     internal int ScaleGunDamage(int damage, out bool critical)
     {
         int scaled = ScaleCoreDamage(damage);
@@ -156,10 +199,12 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             ? Mathf.CeilToInt(scaled * Mathf.Max(1f, GameplayProgressionRules.GunCriticalDamageMultiplier)) : scaled;
     }
 
+    // Tính lượng máu hồi cho hệ Cận chiến dựa trên lượng máu địch vừa mất.
     internal int CollectMeleeHeal(int healthLost)
     {
         float fraction = LifeSteal;
         if (fraction <= 0f || healthLost <= 0) return 0;
+        // NOTE: Tích lũy phần thập phân vào lifeStealCarry để tránh bị làm tròn xuống 0 mãi khi đòn đánh nhỏ.
         lifeStealCarry += healthLost * fraction;
         int heal = Mathf.FloorToInt(lifeStealCarry);
         lifeStealCarry -= heal;
@@ -167,6 +212,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     }
 
     internal int PassiveRank(int index) => passiveRanks[index];
+
+    // ========================
+    // Unity Lifecycle
+    // ========================
 
     private void Awake()
     {
@@ -235,6 +284,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
     {
         if (gameOver) return;
 #if UNITY_EDITOR
+        // Phím L trong Editor để bật/tắt thanh công cụ test EXP và nhảy boss.
         if (Keyboard.current?.lKey.wasPressedThisFrame == true &&
             (!liveRunMode || liveGameManager?.IsPlaying == true) && !choosing)
             showEditorControls = !showEditorControls;
@@ -246,6 +296,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
         if (PracticeHealth <= 0)
         {
+            // Ở chế độ Live Run, GameManager chịu trách nhiệm xử lý Game Over.
             if (liveRunMode && liveGameManager != null) return;
             priorScale = Time.timeScale;
             gameOver = true;
@@ -263,6 +314,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (pressQ) RequestSkill(0);
         if (pressE) RequestSkill(1);
         if (pressR) RequestSkill(2);
+        // Nếu có lệnh kỹ năng đang đệm cho Melee, tự thi triển ngay khi chiêu trước vừa kết thúc.
         if (!pressQ && !pressE && !pressR && queuedSkill >= 0 && !melee.CastingInFreePlay)
         {
             int slot = queuedSkill;
@@ -271,12 +323,19 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
+    // ========================
+    // Hệ thống Lên cấp & Chọn thẻ
+    // ========================
+
+    // NOTE: Đưa cấp vừa đạt vào hàng đợi pendingChoiceLevels để xử lý trường hợp tăng nhiều cấp cùng lúc
+    // mà không bị bỏ sót mốc chọn thẻ nào.
     private void OnLevelReached(int reachedLevel)
     {
         pendingChoiceLevels.Enqueue(reachedLevel);
         if (!choosing && !gameOver) ShowNextLevelChoice();
     }
 
+    // Duyệt hàng đợi cấp độ: cộng chỉ số và mở bảng chọn thẻ nếu cấp đó có mốc nâng cấp.
     private void ShowNextLevelChoice()
     {
         while (pendingChoiceLevels.Count > 0 && !gameOver)
@@ -300,6 +359,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
                 {
                     if (!restoringCheckpoint) GameplayAudio.Play(this, 17);
                     targetMenuOpen = false;
+                    // NOTE: Chỉ lưu priorScale lần đầu khi tự pause, tránh ghi đè bằng 0 khi mở liên tiếp nhiều bảng.
                     if (!ownsPause)
                     {
                         priorScale = Time.timeScale;
@@ -333,11 +393,14 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         RefreshLevelStats();
     }
 
+    // Cập nhật máu tối đa, hệ số tốc độ/sát thương và hệ số EXP cho nhân vật đang hoạt động.
     private void RefreshLevelStats()
     {
         if (chosenPath == null || chosenPath == Path.Gun) gun.SetIntegratedCoreStats(this);
         else if (chosenPath == Path.Mage) mage.SetIntegratedCoreStats(this);
 
+        // NOTE: Tính phần máu chênh lệch so với lần cộng trước (appliedHealthBonus) để cộng dồn chính xác
+        // khi lên cấp hoặc đổi hệ nhân vật.
         int baseHealth = PracticeMaximumHealth - appliedHealthBonus;
         int targetBonus = Mathf.RoundToInt(baseHealth * CombatBalanceTrialSettings.HealthPerStatLevel * statLevels);
         int gained = targetBonus - appliedHealthBonus;
@@ -357,6 +420,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             : 0f;
         experience.SetExperienceMultiplier(1f + bonusXp);
     }
+
+    // ========================
+    // Sự kiện Quái & Số sát thương
+    // ========================
 
     private GameObject ActiveCharacterRoot => chosenPath switch
     {
@@ -386,6 +453,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         GameplayAudio.Play(this, 15);
     }
 
+    // Ghi nhận số sát thương nổi tại đầu quái, giữ tối đa 48 số cùng lúc để tránh tràn bộ nhớ.
     private void OnPracticeEnemyDamaged(EnemyHealth enemy, int damage, bool critical)
     {
         if (!IsActivePracticeEnemy(enemy)) return;
@@ -444,6 +512,10 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (experience != null) experience.LevelReached -= OnLevelReached;
         if (ownsPause) Time.timeScale = priorScale;
     }
+
+    // ========================
+    // Quản lý Quái & Binding Live Run
+    // ========================
 
     private bool UsesGunTargets => selectedBranch < 0 || chosenPath == Path.Gun;
     private int PracticeHealth => chosenPath switch
@@ -525,6 +597,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (chosenPath == Path.Melee) melee.SetIntegratedTargets(liveTargets);
     }
 
+    // Gắn nhân vật đang chọn (Transform, PlayerHealth, Camera) vào MapManager, GameManager và EnemySpawner.
     private void BindSelectedActor()
     {
         if (!liveRunMode || liveEnemySpawner == null || liveGameManager == null) return;
@@ -586,6 +659,8 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         BindLiveEnemies(true);
     }
 
+    // Đồng bộ danh sách quái đang sống từ EnemySpawner sang Gun/Melee.
+    // Chỉ chạy lại khi số quái spawn/chết đổi (hoặc force = true) để tránh cấp phát rác mỗi frame.
     private void BindLiveEnemies(bool force)
     {
         if (!liveRunMode || liveEnemySpawner == null) return;
@@ -664,10 +739,17 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         Mathf.Abs(first.center.x - second.center.x) <= first.extents.x + second.extents.x &&
         Mathf.Abs(first.center.y - second.center.y) <= first.extents.y + second.extents.y;
 
+    // ========================
+    // Kỹ năng chủ động (Q / E / R)
+    // ========================
+
+    // Xử lý bấm phím kỹ năng Q/E/R (slot 0/1/2), có hỗ trợ đệm lệnh (input buffer) cho hệ Cận chiến.
     private void RequestSkill(int slot)
     {
         queuedSkill = -1;
         rejectedSkill = -1;
+        // NOTE: Nếu Melee đang tung chiêu và sắp xong trong khoảng SkillBufferWindow (0.16s),
+        // lưu phím bấm vào queuedSkill để Update() tự tung ngay khi chiêu trước vừa kết thúc.
         if (liveRunMode && skills[slot] >= 0 && chosenPath == Path.Melee &&
             melee.CastingInFreePlay && melee.IntegratedCastRemaining <= SkillBufferWindow &&
             nextCast[slot] <= Time.time + melee.IntegratedCastRemaining)
@@ -676,6 +758,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
             return;
         }
 
+        // Nếu Gun chưa có mục tiêu hợp lệ để khóa chiêu, hiện cảnh báo "Nhắm vào địch" trong 1.15s trên HUD.
         if (!TryCast(slot) && liveRunMode && chosenPath == Path.Gun &&
             skills[slot] >= 0 && Time.time >= nextCast[slot] && gun.IntegratedCastMissingTarget)
         {
@@ -684,6 +767,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
+    // Thực thi kỹ năng theo hệ nhân vật và đặt cooldown tương ứng cho slot (0: Q, 1: E, 2: R).
     private bool TryCast(int slot)
     {
         if (choosing || skills[slot] < 0 || Time.time < nextCast[slot]) return false;
@@ -709,6 +793,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         }
     }
 
+    // ========================
+    // Áp dụng thẻ & Nạp danh sách thẻ
+    // ========================
+
+    // Xử lý khi người chơi chọn một thẻ nâng cấp.
     private void Choose(Card card)
     {
         if (!choosing) return;
@@ -718,6 +807,9 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         switch (stage)
         {
             case Stage.Branch:
+                // NOTE: Mốc cấp 4 gồm 2 bước chọn liên tiếp trong cùng 1 level:
+                // Bước 1 (chosenPath == null): chọn Hệ -> giữ bảng mở và nạp thẻ Bước 2 (chọn Chuyên nhánh).
+                // Bước 2: chọn Chuyên nhánh -> kích hoạt nhánh và đóng bảng.
                 if (chosenPath == null)
                 {
                     damageNumbers.Clear();
@@ -824,6 +916,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         if (liveRunMode) BindSelectedActor();
     }
 
+    // Nạp danh sách thẻ theo giai đoạn (stage) và hệ hiện tại, rồi áp mô tả ghi đè từ Inspector nếu có.
     private void FillCards()
     {
         openedAt = Time.unscaledTime;
@@ -985,6 +1078,11 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         for (int i = 0; i < count; i++) cards.Add(new Card(i, name(i), icon: firstIcon < 0 ? -1 : firstIcon + i));
     }
 
+    // ========================
+    // Giao diện IMGUI & Công cụ Debug Editor
+    // ========================
+
+    // Trả về chuỗi trạng thái cooldown/sẵn sàng của từng slot kỹ năng để vẽ lên HUD.
     private string SkillStatus(int slot)
     {
         int choice = skills[slot];
@@ -1004,6 +1102,7 @@ public sealed class CharacterProgressionTest : MonoBehaviour
         return $"{skillNames[slot]} · {(remaining > 0f ? $"{remaining:0.0}s" : "Sẵn sàng")}";
     }
 
+    // Vẽ HUD góc trên trái, số sát thương nổi, màn hình chọn thẻ và công cụ test trong Editor.
     private void OnGUI()
     {
         if (liveRunMode && liveGameManager != null && liveGameManager.MinigameOpen) return;

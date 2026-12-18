@@ -1,16 +1,22 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Điều khiển minigame Vượt Cổng Gió (gắn lên GameObject quản lý minigame trong scene hoặc khi vào thử thách boss).
+// Vẽ toàn bộ gameplay và menu bằng IMGUI trên khung tham chiếu 900x520, hỗ trợ chơi độc lập lẫn chế độ boss (BossResult).
 public sealed class WindGates : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector & Hằng số ========================
     private const string SharedAssets = "Minigame/FruitSlice/";
     private const float Width = 900;
     private const float Height = 520;
     private const float Step = 1f / 120f;
     private const int RetryCost = 50;
 
+    [Header("Cấu hình Giao diện")]
+    [Tooltip("Font chữ hỗ trợ tiếng Việt dùng cho toàn bộ nhãn, nút bấm và bảng điểm IMGUI.")]
     [SerializeField] private Font vietnameseFont;
 
+    // ======================== Trạng thái Runtime ========================
     private enum Phase { Lobby, Countdown, Flying, Won, Lost, Abandoned }
 
     private readonly WindGateRound round = new WindGateRound();
@@ -34,8 +40,11 @@ public sealed class WindGates : MonoBehaviour
     private static readonly Color Mint = new Color32(181, 245, 194, 255);
     private static readonly Color Mist = new Color32(211, 229, 222, 255);
 
+    // ======================== Unity Lifecycle ========================
+    // Khởi tạo Camera nền riêng, AudioSource nhạc nền/SFX và tải tài nguyên ảnh, âm thanh từ Resources.
     private void Awake()
     {
+        // NOTE: Đặt cullingMask = 0 vì toàn bộ gameplay được vẽ qua OnGUI, camera chỉ dùng để tô màu nền và giữ AudioListener.
         var display = new GameObject("Wind Gates Camera");
         display.transform.SetParent(transform, false);
         var camera = display.AddComponent<Camera>();
@@ -64,6 +73,7 @@ public sealed class WindGates : MonoBehaviour
     }
 
 
+    // ======================== Điều phối Lượt chơi & Âm thanh ========================
     private static AudioClip LoadSound(string name) =>
         Resources.Load<AudioClip>(SharedAssets + "Audio/" + name);
 
@@ -73,6 +83,7 @@ public sealed class WindGates : MonoBehaviour
             sounds.PlayOneShot(clip, volume);
     }
 
+    // Thiết lập lại vòng bay mới với seed ngẫu nhiên và bắt đầu đếm ngược 3 giây.
     private void StartRound()
     {
         round.Reset(Random.Range(0, int.MaxValue), difficulty);
@@ -85,6 +96,7 @@ public sealed class WindGates : MonoBehaviour
         Play(count);
     }
 
+    // Trừ xu thử nghiệm để chơi lại khi ở chế độ chơi thử độc lập (không áp dụng khi đấu boss).
     private void Retry()
     {
         if (phase != Phase.Lost || coins < RetryCost)
@@ -121,6 +133,7 @@ public sealed class WindGates : MonoBehaviour
             return;
         }
 
+        // NOTE: Khi đấu boss (BossResult != null), luồng chơi lại/thoát do BalancingBossMinigames quản lý bên ngoài.
         if (phase == Phase.Lost && BossResult == null)
         {
             if (keyboard?.escapeKey.wasPressedThisFrame == true)
@@ -130,6 +143,7 @@ public sealed class WindGates : MonoBehaviour
             return;
         }
 
+        // NOTE: Dùng unscaledDeltaTime và giới hạn tối đa 0.1s để minigame vẫn chạy mượt ngay cả khi game chính đang pause (timeScale = 0).
         float deltaTime = Mathf.Min(Time.unscaledDeltaTime, .1f);
         if (phase == Phase.Countdown)
         {
@@ -160,6 +174,7 @@ public sealed class WindGates : MonoBehaviour
         if (!tookFlight)
             return;
 
+        // NOTE: Tích lũy thời gian và chạy vật lý theo bước cố định Step (1/120s) để quỹ đạo bay không phụ thuộc FPS.
         sceneryTime += deltaTime;
         accumulatedTime += deltaTime;
         int clearedBefore = round.Passed;
@@ -182,10 +197,12 @@ public sealed class WindGates : MonoBehaviour
         }
     }
 
+    // ======================== Vẽ Giao diện & Đồ họa (IMGUI) ========================
     private static float ScreenScale => Mathf.Min(Screen.width / Width, Screen.height / Height);
     private static Vector2 ScreenOffset(float scale) =>
         new Vector2((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2);
 
+    // Chuyển tọa độ chuột (gốc dưới-trái) sang tọa độ khung IMGUI (gốc trên-trái) để kiểm tra click trong vùng bay.
     private static bool ArenaContains(Vector2 screenPoint)
     {
         float scale = ScreenScale;
@@ -194,6 +211,7 @@ public sealed class WindGates : MonoBehaviour
         return new Rect(20, 64, WindGateRound.Width, WindGateRound.Height).Contains(local);
     }
 
+    // Vẽ khung nền gỗ, sau đó rẽ nhánh vẽ màn hình bay hoặc bảng menu trạng thái theo tỷ lệ scale hiện tại.
     private void OnGUI()
     {
         if (title == null)
@@ -308,6 +326,7 @@ public sealed class WindGates : MonoBehaviour
         Label(new Rect(200, 316, 500, 23), detail, small, Mist);
     }
 
+    // Vẽ toàn bộ màn hình bay: thanh HUD trên, bầu trời, 10 cổng, chim, thông báo đếm ngược và hướng dẫn dưới.
     private void DrawFlight()
     {
         Frame(new Rect(20, 12, Width - 40, 44));
@@ -379,6 +398,7 @@ public sealed class WindGates : MonoBehaviour
         Fill(new Rect(x + 10, gate.Bottom + 19, w - 20, 3), edge);
     }
 
+    // ======================== Helpers vẽ UI & Sprite ========================
     private GUIStyle TextStyle(int size, FontStyle weight) => new GUIStyle
     {
         font = vietnameseFont,
@@ -428,8 +448,11 @@ public sealed class WindGates : MonoBehaviour
     }
 }
 
+// ======================== Mô phỏng Logic Vòng chơi Vượt Cổng Gió ========================
+// Các mức độ khó điều chỉnh biên độ lệch khe cổng và hành vi cổng di động ở mức Khó.
 internal enum WindGateDifficulty { Easy, Medium, Hard }
 
+// Bộ mô phỏng vật lý và sinh màn chơi thuần C# cho 10 cổng gió, tách biệt hoàn toàn khỏi phần vẽ IMGUI.
 internal sealed class WindGateRound
 {
     public const int Goal = 10;
@@ -474,6 +497,7 @@ internal sealed class WindGateRound
     public bool Lost { get; private set; }
     private float velocity;
 
+    // Sinh lại 10 cổng theo seed và độ khó; khe hở hẹp dần từ đầu đến cuối (halfGap = 83 - i).
     public void Reset(int seed, WindGateDifficulty difficulty)
     {
         Y = Height / 2;
@@ -522,6 +546,7 @@ internal sealed class WindGateRound
 
     public void Flap() => velocity = -FlapSpeed;
 
+    // Cập nhật một bước mô phỏng vật lý bay, kiểm tra chạm trần/sàn, va chạm cột và đếm cổng vượt qua.
     public void Tick(float deltaTime)
     {
         if (Won || Lost)

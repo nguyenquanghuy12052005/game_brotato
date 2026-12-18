@@ -4,14 +4,18 @@ using System.IO;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
+// Phần mở rộng của HexcoreSkillPreviewSetup để kiểm thử tự động bộ kỹ năng V2/V2.1, cơ chế combat và xuất báo cáo CSV.
 public static partial class HexcoreSkillPreviewSetup
 {
+    // ======================== Cấu hình Kiểm thử V2 & V2.1 ========================
     private const string VerifyingV2 = "HexcoreSkillPreview.VerifyingV2";
     private const string VerifyingV21 = "HexcoreSkillPreview.VerifyingV21";
     private const string V2ReviewFolder = "Library/HexcoreV2";
     private const float V2FrameStep = 1f / 16;
     private static readonly string[] V2Headings = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
+    // ======================== Kiểm thử Ma trận V2 & Độ phủ Ultimate ========================
+    // Chạy kiểm thử toàn bộ ma trận 4 form x skill V2 x 8 hướng, đòn đánh thường, combat follow-up và xuất CSV.
     private static void VerifyV2Catalog(MeleeController preview)
     {
         Directory.CreateDirectory(V2ReviewFolder);
@@ -61,13 +65,16 @@ public static partial class HexcoreSkillPreviewSetup
         VerifyUltimateCoverage(preview);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-hexcoreV2Capture") >= 0)
             CaptureV2Comparisons(preview);
+        // NOTE: 337 dòng gồm 1 dòng tiêu đề và đúng 336 trường hợp (form x skill V2 x 8 hướng) cần pass toàn bộ.
         if (results.Count != 337 || results.Exists(row => row.Contains(",FAIL,")) || basics.Exists(row => row.Contains("FAIL")))
             throw new InvalidOperationException("HEXCORE v2 matrix failed. See UnityMatrix.csv.");
         Debug.Log("HEXCORE V2 QA PASSED: 24 catalog slots, 336 samples, shared passives, branch target simulation and unchanged core poses.");
     }
 
+    // Kiểm tra độ chính xác vùng đánh (trúng tâm, rìa và trượt) của 3 ultimate ở cả 20 FPS và 120 FPS.
     private static void VerifyUltimateCoverage(MeleeController preview)
     {
+        // NOTE: Test ở cả bước thời gian thưa (20 FPS) và mịn (120 FPS) để đảm bảo sát thương không phụ thuộc frame rate.
         foreach (float step in new[] { 1f / 20, 1f / 120 })
         {
             void Check(int skill, (float Distance, float Side, float Damage)[] targets)
@@ -101,6 +108,8 @@ public static partial class HexcoreSkillPreviewSetup
         Debug.Log("HEXCORE ULTIMATE COVERAGE PASSED: center/edge/miss fixtures at 20 and 120 fps.");
     }
 
+    // ======================== Kiểm thử Cơ chế Combat & Pull ========================
+    // Kiểm thử các cơ chế combat đặc thù (xuyên mục tiêu, đẩy lùi trừ boss, nảy kiếm, lướt quay lưng, clone, sóng đao) trên 8 hướng.
     private static void VerifyFollowUpCombat(MeleeController preview)
     {
         const float epsilon = .002f;
@@ -180,6 +189,7 @@ public static partial class HexcoreSkillPreviewSetup
             for (float time = step; time <= daoDuration + .35f; time += step)
             {
                 preview.SampleV2Review(time, step);
+                // NOTE: Kiểm tra dummy ở xa chưa bị trừ HP trước 1s để chắc chắn sóng đao di chuyển theo thời gian chứ không nổ tức thì.
                 if (time < 1f) Health(1, 30, "The far dummy must wait for the DAO wave");
             }
             Health(0, 84, "The near dummy must be hit");
@@ -189,6 +199,7 @@ public static partial class HexcoreSkillPreviewSetup
         }
     }
 
+    // Kiểm tra kỹ năng kéo của DaoWarrior: không gây sát thương trước pha quét và không kéo mục tiêu kháng kéo (boss).
     private static void VerifyDaoPull(MeleeController preview)
     {
         for (int direction = 0; direction < 8; direction++)
@@ -199,6 +210,7 @@ public static partial class HexcoreSkillPreviewSetup
             preview.ConfigureReviewDummies(count, resistPull: true);
             Vector3 boss = count > 0 ? preview.ReviewDummyGround(0) : Vector3.zero;
             Vector3 ordinary = count > 1 ? preview.ReviewDummyGround(1) : Vector3.zero;
+            // NOTE: sweepStarts là tổng thời gian các pha khởi động trước khi cú quét gây sát thương thực sự bắt đầu.
             const float sweepStarts = .23f + .24f + .67f + .19f;
             float duration = MeleeController.SkillDuration(8);
             const float step = 1f / 60;
@@ -218,6 +230,8 @@ public static partial class HexcoreSkillPreviewSetup
         preview.ConfigureReviewDummies(9, resistPull: false);
     }
 
+    // ======================== Kiểm thử Chi tiết Từng Case & Slot ========================
+    // Đảm bảo ánh xạ 24 slot skill V2 không bị trùng ID hoặc sai lệch bảng mapping E/F đã duyệt.
     private static void VerifyV2Slots()
     {
         var ids = new HashSet<int>();
@@ -235,8 +249,10 @@ public static partial class HexcoreSkillPreviewSetup
             throw new InvalidOperationException("Approved E/F slot mapping was changed.");
     }
 
+    // Kiểm thử một cặp (form, skill, hướng): đối chiếu skill lõi với timeline gốc, nội tại, phản đòn và dọn hiệu ứng sau hồi chiêu.
     private static void VerifyV2Case(MeleeController preview, int form, int skill, int direction)
     {
+        // NOTE: Ba skill lõi (index 12..14) phải giữ nguyên pose, vị trí và pha phân thân giống hệt bản gốc trước khi nâng cấp V2.
         bool core = skill is >= 12 and <= 14;
         float duration = MeleeController.SkillDuration(skill);
         var poses = new List<(Sprite Sprite, Vector3 Position, string Phase, bool Copy)>();
@@ -305,6 +321,7 @@ public static partial class HexcoreSkillPreviewSetup
             }
             if (skill == 11 && preview.ReviewPracticeHits != 1)
                 throw new InvalidOperationException("The aimed greatsword must hit one dummy.");
+            // NOTE: ReviewRainBlades là bitmask 15 bit; (1 << 15) - 1 xác nhận đủ cả 15 thanh kiếm rơi đều trúng mục tiêu.
             if (skill == 21 && preview.ReviewRainBlades != (1 << 15) - 1)
                 throw new InvalidOperationException("The sword rain must land all fifteen swords.");
             if (skill == 22 && preview.ReviewChainHits is < 1 or > 5)
@@ -317,11 +334,14 @@ public static partial class HexcoreSkillPreviewSetup
             throw new InvalidOperationException("An action effect persisted after recovery.");
     }
 
+    // Lấy mẫu 15 frame cho một chuỗi đánh thường V2.
     private static void SampleV2Basic(MeleeController preview)
     {
         for (int frame = 0; frame < 15; frame++) preview.SampleV2Review(frame * V2FrameStep, V2FrameStep);
     }
 
+    // ======================== Kiểm thử Mẫu V2.1 & Chụp So sánh ========================
+    // Kiểm tra 8 mẫu đại diện V2.1 x 8 hướng (64 timeline) về đa dạng sprite, hiệu ứng, hit và xuất Samples.csv.
     private static void VerifyPolishSamples(MeleeController preview)
     {
         const string output = "Library/HexcoreV21";
@@ -371,6 +391,7 @@ public static partial class HexcoreSkillPreviewSetup
         Debug.Log("HEXCORE v2.1: 64 sample timelines passed automated checks.");
     }
 
+    // Chụp chuỗi frame Before/After cho toàn bộ 24 skill để phục vụ so sánh trực quan giữa bản cũ và V2.
     private static void CaptureV2Comparisons(MeleeController preview)
     {
         var camera = Object.FindFirstObjectByType<Camera>();

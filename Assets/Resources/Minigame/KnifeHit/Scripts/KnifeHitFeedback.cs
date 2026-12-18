@@ -4,17 +4,35 @@ using UnityEngine;
 namespace MiniGames.KnifeHit
 {
     /// <summary>Presentation-only feedback. It observes gameplay results and never participates in collision.</summary>
+    // Lớp phản hồi hình ảnh và âm thanh (chỉ quan sát sự kiện từ KnifeHitController, không can thiệp va chạm).
+    // Gắn cùng hoặc tham chiếu tới KnifeHitController để phát SFX, particle burst và animation panel kết quả.
     public sealed class KnifeHitFeedback : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
+
+        [Header("Tham chiếu")]
+        [Tooltip("Controller chính phát các sự kiện ném dao, trúng/trượt và kết thúc lượt.")]
         [SerializeField] private KnifeHitController controller;
+        [Tooltip("AudioSource dùng để phát các âm thanh OneShot của minigame.")]
         [SerializeField] private AudioSource audioSource;
+        [Tooltip("Transform cha chứa các hiệu ứng particle burst sinh ra lúc chơi.")]
         [SerializeField] private Transform feedbackRoot;
+
+        [Header("Âm thanh & Hiệu ứng")]
+        [Tooltip("Âm thanh phát khi bắt đầu ném dao.")]
         [SerializeField] private AudioClip throwClip;
+        [Tooltip("Âm thanh phát khi dao cắm trúng bia gỗ.")]
         [SerializeField] private AudioClip embedClip;
+        [Tooltip("Âm thanh phát khi dao va chạm dao khác hoặc bay trượt.")]
         [SerializeField] private AudioClip clashClip;
+        [Tooltip("Âm thanh phát khi thắng lượt chơi.")]
         [SerializeField] private AudioClip victoryClip;
+        [Tooltip("Âm thanh phát khi thua lượt chơi.")]
         [SerializeField] private AudioClip defeatClip;
+        [Tooltip("Material gán cho ParticleSystemRenderer của các hạt hiệu ứng burst.")]
         [SerializeField] private Material particleMaterial;
+
+        // ======================== Trạng thái Runtime & Thuộc tính ========================
 
         private Coroutine resultAnimation;
 
@@ -26,6 +44,8 @@ namespace MiniGames.KnifeHit
                                     particleMaterial != null;
         public bool HasCompleteAudioSet => throwClip != null && embedClip != null && clashClip != null &&
                                            victoryClip != null && defeatClip != null;
+
+        // ======================== Unity Lifecycle ========================
 
         private void Awake()
         {
@@ -54,12 +74,16 @@ namespace MiniGames.KnifeHit
             ClearEffects();
         }
 
+        // ======================== Xử lý sự kiện & Hiệu ứng ========================
+
+        // Phát âm thanh và hiệu ứng hạt nhỏ tại vị trí ném dao.
         private void OnThrowStarted(Vector3 position)
         {
             Play(throwClip);
             Burst(position, new Color(0.96f, 0.92f, 0.72f), 3, 0.45f, 0.08f, 0.09f);
         }
 
+        // Quy đổi điểm chạm local trên bia sang world space để phát SFX và particle trúng/trượt.
         private void OnThrowResolved(KnifeHitThrowResult result)
         {
             Vector3 position = controller.Target != null
@@ -77,6 +101,7 @@ namespace MiniGames.KnifeHit
             }
         }
 
+        // Phát âm thanh thắng/thua và chạy animation phóng to panel kết quả.
         private void OnRunCompleted(KnifeHitRunResult result)
         {
             bool won = result.Outcome == KnifeHitRunOutcome.Victory;
@@ -90,6 +115,7 @@ namespace MiniGames.KnifeHit
                 Burst(controller.Target.transform.position, new Color(0.82f, 0.58f, 0.3f), 14, 0.85f, 0.16f, 0.24f);
         }
 
+        // Phóng to panel kết quả mượt theo đường cong cubic ease-out bằng Time.unscaledDeltaTime.
         private IEnumerator AnimateResult(Transform panel)
         {
             const float duration = 0.24f;
@@ -111,8 +137,10 @@ namespace MiniGames.KnifeHit
             if (clip != null && audioSource != null) audioSource.PlayOneShot(clip);
         }
 
+        // Tạo một ParticleSystem burst tạm thời tại position và tự hủy sau khi phát xong.
         private void Burst(Vector3 position, Color color, int count, float speed, float size, float lifetime)
         {
+            // NOTE: Tắt GameObject trước khi cấu hình các module ParticleSystem và gán material để tránh Unity tự play sớm.
             GameObject effect = new GameObject("KnifeHitBurst");
             effect.SetActive(false);
             if (feedbackRoot != null) effect.transform.SetParent(feedbackRoot, true);
@@ -161,6 +189,7 @@ namespace MiniGames.KnifeHit
             Destroy(effect, lifetime + 0.2f);
         }
 
+        // Dọn sạch các hiệu ứng burst còn sót lại dưới feedbackRoot khi disable.
         private void ClearEffects()
         {
             if (feedbackRoot == null) return;

@@ -2,15 +2,11 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Đẩy quái ra khỏi nhau để chúng không nằm chồng lên nhau.
-    ///
-    /// Collider của quái là Trigger (dùng cho đạn bắn trúng), nên vật lý không tự
-    /// đẩy chúng ra. Script này tìm các con đang đứng sát và đẩy nhẹ mỗi con ra xa,
-    /// đủ để tách hình mà không làm giật chuyển động đuổi Player.
-    /// </summary>
+    // Đẩy quái ra khỏi nhau để tránh chồng chéo sprite khi cùng đuổi Player.
+    // Gắn lên prefab quái; dùng đẩy mềm vì collider quái là Trigger nên vật lý không tự tách.
     public class EnemySeparation : MonoBehaviour
     {
+        [Header("Cấu hình tách quái")]
         [Tooltip("Bán kính tối thiểu giữa hai con. Nhỏ hơn mức này thì bị đẩy ra.")]
         [SerializeField, Min(0.1f)] private float radius = 0.7f;
 
@@ -22,19 +18,21 @@ namespace BalancingTestEnemies
 
         private Rigidbody2D body;
 
-        // Danh sách dùng chung, tránh cấp phát mỗi frame.
+        // NOTE: Buffer tĩnh dùng chung giữa mọi instance để tránh cấp phát rác (GC) mỗi FixedUpdate.
         private static readonly Collider2D[] hits = new Collider2D[16];
 
+        // Lấy tham chiếu Rigidbody2D trên cùng GameObject.
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
         }
 
+        // Tính tổng vector đẩy từ các quái lân cận và dịch chuyển có né vật cản.
         private void FixedUpdate()
         {
             if (body == null) return;
 
-            // Chỉ đẩy khi máu còn, để xác chết không đẩy quái sống.
+            // NOTE: Bỏ qua khi quái đã hết máu để xác chết không đẩy quái còn sống.
             EnemyHealth health = GetComponent<EnemyHealth>();
             if (health != null && health.CurrentHealth <= 0) return;
 

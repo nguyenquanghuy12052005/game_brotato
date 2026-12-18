@@ -7,8 +7,11 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
+// Điều phối 3 minigame đấu boss (FruitSlice, WindGates, KnifeHit) trong scene BalancingTest.
+// Được khởi tạo ở runtime trên object quản lý lượt chơi cùng MapManager, WaveManager và GameManager.
 internal sealed class BalancingBossMinigames : MonoBehaviour
 {
+    // ======================== Hằng số & Trạng thái Runtime ========================
     private static readonly string[] SceneNames = { "FruitSlice", "WindGates", "KnifeHit" };
     private static readonly string[] GameNames = { "Chém trái cây", "Vượt Cổng Gió", "Ném dao" };
     private const int MaxAttempts = 3;
@@ -38,6 +41,8 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         map.CurrentMap >= map.TotalMaps - order.Length && map.CurrentMap < map.TotalMaps &&
         map.CurrentSettings?.bossPhase?.bossPrefab != null;
 
+    // ======================== Khởi tạo & Lưu trữ thứ tự ========================
+    // Nhận các tham chiếu hệ thống, xáo ngẫu nhiên thứ tự minigame cho 3 map boss và đăng ký sự kiện chuyển map.
     internal void Initialize(EnemySpawner enemySpawner, MapManager mapManager, WaveManager waveManager,
         GameManager gameManager, BalancingRunPickups runPickups)
     {
@@ -46,6 +51,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         waves = waveManager;
         game = gameManager;
         pickups = runPickups;
+        // NOTE: Xáo Fisher-Yates để mỗi lượt chơi phân bổ 3 minigame khác nhau vào 3 map boss cuối mà không trùng lặp.
         for (int i = order.Length - 1; i > 0; i--)
         {
             int j = Random.Range(0, i + 1);
@@ -54,11 +60,14 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         map.PlayerRelocated += ResetMap;
     }
 
+    // Sao chép thứ tự minigame hiện tại để lưu checkpoint.
     internal int[] CaptureOrder() => (int[])order.Clone();
 
+    // Khôi phục thứ tự minigame từ dữ liệu lưu sau khi kiểm tra tính hợp lệ của hoán vị.
     internal void RestoreOrder(int[] saved)
     {
         if (saved == null || saved.Length != order.Length) return;
+        // NOTE: Dùng bitmask kiểm tra mảng đã lưu là hoán vị đủ {0, 1, 2}, tránh lỗi dữ liệu save hỏng hoặc bị thiếu phần tử.
         int seen = 0;
         foreach (int index in saved)
         {
@@ -68,18 +77,21 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         System.Array.Copy(saved, order, order.Length);
     }
 
+    // ======================== Unity Lifecycle & Giao diện (GUI) ========================
     private void ResetMap(Vector3 _)
     {
         attempts = 0;
         noticeUntil = 0f;
     }
 
+    // Cho phép nhấn Esc để thoát minigame giữa chừng (tính là thua).
     private void Update()
     {
         if (waitingForResult && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             Complete(false);
     }
 
+    // Vẽ bảng trạng thái, nút mở minigame khi đủ điều kiện hoặc nút Esc thoát nhanh khi đang chơi minigame.
     private void OnGUI()
     {
         if (game == null)
@@ -129,6 +141,8 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
             Open(boss);
     }
 
+    // ======================== Mở & Tải scene Minigame ========================
+    // Tạm dừng trận đấu chính, ẩn hiển thị/âm thanh của scene hiện tại và bắt đầu tải scene minigame theo chế độ Additive.
     private void Open(EnemyHealth boss)
     {
         if (!IsAssignedMap || WonCurrentMap || attempts >= MaxAttempts ||
@@ -147,6 +161,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         if (!game.PauseForMinigame())
             return;
 
+        // NOTE: Tạm tắt toàn bộ Camera, Canvas, Renderer và AudioSource của scene chính thay vì unload để giữ nguyên vị trí quái và boss.
         foreach (GameObject root in gameObject.scene.GetRootGameObjects())
         {
             Hide<Camera>(root);
@@ -186,6 +201,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         hidden.Add(behaviour);
     }
 
+    // Tải bất đồng bộ scene minigame, kiểm tra controller sẵn sàng rồi mới trừ tài nguyên và gắn callback kết quả.
     private IEnumerator LoadAttempt(string path, EnemyHealth boss, int cost)
     {
         yield return SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
@@ -202,6 +218,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         var wind = FindInScene<WindGates>();
         var knife = FindInScene<KnifeHitController>();
         bool ready = fruit != null || wind != null || (knife != null && knife.IsCoreGameplayReady);
+        // NOTE: Chỉ trừ chìa khóa + vàng và tăng lượt thử sau khi scene tải xong và controller sẵn sàng để tránh mất oan tài nguyên nếu tải lỗi.
         if (!ready || boss == null || boss != waves.ActiveBoss || boss.CurrentHealth <= 0 ||
             !pickups.TryPayMinigame(cost))
         {
@@ -235,6 +252,8 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         return null;
     }
 
+    // ======================== Hoàn tất & Khôi phục Gameplay ========================
+    // Nhận kết quả thắng/thua từ minigame (hoặc từ phím Esc) và chuyển về trận đấu boss.
     private void Complete(bool success)
     {
         if (!waitingForResult)
@@ -244,8 +263,10 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         StartCoroutine(ReturnToFight(success));
     }
 
+    // Chờ một nhịp để người chơi thấy kết quả minigame, đóng scene rồi áp dụng thưởng (trừ 25% HP boss) hoặc phạt (làm chậm).
     private IEnumerator ReturnToFight(bool success)
     {
+        // NOTE: Dùng WaitForSecondsRealtime vì Time.timeScale đang bằng 0 khi tạm dừng trận chính.
         yield return new WaitForSecondsRealtime(.85f);
         yield return CloseScene();
 
@@ -273,6 +294,7 @@ internal sealed class BalancingBossMinigames : MonoBehaviour
         RestoreGameplay();
     }
 
+    // Bật lại các thành phần đồ họa, âm thanh của scene chính và trả lại timeScale trước khi mở minigame.
     private void RestoreGameplay()
     {
         foreach (Behaviour behaviour in hidden)

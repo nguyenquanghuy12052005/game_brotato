@@ -3,13 +3,17 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+// Phần mở rộng (partial) của MainMenuController phụ trách cửa sổ Hướng dẫn:
+// hiển thị tab Tổng quan, Điều khiển, bộ sưu tập Nhân vật và Bách khoa Quái vật (Bestiary).
 public sealed partial class MainMenuController
 {
+    // ======================== Hằng số & Dữ liệu Hướng dẫn ========================
     private const int GuideWidth = 1530;
     private const int GuideHeight = 900;
     private static readonly string[] GuideTabs = { "Tổng quan", "Điều khiển", "Nhân vật", "Quái vật" };
     private static readonly string[] EnemyKeys = { "all", "normal", "bow", "elite", "boss" };
     private static readonly string[] EnemyLabels = { "Tất cả", "Lính thường", "Cung thủ", "Tinh nhuệ", "Boss" };
+    // NOTE: Danh sách mặc định các nhánh và quái đã mở khóa sẵn để hiển thị trong bản xem trước Hướng dẫn.
     private static readonly HashSet<string> PreviewBranches = new() { "shotgun", "dao", "fire" };
     private static readonly HashSet<string> PreviewEnemies = new() { "normal-brown", "normal-green", "bow-snow" };
 
@@ -36,6 +40,8 @@ public sealed partial class MainMenuController
     private int enemyFilter;
     private bool pausePreview;
 
+    // ======================== Điều hướng Tab Hướng dẫn ========================
+    // Mở cửa sổ Hướng dẫn và đặt lại bộ lọc mặc định.
     private void OpenGuide()
     {
         pausePreview = false;
@@ -43,6 +49,7 @@ public sealed partial class MainMenuController
         ShowGuide(0);
     }
 
+    // Dựng khung cửa sổ Hướng dẫn theo chỉ số tab đang chọn và focus vào nút tab đó.
     private void ShowGuide(int tab)
     {
         OpenWindow("Hướng dẫn", GuideWidth, GuideHeight);
@@ -63,6 +70,8 @@ public sealed partial class MainMenuController
         }
     }
 
+    // ======================== Tab Tổng quan & Điều khiển ========================
+    // Dựng trang cuộn giới thiệu lối chơi, mục tiêu sinh tồn và thẻ thông tin 4 bản đồ.
     private void BuildOverview()
     {
         var page = ScrollPage(guideBody, 880);
@@ -102,6 +111,7 @@ public sealed partial class MainMenuController
         Label(parent, body, 18, x + 65, y + 35, 642, 27, Muted);
     }
 
+    // Dựng sơ đồ phím WASD/QER, bảng tương tác chuột và khu vực thử nút Tạm dừng.
     private void BuildControls()
     {
         const int right = 748;
@@ -167,6 +177,7 @@ public sealed partial class MainMenuController
         resumeButton.interactable = pausePreview;
     }
 
+    // Tạo vùng cuộn dọc có RectMask2D và thanh cuộn tùy biến khớp phong cách UI.
     private RectTransform ScrollPage(Transform parent, float length)
     {
         var scrollRect = Rect("Vùng cuộn", parent, 0, 0, 1470, 650);
@@ -194,6 +205,8 @@ public sealed partial class MainMenuController
         return page;
     }
 
+    // ======================== Tab Nhân vật & Quái vật (Bestiary) ========================
+    // Dựng danh sách nhân vật khởi đầu, 3 hệ nghề cùng các nhánh tiến hóa và khung chi tiết.
     private void BuildCharacters()
     {
         CollectionBase();
@@ -215,6 +228,7 @@ public sealed partial class MainMenuController
         ShowEntry(catalog.starter, false, false);
     }
 
+    // Dựng bộ lọc loại quái và lưới thẻ Bestiary; tự động hiển thị thẻ đầu tiên hợp lệ.
     private void BuildBestiary()
     {
         CollectionBase();
@@ -269,14 +283,17 @@ public sealed partial class MainMenuController
         AttachButton(background, () => ShowEntry(entry, monster, locked), Color.white);
     }
 
+    // Hiển thị chân dung từ spritesheet 4 frame và tô đen nếu mục đó đang bị khóa.
     private RawImage Portrait(Transform parent, Entry entry, float x, float y, float size, bool locked)
     {
         var image = Picture(parent, "Sprite " + entry.sprite, "Portraits/" + entry.sprite, x, y, size, size);
+        // NOTE: Spritesheet chân dung xếp 4 frame theo chiều ngang nên đặt uvRect rộng 0.25 để chỉ cắt đúng frame đầu.
         image.uvRect = new UnityEngine.Rect(0, 0, .25f, 1);
         if (locked) image.color = Color.black;
         return image;
     }
 
+    // Xóa khung chi tiết cũ và dựng lại toàn bộ thông số, vũ khí hoặc cách đối phó cho mục đang chọn.
     private void ShowEntry(Entry entry, bool monster, bool locked)
     {
         foreach (Transform child in detail)
@@ -334,6 +351,7 @@ public sealed partial class MainMenuController
         Box(root, "Ổ khóa", x, y + 9, 19, 13, Gold);
     }
 
+    // Chạy hoạt ảnh idle 4 frame/giây cho chân dung đang xem trong khung chi tiết bằng cách dịch chuyển uvRect.
     private void AnimatePortrait()
     {
         if (idlePortrait == null) return;

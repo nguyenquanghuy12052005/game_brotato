@@ -1,16 +1,26 @@
 using System;
 using UnityEngine;
 
+// Dữ liệu cấu hình thông số cho một wave (thời lượng, giới hạn quái sống, HP, tốc độ sinh và phần thưởng).
+// Dùng trực tiếp trong mảng waves của WaveManager hoặc làm dữ liệu chuyển đổi từ MapSpawnPhase.
 [Serializable]
 public class WaveSettings
 {
+    // Thời lượng kéo dài của wave (giây).
     [Min(1f)] public float duration = 30f;
+    // Số lượng quái tối đa được phép sống đồng thời trên bản đồ.
     [Min(1)] public int maxEnemiesAlive = 10;
+    // Lượng HP cơ bản của quái trong wave này.
     [Min(1)] public int enemyHealth = 10;
+    // Khoảng thời gian giữa các lần sinh quái (giây).
     [Min(0.05f)] public float spawnInterval = 1.5f;
+    // Tốc độ di chuyển của quái trong wave này.
     [Min(0.1f)] public float enemySpeed = 2f;
+    // Sát thương quái gây ra (-1 để dùng giá trị mặc định của prefab).
     [Min(-1)] public int enemyDamage = -1;
+    // Số lượng quái sinh ra trong mỗi lượt gọi spawn.
     [Min(1)] public int spawnBatch = 1;
+    // Lượng EXP rơi ra khi hạ quái (-1 để dùng giá trị mặc định của prefab).
     [Min(-1)] public int experienceReward = -1;
 
     public WaveSettings(float seconds, int count, int health, float interval, float speed)
@@ -23,22 +33,36 @@ public class WaveSettings
     }
 }
 
+// Điều phối tiến trình wave hoặc các phase theo bản đồ, điều khiển sinh quái, trận Boss, minigame và lưu checkpoint.
+// Gắn lên object quản lý gameplay trong scene (cùng GameManager, EnemySpawner và MapManager).
 public class WaveManager : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Tham chiếu hệ thống")]
+    [Tooltip("Quản lý trạng thái trận đấu (đang chơi, hoàn thành wave, kết thúc lượt).")]
     [SerializeField] private GameManager gameManager;
+    [Tooltip("Bộ sinh quái và boss cho từng wave hoặc phase.")]
     [SerializeField] private EnemySpawner enemySpawner;
+    [Tooltip("Quản lý danh sách bản đồ và chuyển tiếp giữa các vùng.")]
     [SerializeField] private MapManager mapManager;
+    [Header("Cấu hình Wave & Chế độ Map")]
+    [Tooltip("Thời gian nghỉ giữa các wave (giây, chạy theo unscaledDeltaTime).")]
     [SerializeField, Min(0.1f)] private float intermissionDuration = 2f;
+    [Tooltip("Bật để chạy theo các phase và boss riêng của từng bản đồ thay vì mảng waves cố định.")]
     [SerializeField] private bool useMapPhases;
+    [Tooltip("Bật để kích hoạt cơ chế Boss thực chiến, địa hình, nhặt vàng/chìa, minigame và lưu checkpoint.")]
     [SerializeField] private bool usePlayableBosses;
 
     // Mỗi wave = một loại quái MỚI xuất hiện thêm. Wave sau giữ loại của wave trước.
     // Hiện mới có lính thường nên mỗi map chỉ 1 wave. Có cung thủ thì thêm wave thứ 2,
     // có tinh nhuệ thì thêm wave thứ 3, có trùm thì thêm wave cuối.
+    [Tooltip("Danh sách cấu hình các wave khi tắt chế độ Map Phases.")]
     [SerializeField] private WaveSettings[] waves =
     {
         new WaveSettings(30f, 10, 10, 1.5f, 2f)
     };
+
+    // ======================== Trạng thái Runtime ========================
 
     public float RemainingTime { get; private set; }
     public float IntermissionRemaining { get; private set; }
@@ -82,11 +106,14 @@ public class WaveManager : MonoBehaviour
         }
     }
 
+    // ======================== Unity Lifecycle ========================
+    // Khởi tạo đồng hồ đếm ngược cho wave hoặc phase đầu tiên.
     private void Awake()
     {
         RemainingTime = Mathf.Max(1f, useMapPhases ? CurrentMapPhaseDuration() : CurrentSettings.duration);
     }
 
+    // Khởi tạo bản đồ, gắn các hệ thống phụ (địa hình, nhặt vật phẩm, minigame, nhạc nền) khi bật playable bosses và tải checkpoint.
     private void Start()
     {
         if (gameManager == null || enemySpawner == null)
@@ -117,8 +144,11 @@ public class WaveManager : MonoBehaviour
         if (usePlayableBosses && mapManager != null) StartCoroutine(LoadRunCheckpoint());
     }
 
+    // ======================== Lưu & Khôi phục Checkpoint ========================
+    // Khôi phục tiến độ từ điểm lưu ở đầu bản đồ (nếu người chơi chọn Chơi tiếp) hoặc ghi checkpoint mới.
     private System.Collections.IEnumerator LoadRunCheckpoint()
     {
+        // NOTE: Chờ 1 frame sau Start để CharacterProgressionTest kịp khởi tạo trước khi khôi phục hoặc đọc tiến độ.
         yield return null;
         runProgress = FindFirstObjectByType<CharacterProgressionTest>();
         if (runProgress == null || pickups == null) yield break;
@@ -167,8 +197,10 @@ public class WaveManager : MonoBehaviour
         BalancingRunSave.Finish(CaptureRun(mapManager.CurrentMap), victory ? "Chiến thắng" : "Thất bại");
     }
 
+    // Cập nhật phím tắt test (N/M), thời gian nghỉ giữa wave, trạng thái trận Boss hoặc đồng hồ kết thúc wave/phase.
     private void Update()
     {
+        // NOTE: Khi mở minigame hoặc game đang pause bởi UI (Time.timeScale <= 0) trong lúc IsPlaying thì tạm dừng đếm thời gian wave/boss.
         if (gameManager == null || gameManager.MinigameOpen || (runMusic != null && gameManager.IsPlaying && Time.timeScale <= 0f)) return;
 
         // Phím tắt để thử nhanh, không ảnh hưởng lúc chơi bình thường.
@@ -248,6 +280,8 @@ public class WaveManager : MonoBehaviour
         else gameManager.CompleteWave();
     }
 
+    // ======================== Điều phối Map Phase & Boss ========================
+    // Lấy thời lượng của phase hiện tại trong MapSettings (fallback về CurrentSettings nếu chưa có phase).
     private float CurrentMapPhaseDuration()
     {
         MapSettings map = mapManager != null ? mapManager.CurrentSettings : null;
@@ -256,6 +290,7 @@ public class WaveManager : MonoBehaviour
             : CurrentSettings.duration;
     }
 
+    // Đọc thông số phase hiện tại từ MapSettings để cấu hình EnemySpawner và đặt lại bộ đếm thời gian.
     private void ConfigureMapPhase()
     {
         MapSettings map = mapManager != null ? mapManager.CurrentSettings : null;
@@ -283,6 +318,7 @@ public class WaveManager : MonoBehaviour
                   $"duration={phase.duration:0}s cap={phase.maxEnemiesAlive} interval={phase.spawnInterval:0.##}s.", this);
     }
 
+    // Chuyển sang phase farm tiếp theo, vào trận Boss của map, hoặc kết thúc/chuyển sang map kế.
     private void AdvanceMapPhase()
     {
         MapSettings map = mapManager != null ? mapManager.CurrentSettings : null;
@@ -357,6 +393,7 @@ public class WaveManager : MonoBehaviour
     }
 #endif
 
+    // Bắt đầu trận Boss của bản đồ, thiết lập quái hỗ trợ đi kèm và đăng ký sự kiện khi Boss bị hạ.
     private void BeginBossPhase(MapSettings map)
     {
         LogPhaseTelemetry(map);
@@ -397,6 +434,7 @@ public class WaveManager : MonoBehaviour
         Debug.LogWarning($"[MapFlow] BLOCKED: boss combat lifecycle is not implemented for {map.biomeName}.", this);
     }
 
+    // Xử lý khi Boss bị hạ: dừng sinh quái hỗ trợ, phát nhạc qua màn và rơi sao tại vị trí Boss.
     private void OnBossDefeated(EnemyHealth boss)
     {
         bossDefeated = true;
@@ -405,6 +443,7 @@ public class WaveManager : MonoBehaviour
         pickups?.DropBossStar(boss.transform.position);
     }
 
+    // Hủy đăng ký sự kiện và dọn sạch đối tượng Boss cũ trước khi chuyển map hoặc nhảy test.
     private void ClearBossEncounter()
     {
         if (activeBoss != null) activeBoss.Died -= OnBossDefeated;
@@ -418,6 +457,8 @@ public class WaveManager : MonoBehaviour
         bossEncounter = null;
     }
 
+    // ======================== Điều phối Wave & Telemetry ========================
+    // Ghi log thông số (số lần spawn, tiêu diệt, cấp độ, HP) vào Console để phục vụ cân bằng game.
     private void LogPhaseTelemetry(MapSettings map)
     {
         BalancingRunExperience progression = UnityEngine.Object.FindFirstObjectByType<BalancingRunExperience>();
@@ -451,6 +492,7 @@ public class WaveManager : MonoBehaviour
         if (mapManager != null) mapManager.StopMusic();
     }
 
+    // Chuyển sang wave kế tiếp (hoặc qua map mới nếu hết wave cuối) ở chế độ wave truyền thống.
     private void AdvanceWave()
     {
         if (gameManager.State != GameManager.GameState.WaveComplete) return;

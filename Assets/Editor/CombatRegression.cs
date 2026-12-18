@@ -6,16 +6,26 @@ using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
+// Bộ regression test tự động trong Play Mode cho vòng lặp chiến đấu cơ bản (Camera, Bullet collider, HP, Wave/Map, Restart).
+// Ghi log kết quả vào Temp/CombatRegression.txt và không lưu thay đổi vào scene.
 // Editor-only smoke tests: transient Play Mode changes never save into the scene.
 [InitializeOnLoad]
 public static class CombatRegression
 {
+    // ========================
+    // Trạng thái Test Runner
+    // ========================
     private const string Pending = "Brotato.CombatRegression";
     private static IEnumerator routine;
     private static readonly List<string> results = new List<string>();
     private static double deadline;
     private static bool runtimeError;
 
+    // ========================
+    // Khởi tạo và Điều phối Chạy Test
+    // ========================
+
+    // Tự động kích hoạt chuỗi test ngay khi Play Mode vừa mở nếu được gọi từ menu Run Combat Regression.
     static CombatRegression()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -33,6 +43,7 @@ public static class CombatRegression
         };
     }
 
+    // Điểm vào từ menu Tools/Brotato/Run Combat Regression để bật Play Mode và chạy kiểm thử.
     [MenuItem("Tools/Brotato/Run Combat Regression")]
     public static void Start()
     {
@@ -41,6 +52,7 @@ public static class CombatRegression
         EditorApplication.isPlaying = true;
     }
 
+    // Bắt mọi Error/Exception/Assert phát sinh trong Play Mode để đánh trượt bài regression.
     private static void TrackErrors(string message, string trace, LogType type)
     {
         if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
@@ -50,6 +62,7 @@ public static class CombatRegression
         }
     }
 
+    // Tiến hành từng bước coroutine kiểm thử mỗi frame Editor update và kiểm tra timeout 60s.
     private static void Tick()
     {
         try
@@ -61,6 +74,7 @@ public static class CombatRegression
         catch (Exception error) { Finish(error); }
     }
 
+    // Dọn listener, ghi kết quả ra Temp/CombatRegression.txt và tắt Play Mode.
     private static void Finish(Exception error)
     {
         EditorApplication.update -= Tick;
@@ -73,28 +87,41 @@ public static class CombatRegression
         EditorApplication.isPlaying = false;
     }
 
+    // ========================
+    // Helpers
+    // ========================
+
+    // Khẳng định điều kiện kiểm thử; nếu sai sẽ ném Exception để dừng và báo FAIL.
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
         results.Add("PASS: " + message);
     }
 
+    // Gán field private qua reflection để ép trạng thái test mà không sửa API runtime.
     private static void Set(object target, string field, object value)
     {
         target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
     }
 
+    // Gọi hàm private qua reflection để kiểm chứng trực tiếp callback hoặc luồng nội bộ.
     private static void Call(object target, string method, params object[] args)
     {
         target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, args);
     }
 
+    // Chờ theo thời gian thực của Editor (không bị ảnh hưởng khi Time.timeScale = 0).
     private static IEnumerator Wait(float seconds)
     {
         double end = EditorApplication.timeSinceStartup + seconds;
         while (EditorApplication.timeSinceStartup < end) yield return null;
     }
 
+    // ========================
+    // Kịch bản Kiểm thử Chính
+    // ========================
+
+    // Thực thi tuần tự các kiểm tra: scene refs, CameraFollow, collider đạn, 4 vòng wave/map, Victory/GameOver và RestartRound.
     private static IEnumerator Run()
     {
         var wait = Wait(0.5f);

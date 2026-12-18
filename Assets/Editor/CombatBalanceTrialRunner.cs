@@ -11,10 +11,15 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
+// Công cụ Editor chạy các kịch bản đo cân bằng chiến đấu (DPS, TTK, kỹ năng Q/E/R và sống sót) trong CombatBalanceTest.unity.
+// Kết quả được xuất ra file CSV trong docs/balancing/evidence/; không lưu thay đổi Play Mode vào scene.
 // Editor-only measurement in the copied scene. Nothing is saved from Play Mode.
 [InitializeOnLoad]
 public static class CombatBalanceTrialRunner
 {
+    // ========================
+    // Khóa SessionState và Trạng thái Đo
+    // ========================
     private const string PendingKey = "Brotato.CombatBalance.Pending";
     private const string ModeKey = "Brotato.CombatBalance.Mode";
     private const string LightOnlyKey = "Brotato.CombatBalance.LightOnly";
@@ -63,6 +68,11 @@ public static class CombatBalanceTrialRunner
     private static int areaDamage;
     private static int groupHitEvents;
 
+    // ========================
+    // Khởi tạo và Menu Đo Balance
+    // ========================
+
+    // Đăng ký callback lắng nghe khi Unity vào Play Mode để tự động bắt đầu bài đo đã chọn.
     static CombatBalanceTrialRunner()
     {
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -173,6 +183,7 @@ public static class CombatBalanceTrialRunner
         branch: "Light", levels: "50", targetHp: 100, useIntermediate: true,
         multiTargetSizes: "5,8", repeatMultiTarget: true);
 
+    // Lưu cấu hình bộ lọc bài đo vào SessionState rồi bật Play Mode để chạy đo tự động.
     private static void Begin(bool useProposed, bool onlyLight, bool onlyMelee, bool onlyRanged, bool onlySkills,
         bool onlyUltimate = false, bool onlyTurret = false, bool onlyOtherUltimates = false, string branch = "",
         bool onlyMoving = false, string levels = "", int targetHp = 0, bool useIntermediate = false,
@@ -200,6 +211,7 @@ public static class CombatBalanceTrialRunner
         EditorApplication.isPlaying = true;
     }
 
+    // Đọc lại tham số từ SessionState khi vào Play Mode, gắn event DamageApplied và khởi chạy coroutine đo phù hợp.
     private static void OnPlayModeChanged(PlayModeStateChange state)
     {
         if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(PendingKey, false)) return;
@@ -242,6 +254,7 @@ public static class CombatBalanceTrialRunner
         EditorApplication.update += Tick;
     }
 
+    // Áp dụng HP và tốc độ cơ bản đề xuất (Gun 100, Melee 110, Mage 90) trước khi đo nhánh nhân vật.
     private static void ApplyProposedBaseHealthAndSpeed()
     {
         var progression = Object.FindFirstObjectByType<CharacterProgressionTest>();
@@ -262,6 +275,11 @@ public static class CombatBalanceTrialRunner
         Call(progression, "RefreshLevelStats");
     }
 
+    // ========================
+    // Vòng lặp Coroutine và Thu thập Sát thương
+    // ========================
+
+    // Ghi nhận sát thương, số hit và crit khi mục tiêu hoặc nhóm mục tiêu đang theo dõi trúng đòn.
     private static void OnDamage(EnemyHealth enemy, int amount, bool critical)
     {
         if (watchedGroup != null && watchedGroup.Contains(enemy))
@@ -278,6 +296,7 @@ public static class CombatBalanceTrialRunner
         lastHit = Time.time;
     }
 
+    // Thực thi từng bước coroutine đo trên EditorApplication.update và kiểm tra giới hạn timeout 900s.
     private static void Tick()
     {
         try
@@ -289,6 +308,7 @@ public static class CombatBalanceTrialRunner
         catch (Exception error) { Finish(error); }
     }
 
+    // Hủy đăng ký event, ghi toàn bộ dòng CSV ra đĩa và thoát Play Mode khi đo xong hoặc gặp lỗi.
     private static void Finish(Exception error)
     {
         EditorApplication.update -= Tick;
@@ -307,6 +327,11 @@ public static class CombatBalanceTrialRunner
         EditorApplication.isPlaying = false;
     }
 
+    // ========================
+    // Kịch bản Đo Cơ bản, Kỹ năng và Sống sót
+    // ========================
+
+    // Đo đòn đánh cơ bản cho từng nhánh nhân vật qua các mốc Level, target HP và trạng thái đứng yên/di chuyển.
     private static IEnumerator Run()
     {
         // Gun's unselected pistol at level 1, then every selectable branch.
@@ -366,6 +391,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Đo hiệu quả từng kỹ năng Q/E/R trên đơn mục tiêu hoặc nhóm mục tiêu (3/5/8 quái) ở các mốc Level 15/28/40/50.
     private static IEnumerator RunSkills()
     {
         var builds = new (int path, int branch, string name)[]
@@ -446,6 +472,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Đo khả năng sống sót trong 10 giây của các nhánh đại diện (SMG, QiSwordsman, Light) khi bị nhóm quái áp sát.
     private static IEnumerator RunSurvival()
     {
         var builds = new (int path, int branch, string name)[]
@@ -484,6 +511,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Thiết lập vòng quái bao quanh nhân vật ở bán kính 4.5 và đo lượng HP mất/sát thương gây ra trong cửa sổ 10s.
     private static IEnumerator MeasureSurvival(CharacterProgressionTest progression, MageExperience experience,
         GunSkillTestArena gun, MeleeController melee, MageCombat mage, int path, int branch, string build,
         int level, int groupSize)
@@ -603,6 +631,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Chạy MeasureSkill lần lượt qua từng kích thước nhóm mục tiêu có trong groupSizes.
     private static IEnumerator MeasureSkillGroups(CharacterProgressionTest progression, MageExperience experience,
         int path, string branch, int level, int slot, int targetHp, bool moving, int trial)
     {
@@ -614,6 +643,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Reset cooldown/trạng thái nhân vật, đặt cụm quái trước mặt rồi kích hoạt TryCast(slot) và đo sát thương/hiệu ứng.
     private static IEnumerator MeasureSkill(CharacterProgressionTest progression, MageExperience experience,
         int path, string branch, int level, int slot, int targetHp, bool moving, int trial, int groupSize)
     {
@@ -784,6 +814,7 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // Tăng cấp từ từ tới targetLevel và tự động chọn đúng hệ/nhánh mục tiêu mỗi khi bảng nâng cấp mở ra.
     private static void AdvanceToLevel(CharacterProgressionTest progression, MageExperience experience,
         int path, int branch, int targetLevel)
     {
@@ -811,6 +842,7 @@ public static class CombatBalanceTrialRunner
         if (experience.Level != targetLevel) throw new Exception("Wrong level " + experience.Level + " / " + targetLevel);
     }
 
+    // Tạm tắt auto-fire và component combat của cả 3 hệ để reset môi trường sạch giữa các lần đo.
     private static void DisableCombat(CharacterProgressionTest progression)
     {
         var gun = (GunSkillTestArena)Get(progression, "gun");
@@ -821,6 +853,7 @@ public static class CombatBalanceTrialRunner
         mage.enabled = false;
     }
 
+    // Đo DPS và thời gian tiêu diệt (TTK) của đòn đánh cơ bản lên một quái đơn lẻ trong thời gian giới hạn.
     private static IEnumerator Measure(CharacterProgressionTest progression, MageExperience experience,
         int path, string branch, int level, int targetHp, bool moving, int trial)
     {
@@ -915,6 +948,11 @@ public static class CombatBalanceTrialRunner
         }
     }
 
+    // ========================
+    // Helpers
+    // ========================
+
+    // Tạo đường dẫn file CSV đầu ra phản ánh đúng chế độ đo và các bộ lọc đang bật.
     private static string OutputPath() => "docs/balancing/evidence/CombatBalance_" +
         (intermediate ? "C" : proposed ? "proposed" : "baseline") +
         (string.IsNullOrEmpty(branchFilter) ? "" : "_focused_" + branchFilter) +
@@ -925,11 +963,14 @@ public static class CombatBalanceTrialRunner
         (survivalOnly ? "_survival_representatives" : skillsOnly ? otherUltimatesOnly ? "_gun_other_ultimates" : turretOnly ? "_gun_turret_cooldown" : ultimateOnly ? "_gun_r_cooldown" : meleeOnly ? "_melee_skills" : rangedOnly ? "_ranged_skills" : "_skills" : lightOnly ? "_light" : meleeOnly ? "_melee" : rangedOnly ? "_ranged" : "") +
         (repeatMultiTarget ? "_repeat" : "") + ".csv";
 
+    // Kiểm tra level hiện tại có nằm trong bộ lọc levelFilter hay không.
     private static bool MatchesLevel(int level) => string.IsNullOrEmpty(levelFilter) ||
         Array.IndexOf(levelFilter.Split(','), level.ToString()) >= 0;
 
+    // Trả về nhãn cấu hình ("C", "proposed" hoặc "baseline") cho cột đầu tiên trong CSV.
     private static string ConfigLabel() => intermediate ? "C" : proposed ? "proposed" : "baseline";
 
+    // Phân tích chuỗi danh sách kích thước nhóm (giới hạn 3..8 quái) từ cấu hình SessionState.
     private static int[] ParseGroupSizes(string value)
     {
         var parsed = new List<int>();
@@ -938,6 +979,7 @@ public static class CombatBalanceTrialRunner
         return parsed.Count == 0 ? new[] { 3 } : parsed.ToArray();
     }
 
+    // Kiểm tra xem trong nhóm count mục tiêu còn ít nhất một quái sống hay không.
     private static bool HasLivingTarget(EnemyHealth[] targets, int count)
     {
         for (int index = 0; index < count; index++)
@@ -945,6 +987,7 @@ public static class CombatBalanceTrialRunner
         return false;
     }
 
+    // Đọc giá trị property bất kỳ (kể cả non-public) bằng reflection để tách biệt code test khỏi runtime.
     private static object Property(object target, string name) =>
         target.GetType().GetProperty(name, InstanceFields)?.GetValue(target)
         ?? throw new MissingMemberException(target.GetType().Name, name);

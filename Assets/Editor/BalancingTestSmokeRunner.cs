@@ -5,8 +5,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+// Bộ smoke test Editor cho scene BalancingTest: kiểm tra EXP curve, tăng chỉ số theo cấp, tương thích Melee,
+// luồng chuyển 4 map/Boss support, restart round và độ chính xác timer thực tế theo từng pha.
 public static class BalancingTestSmokeRunner
 {
+    // ========================
+    // Hằng số và Trạng thái Runtime
+    // ========================
     // Mirrors the explicit TASK-04 curve; runtime remains the source that applies it.
     private const int FirstLevelXp = 10;
     private const int XpIncreasePerLevel = 5;
@@ -43,6 +48,11 @@ public static class BalancingTestSmokeRunner
     private static WeaponAim[] timedAllWeapons;
     private static bool[] timedAllWeaponsWereEnabled;
 
+    // ========================
+    // Khởi tạo và Lắng nghe Play Mode
+    // ========================
+
+    // Tự động kích hoạt các bài smoke test dài hơi ngay khi Unity chuyển vào Play Mode hoặc dọn cờ khi thoát.
     static BalancingTestSmokeRunner()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -77,6 +87,11 @@ public static class BalancingTestSmokeRunner
         };
     }
 
+    // ========================
+    // Smoke Test EXP, Chỉ số và Tương thích
+    // ========================
+
+    // Kiểm tra thưởng EXP khi hạ quái chỉ cộng đúng 1 lần và kiểm chứng curve lên cấp L4/15/28/40/50.
     [MenuItem("Tools/Brotato/Run Balancing Test XP Smoke (Play Mode)")]
     private static void RunXpSmoke()
     {
@@ -146,6 +161,7 @@ public static class BalancingTestSmokeRunner
             Debug.LogError($"[XP Smoke] FAIL: singleAward={singleAward}, overflow={overflow}, milestones={milestones}, cap={capReached}.");
     }
 
+    // Đẩy Level lên 4 và kiểm tra MaxHP, tốc độ di chuyển cùng sát thương đạn thật bắn trúng mục tiêu.
     [MenuItem("Tools/Brotato/Run Balancing Test Stat Growth Smoke (Play Mode)")]
     private static void RunStatGrowthSmoke()
     {
@@ -225,6 +241,7 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError(message);
     }
 
+    // Chạy ở Edit Mode để kiểm chứng MeleeController có thể nhận cả prefab chuẩn lẫn target không có Rigidbody2D.
     [MenuItem("Tools/Brotato/Run Melee Live Enemy Compatibility Smoke")]
     private static void RunMeleeLiveEnemyCompatibilitySmoke()
     {
@@ -298,6 +315,7 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError($"[Melee Live Enemy Compatibility] FAIL: {details}");
     }
 
+    // Kiểm tra ở Edit Mode việc bind lại Player mới cho GameManager và EnemySpawner không làm rò rỉ tham chiếu cũ.
     [MenuItem("Tools/Brotato/Run Live Player Rebind Smoke")]
     private static void RunLivePlayerRebindSmoke()
     {
@@ -372,6 +390,11 @@ public static class BalancingTestSmokeRunner
         }
     }
 
+    // ========================
+    // Smoke Test Luồng Map, Dữ liệu Map và Restart
+    // ========================
+
+    // Ép chuyển nhanh qua 3 pha Forest -> Moon -> Moon Boss để xác nhận giữ Level/EXP và Boss không tự thắng.
     [MenuItem("Tools/Brotato/Run Balancing Test Map Flow Smoke (Play Mode)")]
     private static void RunMapFlowSmoke()
     {
@@ -415,6 +438,7 @@ public static class BalancingTestSmokeRunner
             Debug.LogError($"[Map Flow Smoke] FAIL: forest={movedPastForest}, progression={progressionPersisted}, bossWait={bossWaitsForKill}.");
     }
 
+    // Tăng chỉ số trước khi gọi RestartRound và đăng ký callback kiểm tra scene nạp lại sạch sẽ.
     [MenuItem("Tools/Brotato/Run Balancing Test Restart Smoke (Play Mode)")]
     private static void RunRestartSmoke()
     {
@@ -457,6 +481,7 @@ public static class BalancingTestSmokeRunner
             ?.Invoke(game, null);
     }
 
+    // Đối chiếu toàn bộ thông số 4 map × 3 pha đã serialize trong BalancingTest với bảng thiết kế chuẩn.
     [MenuItem("Tools/Brotato/Run Balancing Test Map Data Smoke (Play Mode)")]
     private static void RunMapDataSmoke()
     {
@@ -516,6 +541,7 @@ public static class BalancingTestSmokeRunner
             Debug.LogError("[Map Data Smoke] FAIL: serialized map phase configuration differs from the requested design.");
     }
 
+    // Xác minh sau khi load lại BalancingTest thì map, phase, level, EXP, HP, speed và damage quay về trạng thái đầu.
     private static void VerifyRestartedScene(Scene scene, LoadSceneMode mode)
     {
         if (!verifyRestart || scene.name != "BalancingTest") return;
@@ -544,6 +570,11 @@ public static class BalancingTestSmokeRunner
         };
     }
 
+    // ========================
+    // Smoke Test Timer Thực tế và Boss Support
+    // ========================
+
+    // Đo thời gian thực tế 3 pha farm ở Forest (mỗi pha ~40s) cho tới khi chuyển sang map Moon.
     [MenuItem("Tools/Brotato/Run Balancing Test Timed Forest Smoke (Play Mode)")]
     private static void RunTimedForestSmoke()
     {
@@ -586,6 +617,7 @@ public static class BalancingTestSmokeRunner
         Debug.Log("[Timed Farm Smoke] Started: quan sát timer Play Mode thật trong ba pha Forest; Player tạm miễn sát thương để không kết thúc lượt sớm.");
     }
 
+    // Kiểm tra pha Boss Moon spawn quái hỗ trợ đúng chỉ số và dừng spawn sau khi hết cửa sổ mục tiêu.
     [MenuItem("Tools/Brotato/Run Balancing Test Boss Support Smoke (Play Mode)")]
     private static void RunBossSupportSmoke()
     {
@@ -603,6 +635,7 @@ public static class BalancingTestSmokeRunner
         StartBossSupportSmoke();
     }
 
+    // Rút ngắn cửa sổ Boss Moon trong bộ nhớ xuống 3s để đo spawn support nhanh mà không sửa asset scene.
     private static void StartBossSupportSmoke()
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
@@ -656,6 +689,7 @@ public static class BalancingTestSmokeRunner
         Debug.Log("[Boss Support Smoke] Started: Boss Moon 3s runtime-only target; thông số scene giữ 45s.");
     }
 
+    // Theo dõi từng frame cho tới 1s sau khi hết timer Boss để xác nhận support cap và ngừng spawn.
     private static void TickBossSupportSmoke()
     {
         if (!bossSupportSmokeActive) return;
@@ -713,6 +747,7 @@ public static class BalancingTestSmokeRunner
             FinishBossSupportSmoke("FAIL: boss support smoke did not reach target-window end.", false);
     }
 
+    // Dọn listener và khôi phục sát thương Player khi bài test Boss support kết thúc.
     private static void FinishBossSupportSmoke(string message, bool passed)
     {
         bossSupportSmokeActive = false;
@@ -724,6 +759,7 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError("[Boss Support Smoke] " + message);
     }
 
+    // Ghi nhận thời gian trôi qua từng pha của Forest trên mỗi frame Editor update.
     private static void TickTimedForestSmoke()
     {
         if (!timedFarmActive) return;
@@ -765,6 +801,7 @@ public static class BalancingTestSmokeRunner
             FinishTimedForestSmoke("FAIL: timed out before Forest moved to Moon.", false);
     }
 
+    // Dọn listener và bật lại sát thương Player khi kết thúc bài test timer Forest.
     private static void FinishTimedForestSmoke(string message, bool passed)
     {
         timedFarmActive = false;
@@ -776,6 +813,7 @@ public static class BalancingTestSmokeRunner
         else Debug.LogError("[Timed Farm Smoke] " + message);
     }
 
+    // Đo đủ 12 pha farm của cả 4 map (~8 phút) bằng timer thật, tự động skip các pha Boss trung gian.
     [MenuItem("Tools/Brotato/Run Balancing Test Timed All Maps Smoke (Play Mode)")]
     private static void RunTimedAllMapsSmoke()
     {
@@ -793,6 +831,7 @@ public static class BalancingTestSmokeRunner
         StartTimedAllMapsSmoke();
     }
 
+    // Khóa di chuyển, vũ khí và sát thương Player để cô lập hoàn toàn bài đo timer của 12 pha farm.
     private static void StartTimedAllMapsSmoke()
     {
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().name != "BalancingTest")
@@ -840,6 +879,7 @@ public static class BalancingTestSmokeRunner
         Debug.Log("[Timed All Maps Smoke] Started: quan sát 12 timer farm thật (40s mỗi pha, tổng 8 phút); Player không di chuyển/bắn/chịu damage.");
     }
 
+    // Theo dõi chuyển pha/chuyển map của cả 4 map và tự skip Boss để đi tới pha Boss Tundra cuối cùng.
     private static void TickTimedAllMapsSmoke()
     {
         if (!timedAllMapsActive) return;
@@ -914,6 +954,7 @@ public static class BalancingTestSmokeRunner
             FinishTimedAllMapsSmoke("FAIL: exceeded 10-minute deadline before reaching Tundra Boss.", false);
     }
 
+    // Lưu lại thời lượng đo được của một cặp (map, phase) đúng một lần duy nhất.
     private static void RecordTimedAllMapPhase(int map, int phase, float duration)
     {
         int index = map * 3 + phase;
@@ -924,6 +965,7 @@ public static class BalancingTestSmokeRunner
         Debug.Log($"[Timed All Maps Smoke] Farm timer PASS sample: {biome} phase {phase + 1} elapsed={duration:0.0}s.");
     }
 
+    // Khôi phục trạng thái điều khiển, vũ khí, sát thương cho Player và in kết quả tổng kết 12 pha.
     private static void FinishTimedAllMapsSmoke(string message, bool passed)
     {
         timedAllMapsActive = false;

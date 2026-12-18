@@ -2,10 +2,14 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>Thân lửa có sóng chạy từ miệng ra đầu nón, không rung cả tấm ảnh.</summary>
+    // Hiệu ứng luồng lửa hình nón biến dạng lưới theo sóng sin từ miệng Golem ra đầu nón.
+    // Gắn động lên GameObject VFX_Cone; vừa hiển thị vừa kiểm tra va chạm khớp chính xác với sóng lửa đang vẽ.
     public class FireConeVfx : MonoBehaviour
     {
+        [Header("Cấu hình sóng lửa")]
+        [Tooltip("Biên độ gợn sóng dọc theo thân luồng lửa.")]
         [SerializeField, Range(0f, 0.2f)] private float ripple = 0.06f;
+        [Tooltip("Tốc độ cuộn sóng từ miệng ra đầu nón.")]
         [SerializeField, Min(1f)] private float flowSpeed = 18f;
         private const int Columns = 24;
         private const int Rows = 4;
@@ -14,6 +18,7 @@ namespace BalancingTestEnemies
         private Vector3[] vertices;
         private float width, height, duration, elapsed;
 
+        // Khởi tạo lưới động (24x4 ô), ánh xạ UV từ sprite gốc và tạo MeshRenderer.
         public void Setup(Sprite sprite, float lifeTime, Vector3 mouth,
                           Quaternion rotation, float scale)
         {
@@ -59,7 +64,7 @@ namespace BalancingTestEnemies
             renderer.sharedMaterial = material;
         }
 
-        // UV giữ nguyên; chỉ biến dạng lưới. u=0 luôn cố định tại miệng.
+        // Biến dạng vị trí đỉnh lưới theo thời gian; giữ nguyên UV và cố định gốc u=0 tại miệng.
         private void Deform(float time)
         {
             float grow = Mathf.Lerp(0.2f, 1f, Mathf.SmoothStep(0f, 1f, time / 0.1f));
@@ -76,7 +81,7 @@ namespace BalancingTestEnemies
             mesh.RecalculateBounds();
         }
 
-        /// <summary>Vùng nón trong hệ trục của CHÍNH VFX, cùng gợn sóng đang vẽ.</summary>
+        // Kiểm tra một điểm world có nằm trong vùng nón lửa đang uốn sóng hay không.
         public bool ContainsPoint(Vector3 world)
         {
             if (vertices == null || mesh == null || elapsed >= duration) return false;
@@ -84,7 +89,7 @@ namespace BalancingTestEnemies
             float length = vertices[Columns].x;
             if (length <= 0f || local.x <= 0f || local.x > length) return false;
             float u = local.x / length;
-            // Nội suy gợn sóng theo cùng cột mesh thay vì tính lại bằng hướng Player.
+            // NOTE: Nội suy gợn sóng theo chính các cột đỉnh mesh đang vẽ thay vì tính góc thô.
             float column = u * Columns;
             int left = Mathf.Min(Mathf.FloorToInt(column), Columns - 1);
             float blend = column - left;
@@ -93,12 +98,12 @@ namespace BalancingTestEnemies
                 vertices[centerRow + left + 1].y, blend);
             float top = Mathf.Lerp(vertices[Rows * (Columns + 1) + left].y,
                 vertices[Rows * (Columns + 1) + left + 1].y, blend);
-            // ponytail: nón nội tiếp ảnh lửa, không tính pixel alpha; ưu tiên không
-            // gây hit ở vùng trong suốt. Dùng outline/alpha mask nếu đổi artwork.
+            // NOTE: Nón kiểm tra được thu gọn (x0.8) bên trong ảnh lửa để tránh gây hit ở vùng rìa trong suốt.
             float halfWidth = (top - center) * u * 0.8f;
             return Mathf.Abs(local.y - center) <= halfWidth;
         }
 
+        // Cập nhật biến dạng sóng lửa, mờ dần ở 0.15s cuối rồi tự huỷ GameObject.
         private void Update()
         {
             if (mesh == null || material == null) return;
@@ -109,6 +114,7 @@ namespace BalancingTestEnemies
             if (elapsed >= duration) Destroy(gameObject);
         }
 
+        // Giải phóng mesh và material tạo động khi object bị huỷ để tránh rò rỉ bộ nhớ.
         private void OnDestroy()
         {
             if (Application.isPlaying) { Destroy(mesh); Destroy(material); }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Xử lý tương tác địa hình theo từng biome trong BalancingTest: điểm spawn ở hố/nứt trên Moon, dung nham trên Inferno và tuyết trên Tundra.
+// Gắn ở runtime lên object điều phối lượt chơi.
 internal sealed class BalancingTerrain : MonoBehaviour
 {
     private const float LavaTickSeconds = 1f;
@@ -18,6 +20,7 @@ internal sealed class BalancingTerrain : MonoBehaviour
     private float nextLavaTick;
     private int lastMap = -1;
 
+    // Nạp bảng bitmask địa hình từ Resources và thu thập các SpriteRenderer đặc biệt trong cây RobodenMaps.
     internal void Initialize(MapManager mapManager, EnemySpawner enemySpawner, GameManager manager)
     {
         map = mapManager;
@@ -51,6 +54,7 @@ internal sealed class BalancingTerrain : MonoBehaviour
     internal bool HasMapBoss => map != null && map.CurrentSettings?.bossPhase?.bossPrefab != null;
     internal bool HasMoonSpawns => map != null && map.CurrentSettings?.biomeName == "Moon" && moonSpawns.Count > 0;
 
+    // Lấy ngẫu nhiên một vị trí hố dầu hoặc khe nứt trên map Moon làm điểm spawn quái.
     internal bool TryMoonSpawn(out Vector2 point)
     {
         point = default;
@@ -60,12 +64,14 @@ internal sealed class BalancingTerrain : MonoBehaviour
         return true;
     }
 
+    // Kiểm tra vị trí chân người chơi để áp dụng làm chậm trên tuyết (Tundra) hoặc gây sát thương định kỳ trên dung nham (Inferno).
     private void Update()
     {
         if (map == null || !game.IsPlaying || Time.timeScale <= 0f) return;
         PlayerHealth player = spawner.ActivePlayerHealth;
         if (player != affectedPlayer || lastMap != map.CurrentMap)
         {
+            // NOTE: Trả lại tốc độ bình thường khi đổi nhân vật hoặc chuyển map để hiệu ứng tuyết không bị kẹt sang màn khác.
             if (affectedPlayer != null) affectedPlayer.TerrainMoveMultiplier = 1f;
             affectedPlayer = player;
             lastMap = map.CurrentMap;
@@ -83,6 +89,7 @@ internal sealed class BalancingTerrain : MonoBehaviour
         }
     }
 
+    // Kiểm tra một điểm world có nằm trên pixel đặc của các sprite địa hình hay không dựa vào bitmask đã nạp.
     private bool OnTerrain(List<SpriteRenderer> views, Vector2 point)
     {
         foreach (SpriteRenderer view in views)
@@ -90,6 +97,7 @@ internal sealed class BalancingTerrain : MonoBehaviour
             if (!view.bounds.Contains(new Vector3(point.x, point.y, view.bounds.center.z))) continue;
             Sprite sprite = view.sprite;
             if (!masks.TryGetValue(sprite.name, out byte[] mask)) continue;
+            // NOTE: Quy đổi tọa độ world về tọa độ pixel cục bộ (có xét flipX/flipY và pivot) để khớp chính xác hình dáng sprite thay vì dùng box collider thô.
             Vector2 local = view.transform.InverseTransformPoint(point);
             if (view.flipX) local.x = -local.x;
             if (view.flipY) local.y = -local.y;

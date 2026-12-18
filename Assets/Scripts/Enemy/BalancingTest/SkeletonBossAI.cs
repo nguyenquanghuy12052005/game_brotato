@@ -16,8 +16,10 @@ namespace BalancingTestEnemies
     [RequireComponent(typeof(EnemyHealth))]
     [RequireComponent(typeof(Animator))]
     [RequireComponent(typeof(Rigidbody2D))]
+    // Gắn lên prefab Boss Xương khô ở map 2; phối hợp EnemyHealth, Animator, Rigidbody2D và EnemyController.
     public class SkeletonBossAI : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
         [Header("Tầm")]
         [Tooltip("Xa hơn mức này thì mới dùng chiêu lướt/nhảy.")]
         [SerializeField, Min(0.5f)] private float approachRange = 4f;
@@ -27,13 +29,19 @@ namespace BalancingTestEnemies
         [SerializeField, Min(0.5f)] private float roarRadius = 3f;
 
         [Header("Sát thương")]
+        [Tooltip("Sát thương gây ra khi lướt trúng Player.")]
         [SerializeField, Min(1)] private int dashDamage = 20;
+        [Tooltip("Sát thương gây ra khi xoay kiếm trúng Player.")]
         [SerializeField, Min(1)] private int spinDamage = 30;
+        [Tooltip("Sát thương sóng gầm khi Player ở trong bán kính.")]
         [SerializeField, Min(1)] private int roarDamage = 35;
 
         [Header("Hồi chiêu (giây)")]
+        [Tooltip("Thời gian hồi chiêu lướt (giây).")]
         [SerializeField, Min(0.1f)] private float dashCooldown = 8f;
+        [Tooltip("Thời gian hồi chiêu xoay kiếm (giây).")]
         [SerializeField, Min(0.1f)] private float spinCooldown = 10f;
+        [Tooltip("Thời gian hồi chiêu nhảy gầm (giây).")]
         [SerializeField, Min(0.1f)] private float roarCooldown = 14f;
 
         [Header("Chuyển động")]
@@ -43,12 +51,16 @@ namespace BalancingTestEnemies
         [SerializeField, Min(0.05f)] private float dashDuration = 0.25f;
 
         [Header("Hiệu ứng (VFX)")]
+        [Tooltip("Sprite hiệu ứng khi tung chiêu xoay kiếm.")]
         [SerializeField] private Sprite spinVfx;
+        [Tooltip("Sprite hiệu ứng sóng gầm.")]
         [SerializeField] private Sprite roarVfx;
+        [Tooltip("Sprite hiệu ứng khi bắt đầu lướt.")]
         [SerializeField] private Sprite dashVfx;
         [Tooltip("Bao lâu thì tắt hiệu ứng sau khi hiện.")]
         [SerializeField, Min(0.05f)] private float vfxDuration = 0.5f;
 
+        // ======================== Trạng thái Runtime ========================
         private EnemyHealth health;
         private Animator animator;
         private Rigidbody2D body;
@@ -67,8 +79,11 @@ namespace BalancingTestEnemies
         private float nextMelee;
 
         [Header("Chém cận chiến")]
+        [Tooltip("Khoảng cách tối đa để boss dừng lại và chém cận chiến.")]
         [SerializeField, Min(0.5f)] private float meleeRange = 1.4f;
+        [Tooltip("Sát thương mỗi nhát chém cận chiến.")]
         [SerializeField, Min(1)] private int meleeDamage = 25;
+        [Tooltip("Thời gian hồi giữa hai nhát chém cận chiến (giây).")]
         [SerializeField, Min(0.2f)] private float meleeCooldown = 1.6f;
         private static readonly int AttackState = Animator.StringToHash("Attack");
 
@@ -81,6 +96,8 @@ namespace BalancingTestEnemies
 
         private int currentState;
 
+        // ======================== Unity Lifecycle ========================
+        // Khởi tạo component, tìm Player và tắt EnemyMeleeAttack để tránh xung đột animation.
         private void Awake()
         {
             health = GetComponent<EnemyHealth>();
@@ -108,11 +125,13 @@ namespace BalancingTestEnemies
             health.LifeLost += OnLifeLost;
         }
 
+        // Hủy đăng ký sự kiện mất mạng khi object bị phá hủy.
         private void OnDestroy()
         {
             if (health != null) health.LifeLost -= OnLifeLost;
         }
 
+        // Reset toàn bộ cooldown và chuỗi đòn khi boss mất 1 mạng để phase sau đánh ngay.
         private void OnLifeLost(int livesLeft)
         {
             nextDash = 0f;
@@ -122,6 +141,8 @@ namespace BalancingTestEnemies
             basicStreak = 0;
         }
 
+        // ======================== Logic chính (AI & Chiêu thức) ========================
+        // Cập nhật hướng nhìn, chọn chiêu theo khoảng cách, cooldown và chuỗi đòn thường.
         private void Update()
         {
             if (player == null || health == null || health.CurrentHealth <= 0)
@@ -155,6 +176,7 @@ namespace BalancingTestEnemies
 
             // Chọn chiêu. Đòn thường (lướt) phải xuất hiện nhiều nhất, nên dùng
             // 2 lần liền rồi mới nhường 1 lượt cho chiêu phụ đã hồi.
+            // NOTE: Giới hạn tối đa 2 đòn lướt liên tiếp để tránh boss chỉ spam lướt mà bỏ qua chiêu phụ.
             bool spinReady = distance <= spinRadius && Time.time >= nextSpin;
             bool roarReady = Time.time >= nextRoar;
 
@@ -186,6 +208,7 @@ namespace BalancingTestEnemies
             Play(WalkState);
         }
 
+        // Thực hiện đòn chém cận chiến: chờ wind-up 0.35s rồi kiểm tra tầm và gây sát thương.
         private IEnumerator MeleeAttack()
         {
             busy = true;
@@ -197,10 +220,12 @@ namespace BalancingTestEnemies
                 playerHealth.TakeCombatDamage(meleeDamage, transform.position);
             yield return new WaitForSeconds(0.2f);
             busy = false;
+            // NOTE: Đặt currentState về 0 để Update phát lại Idle/Walk thay vì bị kẹt ở state chém.
             currentState = 0;
         }
 
         // ---- Chiêu 1: lướt tới áp sát (đòn thường, dùng nhiều nhất) ----
+        // Lướt thẳng tới hướng Player, gây sát thương nếu chạm và nối tiếp SpinSlash nếu đã vào tầm.
         private IEnumerator Dash()
         {
             busy = true;
@@ -214,9 +239,11 @@ namespace BalancingTestEnemies
 
             while (elapsed < dashDuration)
             {
+                // NOTE: Dùng BalancingMapBoundary.ClampIfBound để boss không lướt xuyên ra ngoài rìa map.
                 body.MovePosition(BalancingMapBoundary.ClampIfBound(body, body.position + direction * (dashSpeed * Time.fixedDeltaTime)));
 
                 // Trúng Player trong lúc lướt thì gây sát thương một lần.
+                // NOTE: Thoát vòng lặp ngay khi trúng để tránh trừ máu nhiều lần trong cùng một cú lướt.
                 if (playerHealth != null &&
                     Vector2.Distance(body.position, player.position) <= 1.3f)
                 {
@@ -241,6 +268,7 @@ namespace BalancingTestEnemies
         }
 
         // ---- Chiêu 2: xoay kiếm vòng tròn ----
+        // Đứng yên gồng 0.45s rồi quét sát thương vòng tròn trong bán kính spinRadius.
         private IEnumerator SpinSlash()
         {
             busy = true;
@@ -264,6 +292,7 @@ namespace BalancingTestEnemies
         }
 
         // ---- Chiêu 3: nhảy tới rồi gầm ----
+        // Nhảy nhích về phía Player trong 0.45s rồi gầm gây sát thương diện rộng.
         private IEnumerator Roar()
         {
             busy = true;
@@ -300,6 +329,8 @@ namespace BalancingTestEnemies
             busy = false;
         }
 
+        // ======================== Helpers ========================
+        // Bật/tắt EnemyController để boss không bị trượt trong lúc đang ra chiêu.
         private void SetMovement(bool on)
         {
             if (movement != null) movement.enabled = on;

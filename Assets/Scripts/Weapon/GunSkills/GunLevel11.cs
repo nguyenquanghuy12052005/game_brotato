@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Standalone prototype for GunSkillTest. Secondary attacks deal damage without generating skill hits.
+// Quản lý 9 kỹ năng Lõi 1 (Lõi đầu / phím Q ở cấp 15) chia theo 3 nhánh Súng: Shotgun, SMG và Rocket.
+// Gắn cùng GameObject với GunSkillTestArena; các đòn phụ từ Lõi 1 gây sát thương trực tiếp mà không tự tích thêm cộng dồn.
 internal sealed class GunLevel11 : MonoBehaviour
 {
+    // Thông tin một loạt bắn dùng để đếm số viên trúng trên từng địch và kích hoạt hiệu ứng theo loạt.
     internal sealed class Volley
     {
         public int Generation;
@@ -15,6 +18,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         public readonly Dictionary<EnemyHealth, int> Hits = new Dictionary<EnemyHealth, int>();
     }
 
+    // Trạng thái tích cộng dồn và debuff Công phá (tăng 25% sát thương nhận vào) trên từng mục tiêu.
     private sealed class TargetState
     {
         public int Charge;
@@ -22,6 +26,8 @@ internal sealed class GunLevel11 : MonoBehaviour
         public float SunderUntil;
         public bool SunderPending;
     }
+
+    // ======================== Trạng thái Runtime & Tham chiếu ========================
 
     private readonly Dictionary<EnemyHealth, TargetState> states = new Dictionary<EnemyHealth, TargetState>();
     private Sprite echoGun;
@@ -48,6 +54,9 @@ internal sealed class GunLevel11 : MonoBehaviour
     private int generation;
     private bool inBossMode;
 
+    // ======================== Thiết lập & Điều phối Kỹ năng Lõi 1 ========================
+
+    // Khởi tạo tham chiếu vũ khí, người chơi, danh sách mục tiêu và tài nguyên sprite/material.
     internal void Setup(GunSkillWeapon owner, Transform playerRoot, Transform effects,
         EnemyHealth[] arenaTargets, GunNewSkillArt importedArt, Sprite echoGunSprite)
     {
@@ -62,6 +71,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         visuals.SetParent(effects.parent, false);
     }
 
+    // Cập nhật nhánh, ô kỹ năng, cấp nâng cấp đang chọn; tự reset hiệu ứng khi cấu hình thay đổi.
     internal void Select(GunBranch mode, int selection, Vector3Int upgradeRanks, bool bossMode)
     {
         if (branch != mode || slot != selection || ranks != upgradeRanks || inBossMode != bossMode) ResetEffects();
@@ -71,6 +81,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         inBossMode = bossMode;
     }
 
+    // Dừng mọi coroutine hiệu ứng, xoá trạng thái tích trữ trên địch và tăng generation để vô hiệu đạn cũ.
     internal void ResetEffects(bool restartCycle = true)
     {
         StopAllCoroutines();
@@ -95,6 +106,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         if (visuals != null) Destroy(visuals.gameObject);
     }
 
+    // Ghi nhận phát bắn mới: kích hoạt ngay các kỹ năng theo hướng bắn (Lưỡi đạn càn quét, Vết rách) hoặc gắn cờ cho đòn trúng đích.
     internal Volley BeginVolley(Vector2 origin, Vector2 heading, int size)
     {
         if (slot == 0 || branch == GunBranch.Basic) return null;
@@ -114,12 +126,14 @@ internal sealed class GunLevel11 : MonoBehaviour
         };
     }
 
+    // Nhân 1.25x sát thương lên mục tiêu đang chịu hiệu ứng Công phá (Sunder).
     internal int DamageAgainst(EnemyHealth enemy, int damage)
     {
         return states.TryGetValue(enemy, out var state) && state.SunderUntil > Time.time
             ? Mathf.CeilToInt(damage * 1.25f) : damage;
     }
 
+    // Xử lý khi đạn trúng địch trên sân thử để tích cộng dồn hoặc kích hoạt các hiệu ứng Lõi 1 tương ứng.
     internal void Hit(Volley volley, EnemyHealth enemy)
     {
         if (volley == null || volley.Generation != generation || !Alive(enemy)) return;
@@ -156,6 +170,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         }
     }
 
+    // Kích hoạt trực tiếp kỹ năng Lõi 1 khi nhấn phím Q trong chế độ tích hợp.
     internal bool TryIntegratedCast(GunBranch mode, int choice, EnemyHealth enemy, Vector2 origin, Vector2 heading)
     {
         if (mode == GunBranch.Spread && choice == 0) StartCoroutine(Sweep(origin, heading));
@@ -207,6 +222,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         return state;
     }
 
+    // Tích điểm cho mục tiêu; trả về true và reset về 0 khi đạt ngưỡng threshold.
     private bool Charge(EnemyHealth enemy, int threshold)
     {
         var state = State(enemy);
@@ -215,6 +231,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         return true;
     }
 
+    // ======================== Nhánh Shotgun: Công phá, Cầu lửa & Phun lửa ========================
+
+    // Tích cộng dồn Công phá (tự reset nếu quá 6 giây không trúng); đủ 6 điểm sẽ phóng 3 cầu lửa.
     private void Sunder(EnemyHealth enemy)
     {
         var state = State(enemy);
@@ -229,6 +248,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private const float FireballChargeDuration = 0.30f;
 
+    // Phóng nối tiếp 3 quả cầu lửa đuổi theo vị trí mục tiêu; quả đầu có pha tụ lực.
     private IEnumerator Fireball(EnemyHealth enemy, TargetState state)
     {
         GameplayAudio.Play(this, 31, GameplayAudio.Phase.Windup);
@@ -247,11 +267,13 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private IEnumerator FireBreath(EnemyHealth firstTarget, Volley volley)
     {
+        // NOTE: Chờ 0.12s để các viên đạn con còn lại trong cùng loạt shotgun kịp va chạm và cộng vào volley.Hits.
         // Let the remaining pellets register in the preview volley.
         yield return new WaitForSeconds(0.12f);
         yield return FireBreath(volley.Heading, volley.Hits[firstTarget]);
     }
 
+    // Phun 3 luồng lửa hình quạt (tổng góc mở 60 độ), chia đều sát thương theo 8 nhịp trong 1.6 giây.
     private IEnumerator FireBreath(Vector2 heading, int pelletHits, bool windup = false)
     {
         if (windup) yield return new WaitForSeconds(0.12f);
@@ -299,6 +321,7 @@ internal sealed class GunLevel11 : MonoBehaviour
 
     private SpriteRenderer CreateFlameStream(string label, Vector2 heading, float angle, float length, float width)
     {
+        // NOTE: Sprite ngọn lửa trong atlas hơi chếch lên (~0.15 đơn vị mỗi 1 đơn vị ngang), nên trừ góc bù để hướng phun thẳng.
         // The flame in the atlas rises about 0.15 units for every unit forward.
         float correction = Mathf.Atan2(0.15f * width, length) * Mathf.Rad2Deg;
         Vector2 spriteHeading = Quaternion.Euler(0f, 0f, angle - correction) * heading;
@@ -365,6 +388,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         }
     }
 
+    // ======================== Nhánh SMG: Kíp nổ, Băng đạn cộng hưởng & Slime hồi máu ========================
+
+    // Phóng dây kíp nổ nối từ người chơi tới mục tiêu rồi phát nổ gây sát thương vùng nhỏ.
     private IEnumerator Detonate(EnemyHealth enemy)
     {
         GameplayAudio.Play(this, 33);
@@ -377,6 +403,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         Vector2 heading = (destination - launch).normalized;
         var fx = CreateVisual("Chain detonator", launch, heading, visualScale, visualScale);
         Sprite launchFrame = newArt.Frame(clip, 0);
+        // NOTE: Tia ở frame 0 bắt đầu tại x=42 còn pivot đặt tại điểm nổ, nên dịch tâm khởi điểm để tia xuất phát đúng người chơi.
         // Frame zero's bolt starts at x=42; the atlas pivot is at the impact point.
         float launchOffset = (launchFrame.pivot.x - 42f) / launchFrame.pixelsPerUnit * visualScale;
         for (float elapsed = 0f; elapsed < fuseDelay; elapsed += Time.deltaTime)
@@ -398,6 +425,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         Destroy(fx.gameObject);
     }
 
+    // Khi băng đạn cộng hưởng đang bật, hai súng phụ hai bên sườn sẽ bắn theo từng viên của loạt SMG chính.
     internal void MirrorSmgRound(Vector2 heading, bool first, bool last)
     {
         if (!echoActive || echoFinished || echoLeft == null || echoRight == null) return;
@@ -428,6 +456,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         echoLeft.flipY = echoRight.flipY = heading.x < 0f;
     }
 
+    // Triệu hồi 2 khẩu súng cộng hưởng bay hai bên người chơi, tự nhấp nháy khi bắn theo loạt SMG.
     private IEnumerator Echo()
     {
         if (echoGun == null) yield break;
@@ -457,6 +486,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         echoActive = echoMirroring = false;
     }
 
+    // Triệu hồi Slime hồi máu đi theo sau người chơi, hồi 4 HP mỗi giây trong 5 giây kèm vòng sáng và tim.
     private IEnumerator HealingCompanion()
     {
         GameplayAudio.Play(this, 35);
@@ -541,6 +571,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         renderer.SetPropertyBlock(properties);
     }
 
+    // ======================== Nhánh Shotgun (tiếp): Lưỡi đạn càn quét ========================
+
+    // Quét sóng lưỡi đạn về phía trước, gây sát thương và đẩy lùi nhẹ theo cấp nâng cấp nhánh Shotgun.
     private IEnumerator Sweep(Vector2 origin, Vector2 heading)
     {
         GameplayAudio.Play(this, 30);
@@ -549,6 +582,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         float halfWidth = 3.4f - ranks.y * 0.46f;
         float width = 1.6f * halfWidth / 2.6f;
         var fx = CreateVisual("Sweeping blade", origin, heading, lengthScale, width);
+        // NOTE: Bù độ nghiêng sẵn của hình lưỡi đạn trong atlas (vòng sáng tiến 59px, lệch lên 13px) để vệt quét cân xứng.
         // Straighten the atlas's diagonal: its bright arc is 59 px forward and 13 px up from the pivot.
         float atlasTilt = Mathf.Atan2(13f * width, 59f * lengthScale) * Mathf.Rad2Deg;
         fx.transform.rotation *= Quaternion.Euler(0f, 0f, -atlasTilt);
@@ -583,6 +617,9 @@ internal sealed class GunLevel11 : MonoBehaviour
         }
     }
 
+    // ======================== Nhánh Rocket: Vết rách, Cầu sét & Thiên thương ========================
+
+    // Mở vết rách không gian dài 8 đơn vị dọc đường ngắm dưới chân người chơi, gây sát thương theo chu kỳ.
     private IEnumerator Rift(Vector2 origin, Vector2 heading)
     {
         GameplayAudio.Play(this, 36);
@@ -611,6 +648,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         Destroy(fx.gameObject);
     }
 
+    // Triệu hồi quả cầu sét bay lượn quanh mục tiêu và phóng tia sét phân nhánh gây sát thương 8 lần.
     private IEnumerator BallLightning(EnemyHealth enemy, Vector2 heading)
     {
         GameplayAudio.Play(this, 37);
@@ -740,6 +778,7 @@ internal sealed class GunLevel11 : MonoBehaviour
         line.endColor = color;
     }
 
+    // Gọi thiên thương từ bầu trời giáng xuống vị trí chân địch, gây sát thương AoE tại khung hình chạm đất.
     private IEnumerator SkyLance(Vector2 position)
     {
         GameplayAudio.Play(this, 38);
@@ -763,10 +802,14 @@ internal sealed class GunLevel11 : MonoBehaviour
             }
             yield return null;
         }
+        // NOTE: Nếu frame dài vượt qua thời điểm impactTime thì vẫn bù phát sát thương khi kết thúc vòng lặp.
         if (!struck) Area(position, radius, 38 + 6 * ranks.x, useFeet: true);
         Destroy(fx.gameObject);
     }
 
+    // ======================== Helpers Sát thương, Hình học & Dựng Hình ========================
+
+    // Lấy toạ độ chân mục tiêu dựa theo đáy SpriteRenderer để hiệu ứng mặt đất đặt khớp góc nhìn 2D.
     private static Vector2 EnemyFootPosition(EnemyHealth enemy)
     {
         var view = enemy.GetComponentInChildren<SpriteRenderer>();

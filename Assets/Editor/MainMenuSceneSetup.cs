@@ -8,12 +8,16 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+// Công cụ Editor quản lý scene MainMenu.unity: tự động ép Play từ MainMenu khi mở BalancingTest và tạo mới scene MainMenu.
 public static class MainMenuSceneSetup
 {
+    // ======================== Điều hướng Scene khi bấm Play ========================
+
     public const string ScenePath = "Assets/Scenes/MainMenu.unity";
     private const string BalancingScenePath = "Assets/Scenes/BalancingTest.unity";
     private const string PreviousStartScene = "Brotato.MainMenu.PreviousPlayStart";
 
+    // Tự động theo dõi chuyển scene trong Edit Mode để cập nhật playModeStartScene kịp thời.
     [InitializeOnLoadMethod]
     private static void ConfigurePlayStart()
     {
@@ -25,6 +29,8 @@ public static class MainMenuSceneSetup
         };
     }
 
+    // NOTE: Nếu đang mở BalancingTest.unity thì ép Unity Play bắt đầu từ MainMenu.unity;
+    // khi chuyển sang scene khác sẽ khôi phục lại playModeStartScene trước đó lưu trong SessionState.
     private static void SetPlayStartFor(Scene scene)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -49,9 +55,12 @@ public static class MainMenuSceneSetup
         SessionState.EraseString(PreviousStartScene);
     }
 
+    // ======================== Menu Editor (Tạo Scene MainMenu) ========================
+
     private const string ArtRoot = "Assets/Resources/BrotatoMenu";
     private const string InputPath = "Assets/Settings/InputSystem_Actions.inputactions";
 
+    // Mở MainMenu.unity nếu đã tồn tại, hoặc dựng mới đầy đủ Camera, Canvas, EventSystem và MainMenuController.
     [MenuItem("Tools/Brotato/Mở hoặc tạo MainMenu")]
     public static void Build()
     {
@@ -69,6 +78,7 @@ public static class MainMenuSceneSetup
         camera.clearFlags = CameraClearFlags.Color;
         camera.backgroundColor = new Color(.045f, .03f, .08f);
         camera.transform.position = new Vector3(0, 0, -10f);
+        // NOTE: CullingMask = 0 để camera không render thế giới 2D/3D vì menu chỉ dùng ScreenSpaceOverlay Canvas.
         camera.cullingMask = 0;
 
         var canvasObject = new GameObject("MainCanvas", typeof(RectTransform), typeof(Canvas),
@@ -94,6 +104,9 @@ public static class MainMenuSceneSetup
         Debug.Log("BROTATO MAIN MENU SCENE SAVED: " + ScenePath);
     }
 
+    // ======================== Helpers (Texture & Input System) ========================
+
+    // Thiết lập import texture UI không nén; riêng ảnh chân dung nhân vật (/Portraits/) dùng FilterMode.Point cho nét pixel art.
     private static void ConfigureTextures()
     {
         foreach (string id in AssetDatabase.FindAssets("t:Texture2D", new[] { ArtRoot }))
@@ -109,6 +122,7 @@ public static class MainMenuSceneSetup
         }
     }
 
+    // Nối InputSystemUIInputModule vào action map "UI" trong InputSystem_Actions, fallback về mặc định nếu thiếu action.
     private static void SetInput(InputSystemUIInputModule input)
     {
         var references = AssetDatabase.LoadAllAssetsAtPath(InputPath).OfType<InputActionReference>()

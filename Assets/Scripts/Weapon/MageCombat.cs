@@ -3,13 +3,23 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Bộ điều phối chiến đấu chính của Pháp sư: xử lý đòn đánh tự động theo 4 nguyên tố (Fire, Ice, Light, Dark) và kỹ năng khởi đầu.
+// Gắn lên object Player, hỗ trợ cả chế độ preview độc lập lẫn chế độ tích hợp trong BalancingTest.
 [RequireComponent(typeof(MageLoadout), typeof(MageAim), typeof(MageEffectLibrary))]
 public sealed class MageCombat : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Chu kỳ ra đòn theo nguyên tố")]
+    [Tooltip("Thời gian giãn cách cơ bản giữa các đòn nguyên tố Hỏa (giây).")]
     [SerializeField] private float fireInterval = 0.8f;
+    [Tooltip("Thời gian giãn cách cơ bản giữa các đòn nguyên tố Băng (giây).")]
     [SerializeField] private float iceInterval = 1f;
+    [Tooltip("Thời gian giãn cách cơ bản giữa các lần gọi cột sáng nguyên tố Quang (giây).")]
     [SerializeField] private float lightInterval = 2.5f;
+    [Tooltip("Thời gian giãn cách cơ bản giữa các phát bắn nguyên tố Ám (giây).")]
     [SerializeField] private float darkInterval = 1f;
+
+    // ======================== Trạng thái Runtime & Tích hợp ========================
     private MageLoadout loadout;
     private MageAim aim;
     private MageEffectLibrary effects;
@@ -23,6 +33,7 @@ public sealed class MageCombat : MonoBehaviour
     private readonly float[] integratedStarterCooldowns = new float[3];
     internal bool Integrated { get; set; }
 
+    // Gắn tham chiếu hệ thống chỉ số chung khi chạy ở chế độ tích hợp và đồng bộ tốc độ di chuyển.
     internal void SetIntegratedCoreStats(CharacterProgressionTest stats)
     {
         integratedCoreStats = Integrated ? stats : null;
@@ -30,9 +41,11 @@ public sealed class MageCombat : MonoBehaviour
             movement.LevelUpSpeedMultiplier = integratedCoreStats.MoveSpeedMultiplier;
     }
 
+    // Kích hoạt kỹ năng khởi đầu theo chỉ số slot (0: Heal, 1: Shockwave, 2: Gravity) trong chế độ tích hợp.
     internal bool UseIntegratedStarter(int index)
     {
         if (health.CurrentHealth <= 0 || Time.time < integratedStarterCooldowns[index]) return false;
+        // NOTE: Tạm hoán đổi nextStarter với cooldown riêng của từng ô kỹ năng để tái sử dụng UseStarter mà không làm lệch cooldown preview.
         float before = nextStarter;
         nextStarter = integratedStarterCooldowns[index];
         bool cast = UseStarter((MageStarterSkill)index);
@@ -59,6 +72,7 @@ public sealed class MageCombat : MonoBehaviour
     }
     public void ResetPreviewElement() { nextAttack = 0f; fireShots = 0; }
 
+    // ======================== Unity Lifecycle ========================
     private void Awake()
     {
         loadout = GetComponent<MageLoadout>();
@@ -69,6 +83,7 @@ public sealed class MageCombat : MonoBehaviour
         ultimate = GetComponent<MageUltimate>();
         if (Integrated && integratedCoreStats != null)
             movement.LevelUpSpeedMultiplier = integratedCoreStats.MoveSpeedMultiplier;
+        // NOTE: Ở chế độ tích hợp (BalancingTest), hệ thống tiến trình chung quản lý EXP và nâng cấp nên bỏ qua việc tự thêm component tiến trình riêng.
         if (Integrated) return;
         experience = GetComponent<MageExperience>();
         if (experience == null) experience = gameObject.AddComponent<MageExperience>();
@@ -92,6 +107,8 @@ public sealed class MageCombat : MonoBehaviour
         }
     }
 
+    // ======================== Tiện ích & Truy vấn mục tiêu ========================
+    // Quy đổi chu kỳ đánh theo tốc độ đánh từ nâng cấp Pháp sư và chỉ số chung.
     private float AdjustAttackInterval(float interval)
     {
         float progressionSpeed = progression != null ? progression.AttackSpeedMultiplier : 1f;
@@ -99,6 +116,7 @@ public sealed class MageCombat : MonoBehaviour
         return interval / (progressionSpeed * coreSpeed);
     }
 
+    // Lấy hoặc tự động gắn component MageEnemyStatus để theo dõi hiệu ứng bất lợi trên quái.
     public MageEnemyStatus Status(EnemyHealth enemy)
     {
         if (enemy == null || enemy.CurrentHealth <= 0) return null;
@@ -110,6 +128,7 @@ public sealed class MageCombat : MonoBehaviour
         return status;
     }
 
+    // Gây sát thương phép lên quái và cộng điểm tích tụ chiêu cuối (nếu countsForOrb = true).
     public void Damage(EnemyHealth enemy, int amount, bool countsForOrb = true)
     {
         MageEnemyStatus status = Status(enemy);
@@ -118,6 +137,7 @@ public sealed class MageCombat : MonoBehaviour
         if (countsForOrb && ultimate != null) ultimate.NotifyHit();
     }
 
+    // Tìm toàn bộ quái còn sống trong bán kính quanh tâm (lọc trùng khi quái có nhiều collider).
     public List<EnemyHealth> Enemies(Vector2 center, float radius)
     {
         var found = new List<EnemyHealth>();
@@ -130,6 +150,7 @@ public sealed class MageCombat : MonoBehaviour
         return found;
     }
 
+    // Tìm quái gần nhất trong bán kính, có thể ưu tiên quái chưa dính lời nguyền hoặc chỉ chọn quái đã bị nguyền.
     public EnemyHealth Nearest(Vector2 center, float radius, bool preferUncursed = false, bool requireCursed = false)
     {
         EnemyHealth best = null;
@@ -144,6 +165,7 @@ public sealed class MageCombat : MonoBehaviour
         return best;
     }
 
+    // Khởi tạo đạn phép thuật kèm hiệu ứng hình ảnh và callback xử lý khi trúng mục tiêu.
     public MageProjectile Projectile(MageEffectId effect, Vector2 origin, Vector2 direction,
         EnemyHealth target, float speed, float life, System.Action<EnemyHealth> onHit, float scale = 0.7f)
     {
@@ -156,6 +178,8 @@ public sealed class MageCombat : MonoBehaviour
         return projectile;
     }
 
+    // ======================== Kỹ năng khởi đầu (Starter) ========================
+    // Thực thi kỹ năng khởi đầu tương ứng (Heal / Shockwave / Gravity) và cập nhật cooldown.
     private bool UseStarter(MageStarterSkill selection)
     {
         switch (selection)
@@ -199,6 +223,7 @@ public sealed class MageCombat : MonoBehaviour
         }
     }
 
+    // Tạo hố trọng lực tại vị trí chỉ định trong 4 giây: làm chậm, hút quái vào tâm và gây sát thương theo thời gian.
     private IEnumerator Gravity(Vector2 center)
     {
         GameplayAudio.Play(this, 80);
@@ -213,6 +238,7 @@ public sealed class MageCombat : MonoBehaviour
                 if (status == null) continue;
                 status.SetGravitySlow(0.35f);
                 status.SetGravityPull(center, 2.5f);
+                // NOTE: Tích lũy sát thương theo thời gian (3 sát thương/giây) rồi làm tròn xuống thành số nguyên để không mất phần lẻ giữa các frame.
                 progress.TryGetValue(status, out float value);
                 value += 3f * Time.deltaTime;
                 int damage = Mathf.FloorToInt(value);
@@ -224,6 +250,8 @@ public sealed class MageCombat : MonoBehaviour
         if (visual != null) Destroy(visual.gameObject);
     }
 
+    // ======================== Kỹ năng theo nguyên tố ========================
+    // Đòn đánh nguyên tố Hỏa: bắn cầu lửa theo hướng ngắm, phát 2 cầu phụ mỗi phát bắn thứ 3 nếu có nâng cấp ExtraFireballs.
     private void Fire()
     {
         fireShots++;
@@ -243,14 +271,16 @@ public sealed class MageCombat : MonoBehaviour
             enemy => FireExplosion(enemy.transform.position, factor), 0.7f);
     }
 
+    // Tạo vụ nổ Hỏa tại điểm va chạm, gây sát thương diện rộng và áp trạng thái thiêu đốt (Burn).
     private void FireExplosion(Vector2 center, float factor)
     {
         GameplayAudio.Play(this, 81, GameplayAudio.Phase.Hit);
         effects.Play(MageEffectId.Explosion, center, 0.65f);
+        // NOTE: Hệ số ở chế độ tích hợp được giảm nhẹ so với scene preview để cân bằng với các nâng cấp chung.
         foreach (EnemyHealth enemy in Enemies(center, 1.5f * (1f + (Integrated ? 0.10f : 0.2f) * loadout.BlastRadius)))
         {
             MageEnemyStatus status = Status(enemy);
-            float bonus = loadout.FocusBurning && status.IsBurning ? 1.3f : 1f;
+            float bonus = loadout.FocusBurning && status != null && status.IsBurning ? 1.3f : 1f;
             if (bonus > 1f) GameplayAudio.Play(this, 85, GameplayAudio.Phase.Hit);
             Damage(enemy, Mathf.RoundToInt(CombatBalanceTrialSettings.MageFireDamage *
                 (1f + (Integrated ? 0.10f : 0.15f) * loadout.BlastPower) * factor * bonus));
@@ -262,6 +292,7 @@ public sealed class MageCombat : MonoBehaviour
         }
     }
 
+    // Đòn đánh nguyên tố Băng: thổi luồng băng hình nón (góc 35 độ quanh hướng ngắm), gây sát thương, làm chậm và đóng băng.
     private void Ice()
     {
         GameplayAudio.Play(this, 87);
@@ -305,6 +336,7 @@ public sealed class MageCombat : MonoBehaviour
         }
     }
 
+    // Đòn đánh nguyên tố Quang: triệu hồi cột ánh sáng tại vị trí chuột và phóng nhiều xung sát thương theo nhịp 0.25s.
     private IEnumerator Light()
     {
         GameplayAudio.Play(this, 93);
@@ -321,6 +353,7 @@ public sealed class MageCombat : MonoBehaviour
         if (movement != null) movement.ExternalSpeedMultiplier = 1f;
     }
 
+    // Gây sát thương một nhịp xung của cột sáng, tăng tốc chạy (GuideLight), làm lóa (Dazzle) và kích hoạt Trừng phạt (Judgement) mỗi 3 lần trúng.
     private void LightPulse(Vector2 center, float radius, float factor, float upgradePulsePower = 1f)
     {
         if (loadout.GuideLight && movement != null)
@@ -353,6 +386,7 @@ public sealed class MageCombat : MonoBehaviour
         }
     }
 
+    // Đòn đánh nguyên tố Ám: bắn tia hắc ám đuổi mục tiêu gần nhất, áp lời nguyền (Curse) và kích nổ (Torment) ở đòn thứ 3.
     private void Dark()
     {
         int baseCap = loadout.ManySeals ? 5 : 3;
@@ -388,6 +422,7 @@ public sealed class MageCombat : MonoBehaviour
         });
     }
 
+    // Đếm số quái đang chịu lời nguyền trong bán kính 7 đơn vị quanh Pháp sư.
     private int CountNearbyCurses()
     {
         int count = 0;
@@ -396,6 +431,7 @@ public sealed class MageCombat : MonoBehaviour
         return count;
     }
 
+    // Tính toán chỉ số làm chậm và giảm sát thương của lời nguyền rồi áp lên trạng thái quái.
     private void ApplyDarkCurse(MageEnemyStatus status, bool transferred = false)
     {
         float weakness = (Integrated ? 0.035f : 0.06f) * loadout.CurseWeakness;
@@ -407,10 +443,13 @@ public sealed class MageCombat : MonoBehaviour
         status.ApplyCurse(5f * (1f + (Integrated ? 0.12f : 0.25f) * loadout.CursePower), 4f, slow, reduction);
     }
 
+    // ======================== Sự kiện & Dọn dẹp ========================
+    // Xử lý khi quái chết: cộng EXP (trừ hình nộm), kích nổ xác cháy (DeathExplosion) hoặc truyền lời nguyền (Testament).
     private void OnEnemyDied(MageEnemyStatus dead)
     {
         EnemyController enemyController = dead.Health != null
             ? dead.Health.GetComponent<EnemyController>() : null;
+        // NOTE: Bỏ qua hình nộm tập (TrainingDummy) khi cộng EXP để tránh farm cấp vô hạn trong phòng thử nghiệm.
         if (experience != null && dead.Health != null &&
             (enemyController == null || !enemyController.IsTrainingDummy))
             experience.AddExperience(Mathf.CeilToInt(dead.Health.MaxHealth * 0.25f));

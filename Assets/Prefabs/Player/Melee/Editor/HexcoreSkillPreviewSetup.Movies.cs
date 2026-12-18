@@ -6,8 +6,10 @@ using UnityEditor;
 using UnityEditor.Media;
 using UnityEngine;
 
+// Phần mở rộng của HexcoreSkillPreviewSetup dùng để ghi hình từng frame và xuất video MP4 kèm audio cho các skill trọng tâm.
 public static partial class HexcoreSkillPreviewSetup
 {
+    // ======================== Cấu hình & Trạng thái Quay Video ========================
     private const string MovieRoot = "Library/HexcoreVisualMovies";
     private const int MovieFps = 30;
     private const int MovieWidth = 640;
@@ -25,6 +27,8 @@ public static partial class HexcoreSkillPreviewSetup
     private static int movieFrame;
     private static bool movieRecording;
 
+    // ======================== Logic Quay & Mã hóa MP4 ========================
+    // Lần lượt phát và ghi frame/audio cho từng biến thể ở tốc độ 1x và 0.5x rồi tổng hợp ra Movies.csv.
     private static bool RecordCoreMovies(MeleeController preview)
     {
         if (movieIndex >= MovieVariants.Length * 2) return true;
@@ -43,6 +47,7 @@ public static partial class HexcoreSkillPreviewSetup
         }
         float duration = MeleeController.SkillDuration(variant.skill) * (slow ? 2 : 1) + .55f;
         float time = (float)(EditorApplication.timeSinceStartup - movieStart);
+        // NOTE: Bắt kịp số frame mục tiêu theo thời gian thực để giữ tốc độ 30 FPS ổn định dù Editor có khựng frame.
         int target = Mathf.Min(Mathf.FloorToInt(time * MovieFps), Mathf.CeilToInt(duration * MovieFps) - 1);
         while (movieFrame <= target)
         {
@@ -65,10 +70,12 @@ public static partial class HexcoreSkillPreviewSetup
         return false;
     }
 
+    // Ghép chuỗi ảnh PNG đã chụp và mảng sample âm thanh thành file MP4 bằng MediaEncoder.
     private static void EncodeCoreMovie(string name, float[] samples, int channels, int rate)
     {
         float peak = 0;
         foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+        // NOTE: Chỉ gắn audio track khi tín hiệu có âm thanh thực sự (peak > 0.0001) và số kênh hợp lệ (mono/stereo).
         bool hasSound = peak > .0001f && channels is 1 or 2;
         var video = new VideoTrackAttributes
         {
@@ -101,6 +108,7 @@ public static partial class HexcoreSkillPreviewSetup
                 if (!encoder.AddSamples(block)) throw new IOException("Audio block rejected.");
             }
         }
+        // NOTE: Giải phóng NativeArray và Texture2D tạm ngay trong finally để tránh rò rỉ bộ nhớ khi encode nhiều video.
         finally
         {
             block.Dispose();
@@ -111,6 +119,8 @@ public static partial class HexcoreSkillPreviewSetup
         Debug.Log($"HEXCORE MOVIE {name}: {movieFrame} frames, audio peak {peak:F4}.");
     }
 
+    // ======================== Helpers ========================
+    // Đặt lại toàn bộ biến trạng thái quay video khi kết thúc hoặc hủy phiên verify.
     private static void ResetMovieCapture()
     {
         movieIndex = 0;

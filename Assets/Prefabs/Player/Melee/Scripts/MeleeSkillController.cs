@@ -6,6 +6,8 @@ using Action = MeleeSkillController.Action;
 using Beat = MeleeSkillController.Action;
 using CueAction = MeleeSkillController.Action;
 
+// ======================== Catalog & Timeline 24 kỹ năng ========================
+// Bảng định nghĩa tĩnh toàn bộ 24 kỹ năng cận chiến (Q/E/R/F), các pha hành động (Action/Beat) và thời lượng từng beat.
 internal static class MeleeSkillController
 {
     internal enum Action { Prepare, Advance, Vanish, Return, Swing, Hit, Guard, Charge, Rise, Dive, Land, Mark, Burst,
@@ -67,6 +69,7 @@ internal static class MeleeSkillController
         Entry("F3 · Hồi Nguyệt Kiếm", 3, "MeleeSkills/QiSwordsman/HoiNguyet", Action.Swing, Action.Wave, Action.Recall, Action.Catch)
     };
 
+    // Cộng dồn thời lượng từng beat thành mảng mốc thời gian Starts; báo lỗi ngay nếu bảng timing lệch độ dài Beats
     static MeleeSkillController()
     {
         // Prepare first, recover last. Short strikes follow longer anticipation.
@@ -110,6 +113,7 @@ internal static class MeleeSkillController
 
 public sealed partial class MeleeController
 {
+    // ======================== Dữ liệu Form, Locomotion & Dàn dựng kỹ năng ========================
     #region Forms, locomotion and skill staging
 
     [System.Serializable]
@@ -129,13 +133,22 @@ public sealed partial class MeleeController
         public Sprite[] heroWest;
     }
 
+    [Header("Tài nguyên Form, VFX và Sprite kỹ năng")]
+    [Tooltip("Danh sách cấu hình prefab và bộ sprite theo từng form (0: Kiếm sĩ, 1: Sát thủ, 2: Đao sĩ, 3: Kiếm khí)")]
     [SerializeField] private FormArt[] forms;
+    [Tooltip("Prefab hiệu ứng VFX riêng theo chỉ số kỹ năng trong catalog (0..23)")]
     [SerializeField] private GameObject[] effects;
+    [Tooltip("Bộ sprite key pose đặc trưng cho từng kỹ năng (4 sprite mỗi kỹ năng)")]
     [SerializeField] private Sprite[] signatures;
+    [Tooltip("Chuỗi 12 sprite liên hoàn hướng Đông cho các kỹ năng có animation riêng")]
     [SerializeField] private Sprite[] continuousEast;
+    [Tooltip("Prefab sóng kiếm khí dùng cho đòn thường của form Kiếm Khí")]
     [SerializeField] private GameObject qiWavePrefab;
+    [Tooltip("Material xử lý viền VFX chung và material ánh vàng cho chiêu Vạn Ảnh Tuyệt Sát")]
     [SerializeField] private Material cleanupMaterial, goldMaterial;
+    [Tooltip("Bộ 12 sprite chiêu Q1 lướt hướng Tây và hướng Nam")]
     [SerializeField] private Sprite[] q1West, q1South;
+    [Tooltip("Các frame Q1 bổ sung cho các hướng chéo")]
     [SerializeField] private Sprite[] q1Additional;
     private static readonly string[] Names = { "Kiếm sĩ", "Sát thủ", "Đao sĩ", "Kiếm khí" };
     private Animator[] roster;
@@ -225,6 +238,7 @@ public sealed partial class MeleeController
         scrubbing = false;
     }
 
+    // Khởi tạo dữ liệu neo hình ảnh, atlas VFX v2.1, toàn bộ Animator các form và AudioSource cục bộ
     private void InitRoster()
     {
         LoadVisualAnchors();
@@ -247,6 +261,7 @@ public sealed partial class MeleeController
         basicWave.SetActive(false);
     }
 
+    // Chọn và phát một kỹ năng cụ thể theo form, chỉ số skill, hướng chạy, hướng đánh và chế độ chuỗi
     public bool SelectSkill(int form, int skill, int move, int facing, bool chain, bool slow)
     {
         if (form < 0 || form >= forms.Length || skill < 0 || skill >= Skills.Length || !Skills[skill].Supports(form))
@@ -299,6 +314,7 @@ public sealed partial class MeleeController
         return forms[formIndex].turns is { Length: 16 };
     }
 
+    // Chuyển đổi nhân vật đang hiển thị sang form mới và dọn dẹp bóng phân thân của form cũ
     private void SelectForm(int index)
     {
         if (formIndex == index) return;
@@ -321,6 +337,7 @@ public sealed partial class MeleeController
         shadows = null;
     }
 
+    // Tạo hoặc thay thế prefab VFX đi kèm kỹ năng đang chọn (nếu có) và tắt Animator để tự sample theo clock
     private void ConfigureEffect()
     {
         if (configuredSkill == skillIndex) return;
@@ -399,6 +416,7 @@ public sealed partial class MeleeController
         StyleReady && Array.Exists(stylePool, sprite => sprite != null && sprite.enabled);
 
     public bool HasContinuousSkill(int skill) => continuousEast[skill * 12] != null;
+    // Dựng khung hình cho mọi chế độ ngoài Q1 hướng Đông gốc: Idle, Run, Turn, Basic, Skill V2 và Lõi HEXCORE
     private void RenderOther()
     {
         ClearFeedback();
@@ -497,6 +515,7 @@ public sealed partial class MeleeController
         if (!freeMode) previewCamera.transform.position += coreCameraShake;
     }
 
+    // Vẽ chiêu lướt Q1 theo 8 hướng với vị trí mũi kiếm, bụi chân, hitstop và tia va chạm riêng từng hướng
     private void DrawDirectionalDash(float time, Vector3 start)
     {
         int frame = FrameAt(time);
@@ -596,6 +615,7 @@ public sealed partial class MeleeController
         dummy.color = Color.white;
     }
 
+    // Tính độ dịch chuyển tổng của nhân vật theo thời gian đối với các kỹ năng có pha lướt/tàng hình lao tới
     private Vector3 Travel(float time)
     {
         if (skillIndex == 15) return AssassinSlashPath(time);
@@ -645,6 +665,7 @@ public sealed partial class MeleeController
         else actor.enabled = false;
     }
 
+    // Hiển thị pose đứng yên hoặc chạy theo 8 hướng; hướng chính dùng Animator gốc, hướng chéo dùng sprite rời
     private void ShowLocomotion(bool run, float time, int direction)
     {
         string label = (run ? "Run" : "Idle") + " · " + DirectionLabels[direction];
@@ -680,6 +701,7 @@ public sealed partial class MeleeController
         target.Update(0);
     }
 
+    // Hiển thị chuỗi đòn đánh thường theo form/hướng, xử lý va chạm và bắn sóng kiếm khí nếu đang ở form Kiếm Khí
     private void ShowBasic(float time)
     {
         sampledTake = null;
@@ -754,6 +776,7 @@ public sealed partial class MeleeController
         SpritePose(BasicSprite(facing, frame), action.ToString());
     }
 
+    // Chọn sprite pose đúng cho beat hiện tại và kích hoạt xử lý hiệu ứng theo nhánh hoặc theo Lõi HEXCORE
     private void DrawBeat(Action action, int beat, float u, float time, Vector3 origin)
     {
         bool contact = action == Action.Hit || action == Action.Land || action == Action.Burst || action == Action.Catch;
@@ -1096,6 +1119,7 @@ public sealed partial class MeleeController
 
     #endregion
 
+    // ======================== Pose theo hướng, Điểm neo & Hiệu ứng Lõi HEXCORE ========================
     #region Directional poses and effects
 
     [Serializable]
@@ -1141,6 +1165,8 @@ public sealed partial class MeleeController
             visualAnchors.Add((pose.form, pose.sprite), pose);
     }
 
+    [Header("Dữ liệu Pose theo hướng")]
+    [Tooltip("Danh sách các bộ sprite theo từng form, kỹ năng và hướng đánh kèm file JSON tọa độ điểm neo")]
     [SerializeField] private DirectionalTake[] directionalTakes;
     private DirectionalTake sampledTake;
     private int sampledFrame;
@@ -1355,6 +1381,7 @@ public sealed partial class MeleeController
     private float corePreviousProgress;
     private int corePreviousBeat = -1;
 
+    // Xử lý hình ảnh, vùng sát thương và rung camera cho 3 chiêu cuối Lõi HEXCORE (R1 Thiên Vẫn, R2 Tam Thiên, R3 Vạn Ảnh)
     private void DrawCoreBeat(Action action, int beat, float u, Vector3 origin, Vector3 position,
         Vector3 weapon, FrameAnchors anchors, DirectionalTake take, bool customSlam, bool westCore)
     {
@@ -1425,6 +1452,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // NOTE: Dùng bitmask (firedBeats & mask) để mỗi beat của chiêu Lõi chỉ gây sát thương đúng một lần và bỏ qua khi đang tua frame (scrubbing).
     private void CorePulse(PreviewArea area, float damage, int mask)
     {
         if (previewV2 && !scrubbing && (firedBeats & mask) == 0)
@@ -1443,6 +1471,7 @@ public sealed partial class MeleeController
         if (showAreas) TraceArea(area, AreaTint, .026f, true);
     }
 
+    // Vẽ sóng xung kích và vết nứt mặt đất khi chiêu Thiên Vẫn Trảm (R1) đáp xuống
     private void DrawMeteorImpact(Vector3 center, float u)
     {
         float fade = 1 - u;
@@ -1471,6 +1500,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // Vẽ và quét hitbox làn sóng kiếm khí mở rộng dần cho 3 nhát của chiêu Tam Thiên Kiếm Quyết (R2)
     private void DrawCoreWave(Vector3 visualOrigin, Vector3 groundOrigin, float previous, float u, int release, int mask)
     {
         Vector3 forward = AimVector;
@@ -1510,6 +1540,7 @@ public sealed partial class MeleeController
 
     private static float CoreWaveRange(int release) => 3.6f + release * 1.35f;
 
+    // Vẽ 4 phân thân lao chéo qua tâm giao chiến và quét sát thương dọc đường lướt cho chiêu Vạn Ảnh Tuyệt Sát (R3)
     private void DrawShadowCrossing(Vector3 center, float previous, float u, int beat, int mask)
     {
         if (showEffects) PrepareShadows(ShadowCount);
@@ -1666,10 +1697,13 @@ public sealed partial class MeleeController
 
     #endregion
 
+    // ======================== Tín hiệu âm thanh cận chiến (SFX) ========================
     #region Audio cues
 
     private enum Cue { Foot, Dash, Swing, HeavySwing, Impact, Parry, Charge, Wave, Vanish, Return, Slam, Burst, Finisher }
 
+    [Header("Âm thanh cận chiến (SFX)")]
+    [Tooltip("Mảng AudioClip tương ứng theo thứ tự enum Cue dùng trong chế độ Preview độc lập")]
     [SerializeField] private AudioClip[] cues;
     private AudioSource audioSource;
     private int lastDashFrame = -1;
@@ -1693,6 +1727,7 @@ public sealed partial class MeleeController
     private int CurrentGameplayMeleeCue => freeCasting ? GameplaySkillCue[skillIndex] :
         basicCasting ? 49 + formIndex : 0;
 
+    // Phát âm thanh qua hệ thống GameplayAudio khi chạy trong game thật, hoặc fallback về AudioSource cục bộ ở Preview
     private void Play(Cue cue)
     {
         if (GameplayAudio.EnabledFor(this))
@@ -1715,6 +1750,7 @@ public sealed partial class MeleeController
         audioSource.PlayOneShot(cues[(int)cue], audioSource.isPlaying ? .7f : 1f);
     }
 
+    // Ánh xạ loại Action của beat sang Cue âm thanh tương ứng
     private void PlaySkillCue(CueAction action)
     {
         switch (action)
@@ -1770,6 +1806,7 @@ public sealed partial class MeleeController
 
     #endregion
 
+    // ======================== Mục tiêu mô phỏng V2, Bị động & Vùng đánh ========================
     #region V2 preview targets, passives and hit areas
 
     // Stable indices below refer to the source catalog and serialized scene arrays.
@@ -1976,6 +2013,7 @@ public sealed partial class MeleeController
         : IsCore ? AimVector * (skillIndex == 13 ? 2.9f : skillIndex == 14 ? 1.8f : .4f) : Vector3.zero;
     private bool TrainingVisible => Integrated || previewV2;
 
+    // Sắp xếp đội hình bia tập mô phỏng theo số lượng, tầm ngắm và tùy chọn boss/bia yếu
     private void PlaceTraining(Vector3 origin, Vector3 forward)
     {
         formationOrigin = origin;
@@ -2064,8 +2102,10 @@ public sealed partial class MeleeController
         ? strike == 0 ? 2 : form == 1 ? strike == 1 ? 4 : 6 : 5
         : strike == 0 ? form == 1 ? 2 : 3 : form == 1 ? strike == 1 ? 6 : 10 : form == 0 ? 7 : 9;
 
+    // Kiểm tra các mốc frame chạm mục tiêu của đòn đánh thường để gây sát thương, tích đòn bị động và phát sóng kiếm
     private void SampleBasicHit(float time, int frame, int count)
     {
+        // NOTE: Không gây sát thương hoặc tích điểm bị động khi đang tua từng khung hình (scrubbing).
         if (!TrainingVisible || scrubbing) return;
         if (time < lastBasicTime) basicResolved = 0;
         lastBasicTime = time;
@@ -2121,6 +2161,7 @@ public sealed partial class MeleeController
         ReceiveIntegratedHit(null, 15);
     }
 
+    // Nhận sát thương từ va chạm trong gameplay tích hợp (có miễn nhiễm ngắn 0.75s và kiểm tra bị động phản đòn P3)
     internal void ReceiveIntegratedHit(Vector2? source, int damage)
     {
         if (!previewV2 || paused || IntegratedHealth <= 0) return;
@@ -2137,6 +2178,7 @@ public sealed partial class MeleeController
 
     internal int ModifyLiveCombatDamage(Vector2 source, int damage) => ResolveCounter(source, damage);
 
+    // Giảm 60% sát thương nhận vào và kích hoạt phản kích về phía nguồn đánh nếu đang dùng bị động P3 và hết cooldown 2s
     private int ResolveCounter(Vector2? source, int damage)
     {
         if (SelectedPassive != 2 || practiceTime < parryReadyAt) return damage;
@@ -2149,6 +2191,7 @@ public sealed partial class MeleeController
         return Mathf.CeilToInt(damage * .4f);
     }
 
+    // Kích hoạt một trong ba bị động P1 (kiếm khí thẳng), P2 (vòng kiếm 360°) hoặc P3 (phản kích)
     private void TriggerPassive(Vector3 origin, Vector3 forward)
     {
         Vector3 ground = ActorPosition + TrainingFloor;
@@ -2165,6 +2208,7 @@ public sealed partial class MeleeController
         if (!GameplayAudio.EnabledFor(this)) Play(SelectedPassive == 2 ? Cue.Parry : Cue.Wave);
     }
 
+    // Gây sát thương, đánh dấu flash/stagger và cộng HitMask cho mọi bia/quái nằm trong vùng PreviewArea
     private int HitTargets(PreviewArea area, float damage, int mask = 0, float stagger = 0,
         bool execute = false, bool styleImpact = false, int audioCue = 0)
     {
@@ -2185,6 +2229,7 @@ public sealed partial class MeleeController
         return count;
     }
 
+    // Tìm bia/quái sống gần nhất tính từ point; có thể lọc chỉ phía trước hướng direction hoặc ưu tiên boss
     private PreviewTarget NearestTarget(Vector3 point, Vector3 direction, bool forwardOnly, bool preferBoss = false)
     {
         PreviewTarget best = null;
@@ -2238,6 +2283,7 @@ public sealed partial class MeleeController
         return Lane(from, to + (to - from).normalized * .65f, .98f);
     }
 
+    // Xử lý toàn bộ logic sát thương, đẩy lùi, ấn máu và hiệu ứng thị giác cho các kỹ năng nhánh (E/F) ở bản V2
     private void SampleBranchPreview(Action action, int beat, float u, Vector3 origin, Vector3 weapon, Vector3 landing, int facing)
     {
         Vector3 ground = ActorPosition + TrainingFloor;
@@ -2382,6 +2428,7 @@ public sealed partial class MeleeController
             TraceArea(region, AreaTint, .027f, true);
     }
 
+    // Xử lý các kỹ năng nâng cao V2 (kéo gom, chém chữ thập, thiên kiếm khóa mục tiêu, phân thân phóng dao, mưa kiếm, phi kiếm nảy, hồi nguyệt)
     private void SampleRev2Skill(Action action, int beat, float u, Vector3 origin, Vector3 weapon,
         Vector3 ground, Vector3 goal, int mask, bool first)
     {
@@ -2567,6 +2614,7 @@ public sealed partial class MeleeController
     private float StepRev2(float progress, int beat) =>
         Mathf.Max(0, progress - (rev2Beat == beat ? rev2Progress : 0)) * (Chosen.Starts[beat + 1] - Chosen.Starts[beat]);
 
+    // Quét sát thương liên tục giữa vị trí frame trước và frame hiện tại theo hình trăng khuyết dọc đường bay
     private void SweepCrescent(Vector3 from, Vector3 to, float u, int beat, float halfWidth, int mask, float damage, bool mark)
     {
         if ((to - from).sqrMagnitude < .000001f) return;
@@ -2610,6 +2658,7 @@ public sealed partial class MeleeController
         if (showAreas) TraceArea(area, AreaTint, .026f, true);
     }
 
+    // Điều khiển phi kiếm tự dẫn đường bay cong lần lượt qua tối đa 5 mục tiêu khác nhau (kỹ năng F2 Kiếm Khí)
     private void AdvanceSeekingSword(float u, int beat, Vector3 weapon, Vector3 direction)
     {
         if (scrubbing)
@@ -2690,6 +2739,7 @@ public sealed partial class MeleeController
         styleUsed = 0;
     }
 
+    // Hoàn tất bước vẽ cuối frame: cập nhật đẩy lùi mượt, đổi màu trạng thái bia, vẽ hiệu ứng bị động và thu hồi LineRenderer/Sprite thừa
     private void FinishTrainingDraw()
     {
         for (int i = usedTrainingLines; i < trainingLines.Length; i++)
@@ -2697,6 +2747,7 @@ public sealed partial class MeleeController
         foreach (var target in trainingTargets)
         {
             if (target == null) continue;
+            // NOTE: Cộng dồn phần chênh lệch (progress - PushProgress) thay vì gán vị trí tuyệt đối để không đè lên chuyển động riêng của quái.
             if (!scrubbing && target.PushUntil > 0)
             {
                 float progress = Mathf.SmoothStep(0, 1, Mathf.Clamp01(1 - (target.PushUntil - practiceTime) / PushDuration));
@@ -2827,6 +2878,7 @@ public sealed partial class MeleeController
 
     #endregion
 
+    // ======================== Hiệu ứng V2.1 Vertical Slice & Wave ========================
     #region V2.1 vertical slice
 
     [Serializable]
@@ -2900,6 +2952,7 @@ public sealed partial class MeleeController
     private bool StyleReady => previewV2 && polishedPreview && styleClips.Count > 0;
     private bool PolishedBranch => StyleReady && IsBranchSkill;
 
+    // Tải sprite sheet StyleSheet và file JSON timing từ Resources để cắt động thành các frame VFX v2.1
     private void InitStyleAtlas()
     {
         var texture = Resources.Load<Texture2D>("HexcoreV21/StyleSheet");
@@ -2934,6 +2987,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // NOTE: Giải phóng các Sprite được tạo động bằng Sprite.Create trong InitStyleAtlas để tránh rò rỉ bộ nhớ khi đổi scene.
     private void OnDestroy()
     {
         foreach (var clip in styleClips.Values)
@@ -2941,6 +2995,7 @@ public sealed partial class MeleeController
                 Destroy(frame);
     }
 
+    // Lấy một SpriteRenderer từ pool nội bộ và gắn đúng frame/tọa độ/góc quay của VFX v2.1
     private SpriteRenderer DrawStyle(string id, float progress, Vector3 point, Vector3 forward, float width, bool mirror = false, int order = 2)
     {
         if (!StyleReady || !styleClips.TryGetValue(id, out var clip) || AcquireStyleRenderer() is not { } sprite) return null;
@@ -3048,9 +3103,11 @@ public sealed partial class MeleeController
     // The crescent pivots on its luminous nose. Its tips trail the nose rather than filling a rectangle.
     private const float BladeThickness = .115f;
 
+    // NOTE: Lưỡi kiếm khí cong hình trăng khuyết có mũi nhô ở giữa và hai cánh lùi về sau theo hàm bậc hai của độ lệch ngang, giúp hitbox khớp đường cong sprite.
     private static float BladeRetreat(float sideFraction, float halfWidth) =>
         .57f * sideFraction * sideFraction * halfWidth;
 
+    // Kiểm tra điểm có nằm trong phần lưỡi kiếm khí cong quét qua giữa hai frame liên tiếp hay không
     private static bool BladeHit(float along, float side, float travel, float halfWidth)
     {
         if (Math.Abs(side) > halfWidth) return false;
@@ -3078,6 +3135,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // Cập nhật đường bay, kiểm tra va chạm và vẽ sóng kiếm khí cho đòn đánh thường của form Kiếm Khí
     private void DrawStyleBasicWave()
     {
         for (int strike = 0; strike < basicWaves.Length; strike++)
@@ -3120,6 +3178,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // Mở rộng vòng kiếm khí 360° của bị động P2 và gây sát thương đúng một lần khi vành sóng quét qua mục tiêu
     private void DrawStyleOrbit()
     {
         if (passiveStart < 0) return;
@@ -3149,6 +3208,7 @@ public sealed partial class MeleeController
         if (inside > 0) TraceArea(Circle(center, inside), AreaTint, .023f, true);
     }
 
+    // Áp sát thương (có nhân hệ số chỉ số và kích hoạt hút máu khi chạy Integrated) lên EnemyHealth thật hoặc HP bia mô phỏng
     private void ApplyTrainingDamage(PreviewTarget target, float damage, int audioCue = 0)
     {
         int appliedDamage = Mathf.RoundToInt(damage);
@@ -3193,6 +3253,7 @@ public sealed partial class MeleeController
             Vector3.Dot(delta, direction) >= distance * Mathf.Cos(DaoWaveHalfAngle * Mathf.Deg2Rad);
     }
 
+    // Cập nhật sóng đao hình quạt 80° mở rộng dần theo bán kính và đẩy lùi mục tiêu chạm phải (chiêu Hoành Thiên Đao)
     private void SampleDaoBladeWave(Vector3 weapon, float age, int mask)
     {
         Vector3 groundedBlade = ActorPosition + TrainingFloor + AimVector * BasicWaveLaunchOffset;
@@ -3234,6 +3295,7 @@ public sealed partial class MeleeController
         }
     }
 
+    // Phóng sóng bán nguyệt xuyên mục tiêu và đẩy lùi các bia thường không kháng kéo (chiêu Nguyệt Nha Trảm)
     private void SampleStyleCrescent(int mask, float age, Vector3 weapon)
     {
         Vector3 launch = ActorPosition + TrainingFloor + AimVector * BasicWaveLaunchOffset;

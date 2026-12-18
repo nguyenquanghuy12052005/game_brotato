@@ -3,21 +3,15 @@ using UnityEngine;
 
 namespace BalancingTestEnemies
 {
-    /// <summary>
-    /// Trùm Golem Dung Nham (map 3, 3 mạng). Ba chiêu:
-    ///
-    ///   1. Phun lửa hình nón    — hồi 3s  (ĐÒN THƯỜNG, dùng nhiều nhất)
-    ///   2. Hồi máu              — hồi 15s, chỉ dùng khi máu dưới 60%
-    ///   3. Ném cầu lửa          — hồi 6s,  cầu vỡ thành 6 quả nhỏ + hố dung nham
-    ///
-    /// Golem không có đòn chém thường: khạc lửa là đòn chủ lực, hồi ngắn nhất
-    /// nên xuất hiện nhiều nhất. Chỉ khạc được khi Player trong tầm nón.
-    /// </summary>
+    // AI điều khiển trùm Lava Golem (map 3, 3 mạng) gắn trên prefab boss.
+    // Gồm 3 chiêu: (1) Phun lửa hình nón (đòn chủ lực), (2) Hồi máu một lần mỗi mạng khi dưới ngưỡng HP,
+    // và (3) Ném cầu lửa tầm xa vỡ thành mảnh nhỏ + hố dung nham.
     [RequireComponent(typeof(EnemyHealth))]
     [RequireComponent(typeof(Animator))]
     [RequireComponent(typeof(Rigidbody2D))]
     public class LavaGolemBossAI : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
         [Header("Tầm")]
         [Tooltip("Chiều dài cú khạc lửa (cũng là tầm sát thương).")]
         [SerializeField, Min(1f)] private float coneLength = 8f;
@@ -29,10 +23,13 @@ namespace BalancingTestEnemies
         [SerializeField, Min(0.1f)] private float throwCooldown = 6f;
 
         [Header("Sát thương")]
+        [Tooltip("Sát thương gây ra khi Player dính luồng phun lửa hình nón.")]
         [SerializeField, Min(1)] private int coneDamage = 40;
+        [Tooltip("Sát thương tham chiếu cho chiêu ném cầu lửa.")]
         [SerializeField, Min(1)] private int throwDamage = 25;
 
         [Header("Hồi chiêu (giây)")]
+        [Tooltip("Thời gian hồi chiêu tối thiểu của kỹ năng hồi máu (giây).")]
         [SerializeField, Min(0.1f)] private float healCooldown = 15f;
 
 
@@ -43,11 +40,17 @@ namespace BalancingTestEnemies
         [SerializeField, Range(0.05f, 1f)] private float healAmount = 0.3f;
 
         [Header("Hiệu ứng")]
+        [Tooltip("Sprite luồng lửa dùng cho chiêu phun lửa hình nón.")]
         [SerializeField] private Sprite coneVfx;
+        [Tooltip("Sprite hiệu ứng khi boss kích hoạt chiêu hồi máu.")]
         [SerializeField] private Sprite healVfx;
+        [Tooltip("Sprite cầu lửa lớn khi ném và hiệu ứng tụ ở tay.")]
         [SerializeField] private Sprite fireballVfx;
+        [Tooltip("Sprite cầu lửa nhỏ bắn toả ra khi cầu lửa lớn nổ.")]
         [SerializeField] private Sprite smallBallSprite;
+        [Tooltip("Sprite hố dung nham để lại sau khi cầu lửa nổ.")]
         [SerializeField] private Sprite lavaPoolSprite;
+        [Tooltip("Thời gian tồn tại của hiệu ứng VFX (giây).")]
         [SerializeField, Min(0.05f)] private float vfxDuration = 1.0f;
 
         [Header("Vị trí miệng")]
@@ -59,6 +62,7 @@ namespace BalancingTestEnemies
         [Tooltip("Toạ độ local từ chân tới bàn tay đưa ra trước trong pose ném.")]
         [SerializeField] private Vector2 throwHandOffset = new Vector2(0.92f, 1.45f);
 
+        // ======================== Trạng thái Runtime ========================
         private EnemyHealth health;
         private Animator animator;
         private Rigidbody2D body;
@@ -82,6 +86,9 @@ namespace BalancingTestEnemies
         private static readonly int HealState = Animator.StringToHash("Skill2_Heal");
         private static readonly int ThrowState = Animator.StringToHash("Skill3_Throw");
 
+        // ======================== Unity Lifecycle ========================
+
+        // Khởi tạo các component, tắt melee cũ, tìm Player và đăng ký sự kiện mất mạng.
         private void Awake()
         {
             health = GetComponent<EnemyHealth>();
@@ -91,34 +98,35 @@ namespace BalancingTestEnemies
             view = GetComponentInChildren<SpriteRenderer>();
             movement = GetComponent<EnemyController>();
 
-            // EnemyMeleeAttack ghi đè animation mỗi frame, giết animation chiêu.
+            // NOTE: EnemyMeleeAttack ghi đè animation mỗi frame, làm hỏng animation ra chiêu của boss.
             EnemyMeleeAttack oldMelee = GetComponent<EnemyMeleeAttack>();
             if (oldMelee != null) oldMelee.enabled = false;
 
-            // Tìm Player qua component, KHÔNG dùng tag: Player trong dự án là
-            // "Untagged" và tag "Player" chưa được tạo, nên FindGameObjectWithTag
-            // luôn trả null -> AI không bao giờ chạy chiêu.
+            // NOTE: Tìm Player qua component vì Player đang Untagged; FindGameObjectWithTag sẽ trả về null.
             playerHealth = FindFirstObjectByType<PlayerHealth>();
             if (playerHealth != null) player = playerHealth.transform;
 
-            // Dừng khi đã vào tầm khạc lửa, không đè lên Player. Dùng coneLength
-            // (không phải throwRange) để Golem còn lao tới được.
+            // NOTE: Dừng ở coneLength * 0.8f (không dùng throwRange) để boss vẫn áp sát khạc lửa được.
             if (movement != null) movement.SetStopDistance(coneLength * 0.8f);
             health.LifeLost += OnLifeLost;
         }
 
+        // Chốt lại khoảng cách dừng sau khi toàn bộ Awake của các script khác đã chạy xong.
         private void Start()
         {
-            // EnemyMeleeAttack.Awake vẫn có thể chạy sau Awake của boss dù bị tắt.
-            // Chốt lại sau toàn bộ Awake để ngưỡng dừng khớp ngưỡng Walk/Idle.
+            // NOTE: EnemyMeleeAttack.Awake vẫn có thể chạy sau Awake của boss dù bị tắt, nên cần gán lại ở Start.
             if (movement != null) movement.SetStopDistance(coneLength * 0.8f);
         }
 
+        // Huỷ đăng ký sự kiện LifeLost khi boss bị huỷ.
         private void OnDestroy()
         {
             if (health != null) health.LifeLost -= OnLifeLost;
         }
 
+        // ======================== Logic chọn chiêu & di chuyển ========================
+
+        // Reset toàn bộ cooldown và quyền hồi máu khi boss bước sang mạng mới.
         private void OnLifeLost(int livesLeft)
         {
             nextCone = nextHeal = nextThrow = 0f;
@@ -127,6 +135,7 @@ namespace BalancingTestEnemies
             basicStreak = 0;
         }
 
+        // Quay mặt theo Player và chọn chiêu theo độ ưu tiên: Hồi máu -> Phun lửa / Ném cầu lửa -> Walk/Idle.
         private void Update()
         {
             if (player == null || health == null || health.CurrentHealth <= 0) return;
@@ -183,7 +192,9 @@ namespace BalancingTestEnemies
             Play(stillWalking ? WalkState : IdleState);
         }
 
-        // ---- Chiêu 1: phun lửa hình nón ----
+        // ======================== Thực thi 3 chiêu thức ========================
+
+        // Chiêu 1: Dừng di chuyển, phun luồng lửa hình nón về phía Player và gây sát thương nếu trúng vùng nón.
         private IEnumerator ConeFire()
         {
             busy = true;
@@ -191,12 +202,12 @@ namespace BalancingTestEnemies
             SetMovement(false);
             Play(ConeState);
 
-            // Bật tia lửa NGAY khi bắt đầu khạc, cùng lúc với animation, để không
-            // thấy cảnh "khạc tia nhỏ trước, tia lớn hiện sau".
+            // NOTE: Bật tia lửa ngay khi bắt đầu animation để tránh cảm giác khạc chậm hơn động tác.
             Vector2 toPlayer = player != null
                 ? (Vector2)player.position - (Vector2)transform.position
                 : (Vector2)transform.right;
 
+            // NOTE: Chia coneLength cho chiều rộng gốc của sprite nón (2.34 unit) để scale khớp tầm đánh.
             const float ConeSpriteWidth = 2.34f;
             float coneScale = coneLength / ConeSpriteWidth;
             FireConeVfx fire = ShowConeVfx(toPlayer, coneScale);
@@ -217,7 +228,7 @@ namespace BalancingTestEnemies
             currentState = 0;
         }
 
-        // ---- Chiêu 2: hồi máu ----
+        // Chiêu 2: Đứng yên hồi phần trăm máu tối đa (mỗi mạng chỉ dùng tối đa 1 lần).
         private IEnumerator Heal()
         {
             busy = true;
@@ -238,7 +249,7 @@ namespace BalancingTestEnemies
             currentState = 0;
         }
 
-        // ---- Chiêu 3: ném cầu lửa ----
+        // Chiêu 3: Đứng yên, giơ tay ném cầu lửa lớn về vị trí Player hiện tại.
         private IEnumerator ThrowFireball()
         {
             busy = true;
@@ -273,11 +284,15 @@ namespace BalancingTestEnemies
             currentState = 0;
         }
 
+        // ======================== Helpers Animation & VFX ========================
+
+        // Bật hoặc tắt script EnemyController khi boss đang gồng chiêu.
         private void SetMovement(bool on)
         {
             if (movement != null) movement.enabled = on;
         }
 
+        // Phát animation state mới nếu chưa đang phát state đó để tránh reset frame liên tục.
         private void Play(int state)
         {
             if (currentState == state) return;
@@ -285,16 +300,8 @@ namespace BalancingTestEnemies
             if (animator != null) animator.Play(state, 0, 0f);
         }
 
-        /// <summary>
-        /// Hiện hiệu ứng tại một điểm trong WORLD space (không làm con của Golem).
-        ///
-        /// Không parent vào Golem vì Golem có scale 2: mọi localPosition/localScale
-        /// đều bị nhân đôi, phải chia lại và rất dễ lệch. Hiệu ứng chỉ sống 0,6s
-        /// trong lúc Golem đứng yên nên không cần bám theo.
-        ///
-        /// Sprite nón có pivot ở ĐUÔI (mép trái, alignment LeftCenter), nên đặt
-        /// gốc sprite tại miệng là đuôi tự dính vào miệng, đầu nón toả ra trước.
-        /// </summary>
+        // Hiện hiệu ứng BurstVfx tại điểm worldPosition (không làm con của Golem).
+        // NOTE: Không parent vào Golem vì Golem đang scale 2, sẽ làm nhân đôi kích thước và lệch toạ độ con.
         private void ShowVfxAt(Vector3 worldPosition, Sprite sprite, float scale,
                                Vector2 aimDirection = default)
         {
@@ -315,15 +322,8 @@ namespace BalancingTestEnemies
             go.AddComponent<BurstVfx>().Setup(sprite, vfxDuration, growTo: 1.3f);
         }
 
-        /// <summary>
-        /// Tia lửa khạc ra: đuôi tia đặt đúng tại miệng Golem, xoay về phía Player.
-        ///
-        /// KHÔNG đoán pivot: đọc thẳng sprite.pivot rồi tính điểm đuôi trong local
-        /// space, sau đó dịch object để điểm đó rơi đúng vào miệng.
-        ///
-        /// mouthOffset là toạ độ LOCAL của Golem (trước khi nhân scale 2), nên phải
-        /// nhân với lossyScale để ra unit thật trên màn hình.
-        /// </summary>
+        // Sinh hiệu ứng luồng lửa hình nón đặt gốc tại miệng Golem và xoay hướng về Player.
+        // NOTE: mouthOffset là toạ độ local trước khi scale nên phải nhân lossyScale để khớp miệng thật.
         private FireConeVfx ShowConeVfx(Vector2 toPlayer, float scale)
         {
             if (coneVfx == null) return null;
@@ -352,11 +352,8 @@ namespace BalancingTestEnemies
             return fire;
         }
 
-        // Vị trí miệng trong world space.
-        //
-        // LƯU Ý: sprite Golem có pivot ở CHÂN (y=0) chứ không phải tâm, nên
-        // transform.position là mặt đất dưới chân. Vì vậy Y phải là chiều cao
-        // thật từ đất lên miệng (~2,9 unit với scale 2), không phải "lệch so với tâm".
+        // Tính vị trí miệng trong world space dựa trên hướng quay mặt và mouthOffset.
+        // NOTE: Sprite Golem có pivot ở chân (y=0) nên Y là chiều cao từ mặt đất lên miệng.
         private Vector3 MouthPosition(Vector2 toPlayer)
         {
             Vector2 facing = toPlayer.sqrMagnitude > 0.0001f

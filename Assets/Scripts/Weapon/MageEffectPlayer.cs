@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// Trình phát animation theo từng khung hình Sprite[] cho hiệu ứng Pháp sư, được khởi tạo động bởi MageEffectLibrary.Play.
 public sealed class MageEffectPlayer : MonoBehaviour
 {
     private SpriteRenderer spriteRenderer;
@@ -14,6 +15,7 @@ public sealed class MageEffectPlayer : MonoBehaviour
     private float followDistance;
     private float startScale, endScale, scaleDuration;
 
+    // Bám theo hướng ngắm của MageAim ở khoảng cách cố định (dùng cho chiêu IceBreath).
     public void FollowAim(MageAim aim, float distance)
     {
         followingAim = aim;
@@ -21,6 +23,7 @@ public sealed class MageEffectPlayer : MonoBehaviour
         UpdateAimPosition();
     }
 
+    // Phóng to hiệu ứng dần từ fromScale lên toScale trong khoảng thời gian duration.
     public void Grow(float fromScale, float toScale, float duration)
     {
         startScale = fromScale;
@@ -29,16 +32,19 @@ public sealed class MageEffectPlayer : MonoBehaviour
         transform.localScale = Vector3.one * startScale;
     }
 
+    // Điều chỉnh tốc độ phát khung hình animation (giới hạn tối thiểu 0.05 để tránh đứng hình).
     public void SetAnimationSpeed(float speed)
     {
         animationSpeed = Mathf.Max(0.05f, speed);
     }
 
+    // Giới hạn số khung hình tối đa được phép phát nhằm cắt bớt phần đuôi animation nếu cần.
     public void SetFrameLimit(int count)
     {
         frameLimit = frames == null ? 0 : Mathf.Clamp(count, 1, frames.Length);
     }
 
+    // Gán renderer, mảng khung hình, FPS và chế độ lặp trước khi bắt đầu phát.
     public void Initialize(SpriteRenderer renderer, Sprite[] animationFrames, float framesPerSecond, bool shouldLoop)
     {
         spriteRenderer = renderer;
@@ -52,6 +58,7 @@ public sealed class MageEffectPlayer : MonoBehaviour
     private void Update()
     {
         if (frames == null) return;
+        // NOTE: Tách elapsed (đo tiến độ phóng to) khỏi animationElapsed (đo khung hình) để việc đổi tốc độ animation không làm lệch thời gian Grow.
         elapsed += Time.deltaTime;
         animationElapsed += Time.deltaTime * animationSpeed;
         if (followingAim != null) UpdateAimPosition();
@@ -71,6 +78,7 @@ public sealed class MageEffectPlayer : MonoBehaviour
         spriteRenderer.sprite = frames[frame];
     }
 
+    // Cập nhật vị trí và góc xoay của hiệu ứng theo điểm cast và hướng ngắm hiện tại.
     private void UpdateAimPosition()
     {
         transform.position = followingAim.CastPoint + followingAim.Direction * followDistance;

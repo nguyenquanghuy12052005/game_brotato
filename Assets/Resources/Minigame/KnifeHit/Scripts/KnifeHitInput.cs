@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 
 namespace MiniGames.KnifeHit
 {
+    // Đọc input ném dao (chuột trái hoặc phím Space) bằng Unity Input System và phát sự kiện ThrowRequested.
+    // Gắn lên object nhận input trong prefab/scene minigame Knife Hit.
     [DisallowMultipleComponent]
     public sealed class KnifeHitInput : MonoBehaviour
     {
@@ -12,6 +14,7 @@ namespace MiniGames.KnifeHit
 
         public event Action ThrowRequested;
 
+        // Tạo InputAction nội bộ và gán hai binding chuột trái + Space.
         private void Awake()
         {
             throwAction = new InputAction("Knife Hit Throw", InputActionType.Button);
@@ -33,6 +36,7 @@ namespace MiniGames.KnifeHit
             throwAction.Disable();
         }
 
+        // Giải phóng InputAction khi object bị hủy để tránh rò rỉ tài nguyên Input System.
         private void OnDestroy()
         {
             if (throwAction == null) return;
@@ -40,8 +44,10 @@ namespace MiniGames.KnifeHit
             throwAction = null;
         }
 
+        // Xử lý callback khi người chơi nhấn nút ném dao.
         private void OnThrowPerformed(InputAction.CallbackContext context)
         {
+            // NOTE: Chặn gọi trùng trong cùng một frame (ví dụ nhấn đồng thời cả chuột trái lẫn Space).
             int frame = Time.frameCount;
             if (lastTriggerFrame == frame) return;
             lastTriggerFrame = frame;

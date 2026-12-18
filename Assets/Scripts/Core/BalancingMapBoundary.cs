@@ -1,6 +1,8 @@
 using UnityEngine;
 
 // Applies only to actors and cameras bound to the current BalancingTest map.
+// Giới hạn vị trí actor (dựa theo collider) và vùng nhìn camera orthographic nằm gọn trong Rect của map hiện tại.
+// NOTE: Đặt ExecutionOrder = 1000 để chạy sau script di chuyển và CameraFollow, đảm bảo vị trí cuối frame luôn nằm trong biên.
 [DefaultExecutionOrder(1000)]
 internal sealed class BalancingMapBoundary : MonoBehaviour
 {
@@ -10,6 +12,7 @@ internal sealed class BalancingMapBoundary : MonoBehaviour
     private Camera view;
     private float wantedZoom, lastZoom;
 
+    // Gắn (hoặc cập nhật) component giới hạn biên cho GameObject mục tiêu với vùng Rect của map.
     internal static BalancingMapBoundary Bind(GameObject target, Rect area)
     {
         if (!target.TryGetComponent(out BalancingMapBoundary boundary))
@@ -26,6 +29,7 @@ internal sealed class BalancingMapBoundary : MonoBehaviour
         if (view != null) wantedZoom = lastZoom = view.orthographicSize;
     }
 
+    // Kẹp một điểm bất kỳ vào bên trong hình chữ nhật area sau khi trừ đi khoảng đệm padding.
     internal static Vector2 ClampWithin(Rect area, Vector2 point, Vector2 padding)
     {
         float x = Mathf.Max(0f, area.width * .5f - padding.x);
@@ -38,6 +42,7 @@ internal sealed class BalancingMapBoundary : MonoBehaviour
     internal static Vector2 ClampIfBound(Component actor, Vector2 position) =>
         actor.TryGetComponent(out BalancingMapBoundary boundary) ? boundary.ClampActor(position) : position;
 
+    // Tính vị trí hợp lệ cho actor dựa trên tâm và kích thước extents của Collider2D để thân nhân vật không lòi ra khỏi biên.
     internal Vector2 ClampActor(Vector2 position)
     {
         if (hitbox == null || !hitbox.enabled) return ClampWithin(area, position, Vector2.zero);
@@ -57,6 +62,7 @@ internal sealed class BalancingMapBoundary : MonoBehaviour
         else KeepActorInside();
     }
 
+    // Ép vị trí actor nằm trong biên và triệt tiêu thành phần vận tốc hướng ra ngoài để tránh rung giật khi ép tường.
     private void KeepActorInside()
     {
         Vector2 origin = body != null ? body.position : (Vector2)transform.position;
@@ -73,12 +79,15 @@ internal sealed class BalancingMapBoundary : MonoBehaviour
         else transform.position = new Vector3(inside.x, inside.y, transform.position.z);
     }
 
+    // Giới hạn orthographicSize tối đa theo tỉ lệ khung hình để camera không bao giờ chiếu ra ngoài vùng map.
     internal static float FitZoom(Rect area, float desired, float aspect) =>
         Mathf.Min(desired, Mathf.Min(area.height * .5f, area.width * .5f / Mathf.Max(.01f, aspect)));
 
+    // Điều chỉnh zoom và kẹp tâm camera orthographic nằm gọn trong vùng map.
     internal void KeepCameraInside()
     {
         if (view == null || !view.orthographic) return;
+        // NOTE: So sánh với lastZoom để nhận biết khi script khác chủ động đổi zoom, tránh ghi đè ý định zoom mới.
         if (!Mathf.Approximately(view.orthographicSize, lastZoom)) wantedZoom = view.orthographicSize;
         lastZoom = FitZoom(area, wantedZoom, view.aspect);
         view.orthographicSize = lastZoom;

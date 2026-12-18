@@ -1,14 +1,14 @@
 using UnityEngine;
 
-/// <summary>
-/// Đạn của quái (mũi tên của cung thủ). Bay thẳng theo hướng đã gán,
-/// chỉ gây sát thương cho Player, chạm là mất và tự huỷ sau vài giây.
-/// </summary>
+// Đạn của quái (mũi tên của cung thủ). Bay thẳng theo hướng đã gán,
+// chỉ gây sát thương cho Player, chạm là mất và tự huỷ sau vài giây.
 [RequireComponent(typeof(Rigidbody2D))]
 public class EnemyProjectile : MonoBehaviour
 {
     [Header("Đạn")]
+    [Tooltip("Tốc độ bay thẳng của viên đạn (đơn vị/giây).")]
     [SerializeField, Min(0.1f)] private float speed = 8f;
+    [Tooltip("Sát thương gây ra khi trúng Player.")]
     [SerializeField, Min(1)] private int damage = 8;
     [Tooltip("Tự huỷ sau bao lâu nếu bay trượt.")]
     [SerializeField, Min(0.1f)] private float lifeTime = 4f;
@@ -22,6 +22,7 @@ public class EnemyProjectile : MonoBehaviour
         projectileRigidbody = GetComponent<Rigidbody2D>();
     }
 
+    // Hẹn giờ tự huỷ nếu đạn bay hết thời gian tồn tại mà không trúng mục tiêu.
     private void Start()
     {
         Destroy(gameObject, lifeTime);
@@ -38,9 +39,11 @@ public class EnemyProjectile : MonoBehaviour
         }
     }
 
+    // Điều chỉnh sát thương đạn từ hệ số buff/debuff hoặc chỉ số wave của quái bắn.
     public void ScaleDamage(float multiplier) => damage = Mathf.CeilToInt(damage * multiplier);
     public void SetDamage(int value) => damage = Mathf.Max(1, value);
 
+    // Di chuyển đạn theo hướng chuẩn hoá bằng Rigidbody2D.MovePosition.
     private void FixedUpdate()
     {
         Vector2 nextPosition = projectileRigidbody.position
@@ -62,7 +65,7 @@ public class EnemyProjectile : MonoBehaviour
             return;
         }
 
-        // Destroy diễn ra cuối frame; chặn callback lặp ngay lập tức.
+        // NOTE: Destroy diễn ra cuối frame; chặn callback lặp ngay lập tức.
         hasHit = true;
         playerHealth.TakeCombatDamage(damage, projectileRigidbody.position - direction);
         GameplayAudio.Play(this, 112, GameplayAudio.Phase.Hit);

@@ -3,14 +3,25 @@ using UnityEngine;
 
 namespace MiniGames.KnifeHit
 {
+    // Quản lý bia gỗ xoay tròn, danh sách dao đã cắm và kiểm tra va chạm sweep theo từng substep.
+    // Gắn lên object bia mục tiêu trong minigame Knife Hit.
     public sealed class KnifeHitTarget : MonoBehaviour
     {
+        // ======================== Cấu hình Inspector ========================
+
         private const int MaximumSweepSubsteps = 2048;
 
+        [Header("Tham chiếu bia")]
+        [Tooltip("Transform gốc xoay tròn của bia gỗ (chứa hình ảnh bia và các dao đã cắm).")]
         [SerializeField] private Transform targetRoot;
+        [Tooltip("SpriteRenderer hiển thị hình ảnh bia gỗ.")]
         [SerializeField] private SpriteRenderer targetVisual;
+        [Tooltip("Transform cha chứa toàn bộ các dao đang cắm trên bia.")]
         [SerializeField] private Transform embeddedKnives;
+        [Tooltip("Asset cấu hình bán kính bia, tốc độ xoay, ngưỡng sweep và tỉ lệ dao cắm.")]
         [SerializeField] private KnifeHitConfig config;
+
+        // ======================== Trạng thái Runtime & Thuộc tính ========================
 
         private readonly List<Transform> embeddedKnifeObjects = new List<Transform>();
         private readonly List<Transform> initialEmbeddedKnives = new List<Transform>();
@@ -32,6 +43,8 @@ namespace MiniGames.KnifeHit
         public bool IsConfigured => targetRoot != null && targetVisual != null &&
                                     embeddedKnives != null && config != null && config.IsValid;
 
+        // ======================== Unity Lifecycle ========================
+
         private void Awake()
         {
             RefreshEmbeddedKnives();
@@ -48,6 +61,7 @@ namespace MiniGames.KnifeHit
             CaptureCurrentPose();
         }
 
+        // NOTE: Lưu lại pose trước khi xoay bằng Time.unscaledDeltaTime để LateUpdate nội suy chính xác giữa hai frame.
         private void Update()
         {
             if (targetRoot == null || config == null || !config.IsValid) return;
@@ -59,6 +73,10 @@ namespace MiniGames.KnifeHit
             currentRootRotation = targetRoot.rotation;
         }
 
+        // ======================== Kiểm tra va chạm & Gắn dao ========================
+
+        // Chia nhỏ bước chuyển động (substep) dựa trên quãng đường và góc xoay để tìm va chạm đầu tiên theo thời gian.
+        // Kiểm tra song song mũi dao chạm vòng tròn bia và toàn bộ 3 phần dao bay va chạm các dao đã cắm.
         public bool TryFindFirstHit(KnifeHitProjectile projectile, out KnifeHitCollision.SweepHit hit)
         {
             hit = default;
@@ -78,6 +96,7 @@ namespace MiniGames.KnifeHit
             float angleStep = Mathf.Max(0.001f, config.CollisionAngleThreshold);
             int distanceSteps = Mathf.CeilToInt(pathBound / distanceStep);
             int angularSteps = Mathf.CeilToInt(angleDelta / angleStep);
+            // NOTE: Giới hạn số substep tối đa (MaximumSweepSubsteps) để tránh treo frame khi tốc độ xoay hoặc bay quá lớn.
             int substeps = Mathf.Clamp(Mathf.Max(1, Mathf.Max(distanceSteps, angularSteps)), 1,
                 MaximumSweepSubsteps);
 
@@ -118,6 +137,7 @@ namespace MiniGames.KnifeHit
                             continue;
 
                         float globalTime = Mathf.Lerp(startTime, endTime, knifeTime);
+                        // NOTE: Nếu đã có va chạm bia hoặc dao khác xảy ra sớm hơn (globalTime >= candidate.Time), bỏ qua ứng viên muộn hơn.
                         if (hasCandidate && globalTime >= candidate.Time) continue;
                         candidate = new KnifeHitCollision.SweepHit
                         {
@@ -139,6 +159,7 @@ namespace MiniGames.KnifeHit
             return false;
         }
 
+        // Gắn dao bay thành công vào dưới embeddedKnives, bù scale của targetRoot để giữ nguyên kích thước chuẩn.
         public bool TryAttachProjectile(KnifeHitProjectile projectile,
             KnifeHitCollision.SweepHit hit, out string failureReason)
         {
@@ -162,6 +183,7 @@ namespace MiniGames.KnifeHit
             KnifeHitCollision.BladeShape shape = projectile.BladeShape;
             Quaternion hitRootRotation = RotationAt(hit.Time);
             Quaternion relativeRotation = Quaternion.Inverse(hitRootRotation) * projectile.WorldRotation;
+            // NOTE: Chia cho lossyScale của targetRoot để dao con giữ đúng kích thước EmbeddedKnifeScale dù bia có bị scale.
             Vector3 rootScale = targetRoot.lossyScale;
             Vector3 localScale = new Vector3(
                 config.EmbeddedKnifeScale / Mathf.Max(0.0001f, Mathf.Abs(rootScale.x)),
@@ -194,6 +216,9 @@ namespace MiniGames.KnifeHit
             return true;
         }
 
+        // ======================== Quản lý lượt chơi & Dao đã cắm ========================
+
+        // Đăng ký một dao đã cắm hợp lệ vào danh sách theo dõi va chạm (tránh trùng lặp).
         public bool RegisterEmbeddedKnife(Transform knife)
         {
             if (knife == null || embeddedKnives == null || !knife.IsChildOf(embeddedKnives) ||
@@ -206,6 +231,7 @@ namespace MiniGames.KnifeHit
             return true;
         }
 
+        // Reset bia về trạng thái đầu lượt: giữ lại dao cắm sẵn ban đầu và hủy các dao người chơi ném thêm.
         public void ResetForNewRun()
         {
             if (targetRoot == null || embeddedKnives == null) return;
@@ -237,6 +263,7 @@ namespace MiniGames.KnifeHit
             CaptureCurrentPose();
         }
 
+        // Kiểm tra mũi dao đã bay vượt quá biên trên của bia (+1 đơn vị đệm) để xử lý thua trượt mục tiêu.
         public bool IsBeyondUpperBoundary(KnifeHitProjectile projectile)
         {
             if (projectile == null) return false;
@@ -244,6 +271,9 @@ namespace MiniGames.KnifeHit
             return projectile.GetWorldTipAt(1f).y > upperY;
         }
 
+        // ======================== Chuyển đổi tọa độ & Helpers ========================
+
+        // Thu thập toàn bộ các đoạn BladeSegment của những dao đang cắm, quy đổi về không gian local của targetRoot.
         private List<KnifeHitCollision.BladeSegment> GetEmbeddedBladeSegments()
         {
             RefreshEmbeddedKnives();
@@ -273,6 +303,7 @@ namespace MiniGames.KnifeHit
             return segments;
         }
 
+        // Quy đổi một BladeSegment từ world space về targetRoot local space tại thời điểm nội suy time trong [0, 1].
         private KnifeHitCollision.BladeSegment ToTargetLocal(KnifeHitCollision.BladeSegment world, float time)
         {
             Vector2 basePoint = WorldPointToTargetLocal(world.Base, time);
@@ -320,6 +351,7 @@ namespace MiniGames.KnifeHit
         private Quaternion RotationAt(float time) =>
             previousRootRotation * Quaternion.AngleAxis(rotationStepDegrees * Mathf.Clamp01(time), Vector3.forward);
 
+        // Đồng bộ lại danh sách embeddedKnifeObjects với các child hợp lệ hiện có dưới embeddedKnives.
         private void RefreshEmbeddedKnives()
         {
             if (embeddedKnives == null) return;
@@ -343,6 +375,7 @@ namespace MiniGames.KnifeHit
             return $"EmbeddedKnife_{suffix:00}";
         }
 
+        // Lưu pose (vị trí và góc xoay) của frame trước và hiện tại để phục vụ nội suy sweep giữa hai frame.
         private void CaptureCurrentPose()
         {
             if (targetRoot == null) return;

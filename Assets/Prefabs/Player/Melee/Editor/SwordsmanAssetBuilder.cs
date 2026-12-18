@@ -3,10 +3,12 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
+// Công cụ Editor dựng toàn bộ sprite, 16 clip animation, AnimatorController và SwordsmanVisual.prefab cho form Kiếm Sĩ cơ bản.
 public static class SwordsmanAssetBuilder
 {
     private const string Root = "Assets/Prefabs/Player/Melee/Swordsman";
 
+    // Tự động dựng asset khi mở Unity nếu đã có đủ frame nhưng chưa tạo Swordsman.controller
     [InitializeOnLoadMethod]
     private static void ImportWhenReady()
     {
@@ -15,6 +17,7 @@ public static class SwordsmanAssetBuilder
             EditorApplication.delayCall += Build;
     }
 
+    // Import 76 frame PNG (PPU 120, Point filter), tạo 16 clip theo 4 hướng và lưu prefab SwordsmanVisual
     [MenuItem("Tools/Brotato/Build Swordsman Assets")]
     public static void Build()
     {
@@ -72,6 +75,7 @@ public static class SwordsmanAssetBuilder
                 keys[frame] = new ObjectReferenceKeyframe { time = time, value = sprite };
                 time += timing[action][frame];
             }
+            // NOTE: Nhân đôi sprite cuối ở keyframe kết thúc để giữ nguyên thời lượng hiển thị của frame cuối.
             keys[keys.Length - 1] = new ObjectReferenceKeyframe { time = time, value = keys[keys.Length - 2].value };
             AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), keys);
             var clipSettings = AnimationUtility.GetAnimationClipSettings(clip);
@@ -85,6 +89,7 @@ public static class SwordsmanAssetBuilder
             EditorUtility.SetDirty(clip);
         }
         EditorUtility.SetDirty(controller);
+        // NOTE: Dùng GameObject tạm để xuất Prefab rồi hủy ngay bằng DestroyImmediate trong finally.
         var preview = new GameObject("SwordsmanVisual");
         try
         {

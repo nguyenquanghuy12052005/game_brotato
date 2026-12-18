@@ -2,18 +2,40 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Sân minh họa nhân vật, quái, boss và VFX cho Audio Preview Studio, gắn trên GameObject stage trong AudioPreviewScene.
+// Render diễn biến kỹ năng vào RenderTexture để UI hiển thị đồng bộ theo tiến độ phát của file âm thanh.
 public sealed class AudioPreviewCharacterDriver : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Camera & Hệ thống Cận chiến")]
+    [Tooltip("Camera riêng dùng để render sân minh họa ra RenderTexture")]
     [SerializeField] private Camera cameraView;
+    [Tooltip("Controller Cận chiến chạy ở chế độ Studio để tái hiện pose và VFX thật")]
     [SerializeField] private MeleeController melee;
+
+    [Header("Animation Clip nhân vật & quái")]
+    [Tooltip("Các AnimationClip đứng yên, chạy, ngã xuống của nhân vật và đòn đánh cận chiến, bắn cung của quái")]
     [SerializeField] private AnimationClip idle, run, death, enemySlash, enemyBow;
+
+    [Header("Tài nguyên Hệ Súng")]
+    [Tooltip("Các sprite sheet hiệu ứng và pixel art dùng cho kỹ năng Hệ Súng")]
     [SerializeField] private Texture2D[] gunSheets, gunPixelSheets;
+    [Tooltip("Material dùng cho hiệu ứng kỹ năng Hệ Súng")]
     [SerializeField] private Material gunMaterial;
+    [Tooltip("Sprite súng lục, đạn, mũi tên, bù nhìn, nhân vật, trượng và các diễn viên mẫu")]
     [SerializeField] private Sprite pistol, bullet, arrow, dummySprite, playerSprite, staff, bowActor, redActor;
+
+    [Header("Tài nguyên Pháp sư & Boss")]
+    [Tooltip("Sprite sheet Pháp sư và atlas hiệu ứng thiên thạch")]
     [SerializeField] private Texture2D mageSheet, meteorAtlas;
+    [Tooltip("Material chung gán cho các SpriteRenderer trên sân minh họa")]
     [SerializeField] private Material stageMaterial;
+    [Tooltip("Danh sách sprite hiệu ứng và sprite nhân vật các Boss")]
     [SerializeField] private Sprite[] bossEffects, bossActors;
+    [Tooltip("Thư viện frame hiệu ứng kỹ năng của Pháp sư")]
     [SerializeField] private MageEffectLibrary mageEffects;
+
+    // ======================== Trạng thái Runtime ========================
     private GunNewSkillArt gunEffects;
     private RenderTexture viewport;
     private AudioPreviewSourceTake sourceTake;
@@ -49,6 +71,8 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
     public bool Ready => melee != null && melee.StudioReady;
     public bool EffectVisible => meleeMode ? melee.HasEffect : effects.Exists(fx => fx.enabled);
 
+    // ======================== Unity Lifecycle ========================
+    // Khởi tạo RenderTexture 960x540 (lọc Point cho pixel art), dựng các SpriteRenderer sân khấu và nạp ảnh nền bản đồ.
     private void Awake()
     {
         sourceTake=new AudioPreviewSourceTake(gameObject);
@@ -91,6 +115,8 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         return renderer;
     }
 
+    // ======================== Chuẩn bị & Lấy mẫu theo thời gian ========================
+    // Chuẩn bị sân minh họa (Cận chiến, Súng, Pháp sư, Boss, Nhạc nền hoặc UI) cho cue và biến thể được chọn.
     public void Prepare(AudioPreviewEntry selected, AudioPreviewVariant version, float duration, bool vfx, bool dummy, bool miss,
         bool audition = false)
     {
@@ -109,6 +135,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         visualPhase = null;
         int id = entry.id;
         revisedTimeStop = id == 105 && variant.Approved;
+        // NOTE: Không phát video take nguồn khi đang test trạng thái đánh hụt (miss) hoặc bản Ngưng đọng thời gian đã duyệt.
         bool matchingTake = !revisedTimeStop && !miss && (id!=107 || version==selected.variants[0]) &&
                             AudioPreviewSourceTake.Exists(id);
         sourceTake.Set(id,audition && matchingTake);
@@ -194,6 +221,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
             renderer.transform.localScale = Vector3.one * (height / Mathf.Max(.05f, renderer.sprite.bounds.size.y));
     }
 
+    // Trả về danh sách mốc neo (thời gian audio, thời gian animation) để khớp nhịp đánh Cận chiến với file WAV.
     private (float,float)[] Anchors(int id)
     {
         // Skill catalog inserts Prepare before the authored action list.
@@ -223,6 +251,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         };
     }
 
+    // Nội suy tuyến tính thời gian audio sang thời gian animation theo từng đoạn mốc neo (anchors).
     private float MapTime(float time)
     {
         float a=0, b=0;
@@ -234,6 +263,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         return Mathf.Lerp(b,visualLength,Mathf.InverseLerp(a,Mathf.Max(a+.05f,cueLength),time));
     }
 
+    // Lấy mẫu toàn bộ nhân vật, mục tiêu, camera và VFX tại thời điểm time của âm thanh đang phát.
     public void Sample(float time, bool animate, bool vfx, bool dummy, float zoom, bool playing)
     {
         if (entry == null) return;
@@ -300,6 +330,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         prop.transform.localRotation = Quaternion.Euler(0,0,mage ? -18f*recoil : 9f*recoil);
         prop.transform.localScale = Vector3.one*.8f;
         target.transform.position = hit;
+        // NOTE: Cue 105 (Ngưng đọng thời gian bản đã duyệt) chia 2 pha Khóa và Mở khóa theo mốc mark đầu của layer thứ 2.
         if (revisedTimeStop)
         {
             float release = variant.layers[1].marks[0];
@@ -329,6 +360,8 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         }
     }
 
+    // ======================== Hiển thị VFX & Mốc thời gian ========================
+    // Hiển thị frame hiệu ứng Pháp sư theo thời gian với tốc độ 30 fps (tối đa 0.85s).
     private void ShowEffect(MageEffectId effect, float time, Vector3 position, float width)
     {
         if (mageEffects != null && time<.85f)
@@ -346,6 +379,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         effect.enabled = true;
     }
 
+    // Tìm thời điểm gần nhất đã kích hoạt mốc "Thi triển" trước hoặc tại time để tính độ giật (recoil) của nhân vật.
     private float TimeSinceCast(float time)
     {
         float latest = -1;
@@ -378,6 +412,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         return true;
     }
 
+    // Duyệt các lớp Thi triển / Di chuyển / Va chạm để kích hoạt sprite VFX và đổi màu mục tiêu tại các mốc mark.
     private bool RenderEvents(float time, Vector3 origin, Vector3 hit, int slot)
     {
         int id=entry.id;
@@ -425,8 +460,10 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         return hasActionMarks;
     }
 
+    // ======================== Helpers tra cứu Clip & Atlas ========================
     private static bool IsGun(int id) => id is >=20 and <=48 || id==115 || id==144;
 
+    // Lấy sprite frame cho Hệ Súng; riêng id 46 (Thiên thạch) cắt trực tiếp từng ô 272x232 từ meteorAtlas.
     private Sprite GunFrame(int id, bool hit, float age)
     {
         if (id!=46 || meteorAtlas==null)
@@ -481,6 +518,7 @@ public sealed class AudioPreviewCharacterDriver : MonoBehaviour
         _ => hit ? MageEffectId.Smite : MageEffectId.ArcaneMissiles
     };
 
+    // Giải phóng toàn bộ Sprite, Texture và RenderTexture tạo lúc runtime khi object bị hủy.
     private void OnDestroy()
     {
         sourceTake?.Disable();

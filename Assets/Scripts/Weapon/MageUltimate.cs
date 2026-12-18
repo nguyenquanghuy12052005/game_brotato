@@ -2,9 +2,12 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Quản lý 3 chiêu cuối (Ultimate) của Pháp sư: Ngưng đọng thời gian (TimeStop), Mưa sao băng (StarFall) và Cầu bí thuật (ArcaneOrb).
+// Gắn cùng component MageCombat trên object Player.
 [RequireComponent(typeof(MageCombat))]
 public sealed class MageUltimate : MonoBehaviour
 {
+    // ======================== Trạng thái Runtime ========================
     private MageCombat combat;
     private MageAim aim;
     private PlayerHealth health;
@@ -18,6 +21,8 @@ public sealed class MageUltimate : MonoBehaviour
     public int OrbCharge => orbCharge;
     internal bool IsChargingOrb => chargingOrb;
 
+    // ======================== Unity Lifecycle & Kích hoạt ========================
+    // Đặt lại toàn bộ trạng thái chiêu cuối và hủy cầu đang tích tụ khi reset ở scene preview.
     public void ResetPreviewUltimate()
     {
         chargingOrb = false;
@@ -43,9 +48,11 @@ public sealed class MageUltimate : MonoBehaviour
         TryCast();
     }
 
+    // Kích hoạt chiêu cuối theo nhánh đang chọn hoặc phóng cầu ArcaneOrb sớm nếu đang tích tụ.
     internal bool TryCast()
     {
         if (health.CurrentHealth <= 0) return false;
+        // NOTE: Khi ArcaneOrb đang tích tụ, nhấn kích hoạt lần nữa sẽ phóng cầu ngay thay vì kiểm tra cooldown.
         if (chargingOrb) { ReleaseOrb(); return true; }
         if (Time.time < nextUse) return false;
         switch (combat.Loadout.Ultimate)
@@ -57,11 +64,14 @@ public sealed class MageUltimate : MonoBehaviour
         return true;
     }
 
+    // Ghi nhận một lần đánh trúng để tích thêm năng lượng cho ArcaneOrb (tối đa 6 điểm -> 2 + 6 = 8 tên lửa).
     public void NotifyHit()
     {
         if (chargingOrb) orbCharge = Mathf.Min(6, orbCharge + 1);
     }
 
+    // ======================== Chiêu cuối: TimeStop & StarFall ========================
+    // Ngưng đọng toàn bộ quái hiện có trên màn hình trong 3 giây; sát thương tích lũy sẽ bung ra khi hết hiệu lực.
     private IEnumerator TimeStop()
     {
         GameplayAudio.Play(this, 105);
@@ -74,11 +84,13 @@ public sealed class MageUltimate : MonoBehaviour
         // Queued spell damage is applied by MageEnemyStatus when the stop ends.
     }
 
+    // Gọi mưa sao băng tại vị trí con trỏ chuột (tầm tối đa 8 đơn vị).
     private IEnumerator StarFall()
     {
         return StarFallAt(aim.PointAtMouse(8f));
     }
 
+    // Triệu hồi 5 đợt sao băng rơi xuống quanh tâm (ưu tiên bám theo quái gần tâm trong bán kính 3).
     private IEnumerator StarFallAt(Vector2 center)
     {
         GameplayAudio.Play(this, 106, GameplayAudio.Phase.Windup);
@@ -96,6 +108,8 @@ public sealed class MageUltimate : MonoBehaviour
         if (marker != null) Destroy(marker.gameObject);
     }
 
+    // ======================== Chiêu cuối: ArcaneOrb ========================
+    // Bắt đầu tụ cầu bí thuật trên đầu nhân vật; tự động phóng sau 8 giây nếu người chơi không kích hoạt sớm.
     private void StartOrb()
     {
         GameplayAudio.Play(this, 107);
@@ -113,6 +127,7 @@ public sealed class MageUltimate : MonoBehaviour
         ReleaseOrb();
     }
 
+    // Phóng cầu bí thuật tạo hiệu ứng nổ và bắn ra (2 + orbCharge) tên lửa tự đuổi mục tiêu.
     private void ReleaseOrb()
     {
         if (!chargingOrb) return;

@@ -1,10 +1,8 @@
 using UnityEngine;
 
-/// <summary>
-/// Cung thủ giữ khoảng cách với Player thay vì lao vào chém.
-/// Xa quá thì tiến lại, gần quá thì lùi ra, trong khoảng giữa thì đứng yên.
-/// Không tự bắn — việc bắn do EnemyRangedAttack lo.
-/// </summary>
+// Cung thủ giữ khoảng cách với Player thay vì lao vào chém.
+// Xa quá thì tiến lại, gần quá thì lùi ra, trong khoảng giữa thì đứng yên.
+// Không tự bắn — việc bắn do EnemyRangedAttack lo.
 [RequireComponent(typeof(Rigidbody2D))]
 public class EnemyRangedMovement : MonoBehaviour
 {
@@ -13,6 +11,7 @@ public class EnemyRangedMovement : MonoBehaviour
     [SerializeField, Min(0.5f)] private float approachDistance = 6f;
     [Tooltip("Gần hơn mức này thì lùi ra xa Player.")]
     [SerializeField, Min(0.1f)] private float retreatDistance = 3.5f;
+    [Tooltip("Tốc độ di chuyển tiến/lùi của cung thủ (đơn vị/giây).")]
     [SerializeField, Min(0f)] private float moveSpeed = 2f;
 
     private Rigidbody2D enemyRigidbody;
@@ -33,6 +32,7 @@ public class EnemyRangedMovement : MonoBehaviour
         }
     }
 
+    // Tự tìm Player theo tag nếu chưa được gán từ spawner.
     private void Start()
     {
         if (target == null)
@@ -58,6 +58,7 @@ public class EnemyRangedMovement : MonoBehaviour
 
     internal bool UseBotSteering { get; set; }
 
+    // Giữ khoảng cách với mục tiêu: tiến lại nếu quá xa, lùi ra nếu quá gần, áp dụng làm chậm và steering khi cần.
     private void FixedUpdate()
     {
         if (target == null)
@@ -87,6 +88,7 @@ public class EnemyRangedMovement : MonoBehaviour
             direction = -toTarget / distance;
             travel = retreatDistance - distance;
         }
+        // NOTE: Khi đứng trong vùng an toàn ở chế độ thường sẽ return sớm; riêng UseBotSteering vẫn chạy tiếp để xử lý lực hút/né.
         else if (!UseBotSteering) return;
 
         var status = UseBotSteering ? GetComponent<MageEnemyStatus>() : null;

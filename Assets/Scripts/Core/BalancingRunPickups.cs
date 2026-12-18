@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Quản lý vật phẩm rơi (chìa khóa, ngôi sao, tim, xu), cơ chế nhặt đồ, thanh máu boss và HUD tài nguyên trong BalancingTest.
+// Được khởi tạo ở runtime trên object điều khiển lượt chơi.
 internal sealed class BalancingRunPickups : MonoBehaviour
 {
+    // ======================== Kiểu dữ liệu & Hằng số ========================
     private enum Kind { Key, Star, Heart, Coin }
 
     private const int KeyCap = 3;
@@ -23,6 +26,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         public float SpawnedAt;
     }
 
+    // ======================== Trạng thái Runtime & Thanh toán Minigame ========================
     private readonly List<Drop> drops = new List<Drop>();
     private readonly Sprite[][] frames = new Sprite[4][];
     private EnemySpawner spawner;
@@ -35,6 +39,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     internal int KeysNeededForMinigame => Mathf.Max(0, KeyCap - keysCollected);
     internal bool MinigameUnlocked { get; private set; }
 
+    // Kiểm tra điều kiện mở khóa và trừ 1 chìa khóa + lượng vàng tương ứng khi vào chơi minigame.
     internal bool TryPayMinigame(int cost)
     {
         if (!MinigameUnlocked || keysCollected < 1 || cost < 1 || goldCollected < cost)
@@ -51,6 +56,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
 
     internal bool StarCollected { get; private set; }
 
+    // ======================== Khởi tạo & Nạp Sprite ========================
+    // Nạp các bộ sprite sheet vật phẩm và đăng ký sự kiện quái bị hạ cũng như chuyển map.
     internal void Initialize(EnemySpawner enemySpawner, MapManager mapManager, WaveManager waveManager, GameManager gameManager)
     {
         spawner = enemySpawner;
@@ -65,6 +72,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         map.PlayerRelocated += ResetMap;
     }
 
+    // Cắt sprite sheet từ Resources/BalancingTestItems thành mảng frame theo thứ tự từ trên xuống dưới, trái sang phải.
     private static Sprite[] LoadFrames(string asset, int width, int height, int count)
     {
         Texture2D sheet = Resources.Load<Texture2D>("BalancingTestItems/" + asset);
@@ -79,6 +87,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             int x = (i % columns) * width;
+            // NOTE: Texture2D có gốc tọa độ (0,0) ở góc dưới-trái, nên cần đảo chiều Y để cắt đúng hàng từ trên xuống.
             int y = sheet.height - (i / columns + 1) * height;
             sprites[i] = Sprite.Create(sheet, new Rect(x, y, width, height),
                 new Vector2(.5f, .5f), width, 0, SpriteMeshType.FullRect);
@@ -86,6 +95,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         return sprites;
     }
 
+    // ======================== Rơi đồ & Tạo vật phẩm ========================
+    // Xử lý rơi chìa khóa (nếu là tinh anh ở map có boss), tim hoặc xu khi quái thuộc lượt chơi bị hạ.
     private void OnEnemyDefeated(EnemyHealth enemy)
     {
         if (!spawner.OwnsEnemy(enemy)) return;
@@ -102,6 +113,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
             Spawn(Kind.Coin, position);
     }
 
+    // Xác suất bảo đảm rơi đủ KeyCap (3 chìa) trong KeyEliteWindow (5 tinh anh đầu tiên của map).
     private bool RollEliteKey()
     {
         int elitesLeft = KeyEliteWindow - defeatedKeyElites;
@@ -109,9 +121,11 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         if (elitesLeft <= 0 || keysLeft <= 0) return false;
 
         defeatedKeyElites++;
+        // NOTE: Tỉ lệ keysLeft / elitesLeft giúp phân bổ ngẫu nhiên nhưng luôn chắc chắn đủ 3 chìa trước khi hết tinh anh thứ 5.
         return UnityEngine.Random.Range(0, elitesLeft) < keysLeft;
     }
 
+    // Thả ngôi sao qua màn tại vị trí boss bị tiêu diệt.
     internal void DropBossStar(Vector2 position) => Spawn(Kind.Star, position);
 
     private int Count(Kind kind)
@@ -135,6 +149,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         drops.Add(new Drop { Kind = kind, Origin = position, View = view, SpawnedAt = Time.time });
     }
 
+    // ======================== Unity Lifecycle & Nhặt vật phẩm ========================
+    // Cập nhật hiệu ứng vệt máu boss, hoạt ảnh nhấp nhô của vật phẩm và kiểm tra tầm nhặt của người chơi.
     private void Update()
     {
         EnemyHealth boss = waves.ActiveBoss;
@@ -155,6 +171,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
             Sprite[] sprites = frames[(int)drop.Kind];
             if (sprites.Length > 0) drop.View.sprite = sprites[Mathf.FloorToInt(age * 18f) % sprites.Length];
             drop.View.transform.position = drop.Origin + Vector2.up * (.12f + .08f * Mathf.Sin(age * 4f));
+            // NOTE: Chờ tối thiểu 0.2s sau khi rơi để người chơi kịp nhìn thấy vật phẩm trước khi tự động hút vào người.
             if (!canCollect || age < .2f ||
                 ((Vector2)player.transform.position - drop.Origin).sqrMagnitude > PickupRange * PickupRange) continue;
 
@@ -170,6 +187,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
                     break;
                 case Kind.Coin:
                     goldCollected++;
+                    // NOTE: Nhặt xu đồng thời kích hoạt hồi HP giống như nhặt tim.
                     goto case Kind.Heart;
                 case Kind.Heart:
                     player.Heal(Mathf.CeilToInt(player.MaxHealth * HealFraction));
@@ -181,6 +199,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
         }
     }
 
+    // Dọn sạch vật phẩm rơi và đặt lại bộ đếm chìa khóa/ngôi sao khi chuyển sang map mới.
     private void ResetMap(Vector3 _)
     {
         foreach (Drop drop in drops) Destroy(drop.View.gameObject);
@@ -194,6 +213,8 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     private static float BossFill(EnemyHealth boss) => boss != null
         ? (float)boss.RemainingEncounterHealth / Mathf.Max(1, boss.TotalEncounterHealth) : 0f;
 
+    // ======================== Giao diện HUD & Thanh máu Boss ========================
+    // Vẽ số chìa khóa, vàng và thanh HP của boss (kèm hiệu ứng vệt cam giảm dần khi boss mất máu).
     private void OnGUI()
     {
         if (waves == null || game == null || !game.IsPlaying) return;
@@ -246,6 +267,7 @@ internal sealed class BalancingRunPickups : MonoBehaviour
     {
         EnemyHealth.Defeated -= OnEnemyDefeated;
         if (map != null) map.PlayerRelocated -= ResetMap;
+        // NOTE: Hủy các Sprite tạo lúc runtime bằng Sprite.Create để tránh rò rỉ bộ nhớ khi kết thúc scene.
         foreach (Sprite[] set in frames)
             if (set != null)
                 foreach (Sprite sprite in set) Destroy(sprite);

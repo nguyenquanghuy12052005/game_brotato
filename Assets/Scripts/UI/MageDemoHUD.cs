@@ -4,16 +4,31 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // Play Mode controls for trying a Mage build without the future level-choice UI.
+// HUD và bảng test kỹ năng Pháp sư dùng trong scene thử nghiệm độc lập Magical.unity (tự ẩn khi chạy chế độ tích hợp).
 public sealed class MageDemoHUD : MonoBehaviour
 {
+    // ======================== Cấu hình Inspector ========================
+    [Header("Tham chiếu Pháp sư")]
+    [Tooltip("Cấu hình nhánh nguyên tố, skill Q, ultimate E và nâng cấp của Pháp sư")]
     [SerializeField] private MageLoadout loadout;
+    [Tooltip("Component điều khiển đánh tự động và kích hoạt skill Q của Pháp sư")]
     [SerializeField] private MageCombat combat;
+    [Tooltip("Component điều khiển kỹ năng Ultimate E và tích lũy Thiên cầu")]
     [SerializeField] private MageUltimate ultimate;
+    [Tooltip("Component máu của người chơi để thử nhận sát thương và Game Over")]
     [SerializeField] private PlayerHealth health;
+
+    [Header("Phòng tập & Bù nhìn")]
+    [Tooltip("Bật bất tử mặc định khi thử skill trong scene demo")]
     [SerializeField] private bool invulnerableForTesting = true;
+    [Tooltip("Prefab quái dùng làm bù nhìn đứng yên quanh Pháp sư")]
     [SerializeField] private EnemyHealth dummyPrefab;
+    [Tooltip("Transform cha chứa toàn bộ bù nhìn được tạo ra")]
     [SerializeField] private Transform dummyRoot;
+    [Tooltip("Transform nhân vật Pháp sư dùng làm tâm xếp vòng tròn bù nhìn")]
     [SerializeField] private Transform mage;
+
+    // ======================== Trạng thái Runtime & Dữ liệu hiển thị ========================
 
     private string dummyCount = "7";
     private string dummyHealth = "100";
@@ -42,8 +57,11 @@ public sealed class MageDemoHUD : MonoBehaviour
         new[] { "Đa ấn", "Dày Vò", "Suy nhược", "Di chúc" }
     };
 
+    // ======================== Unity Lifecycle & IMGUI ========================
+    // Tắt phòng tập nếu đang ở chế độ tích hợp; ngược lại áp dụng bất tử thử nghiệm và sinh vòng bù nhìn ban đầu.
     private void Start()
     {
+        // NOTE: Trong scene tích hợp (như BalancingTest), HUD demo phải nhường hoàn toàn cho giao diện tiến trình chính.
         if (combat != null && combat.Integrated)
         {
             if (dummyRoot != null) dummyRoot.gameObject.SetActive(false);
@@ -53,6 +71,7 @@ public sealed class MageDemoHUD : MonoBehaviour
         ApplyDummies();
     }
 
+    // Vẽ hộp trạng thái HP / cooldown Q, E ở góc trên trái, nút mở bảng test skill và hộp thoại Game Over.
     private void OnGUI()
     {
         if (loadout == null || combat == null || combat.Integrated || ultimate == null || health == null) return;
@@ -88,6 +107,8 @@ public sealed class MageDemoHUD : MonoBehaviour
         }
     }
 
+    // ======================== Bảng điều chỉnh Skill & Bù nhìn ========================
+    // Vẽ bảng cuộn bên phải để đổi nhánh nguyên tố, skill Q/E, cấp nâng cấp, 4 lõi và cấu hình vòng bù nhìn.
     private void DrawPanel()
     {
         float width = Mathf.Min(355f, Screen.width - 16f);
@@ -106,6 +127,7 @@ public sealed class MageDemoHUD : MonoBehaviour
         GUILayout.EndHorizontal();
         GUILayout.Label("WASD di chuyển | chuột ngắm | Q, E");
         GUILayout.BeginHorizontal();
+        // NOTE: Tạm bật cho phép nhận sát thương để test trừ 25 HP ngay cả khi đang bật chế độ bất tử, rồi khôi phục lại.
         if (GUILayout.Button("−25 HP"))
         {
             health.SetDamageEnabled(true);
@@ -183,6 +205,8 @@ public sealed class MageDemoHUD : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    // ======================== Khởi tạo lại cảnh & Phòng tập ========================
+    // Đặt lại scene thử nghiệm sau khi kết thúc frame hiện tại, tránh load trùng khi bấm nhiều lần.
     private void RestartPreview()
     {
         if (restarting) return;
@@ -190,6 +214,7 @@ public sealed class MageDemoHUD : MonoBehaviour
         StartCoroutine(RestartAfterFrame());
     }
 
+    // Xóa bù nhìn cũ và xếp đều count bù nhìn mới thành vòng tròn bán kính radius quanh Pháp sư.
     private void ApplyDummies()
     {
         if (dummyPrefab == null || dummyRoot == null || mage == null) return;
@@ -217,6 +242,7 @@ public sealed class MageDemoHUD : MonoBehaviour
         }
     }
 
+    // Chờ hết frame hiện tại rồi tải lại scene Magical.unity (dùng EditorSceneManager trong Editor để không phụ thuộc Build Settings).
     private IEnumerator RestartAfterFrame()
     {
         yield return new WaitForEndOfFrame();

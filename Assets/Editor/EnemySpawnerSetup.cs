@@ -3,15 +3,14 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Nối 4 prefab quái vào EnemySpawner trong GameScene rồi lưu scene.
-/// Dùng menu Tools > Brotato > Nối 4 loại quái vào Spawner.
-/// Chỉ chạy ở edit mode.
-/// </summary>
+// Nối 4 prefab quái vào EnemySpawner trong GameScene rồi lưu scene.
+// Dùng menu Tools > Brotato > Nối 4 loại quái vào Spawner.
+// Chỉ chạy ở edit mode.
 public static class EnemySpawnerSetup
 {
     private const string ScenePath = "Assets/Scenes/GameScene.unity";
 
+    // Danh sách prefab quái và trọng số tỉ lệ spawn tương ứng.
     private static readonly (string path, float weight)[] Prefabs =
     {
         ("Assets/Prefabs/Enemy/Normal/Brown/Enemy_Normal_Brown.prefab", 4f),
@@ -20,6 +19,7 @@ public static class EnemySpawnerSetup
         ("Assets/Prefabs/Enemy/Normal/Snow/Enemy_Normal_Snow.prefab", 2f)
     };
 
+    // Mở GameScene nếu chưa mở, kiểm tra đủ 4 prefab hợp lệ có EnemyHealth rồi gán vào mảng enemies của EnemySpawner.
     [MenuItem("Tools/Brotato/Nối 4 loại quái vào Spawner")]
     public static void Apply()
     {
@@ -61,6 +61,7 @@ public static class EnemySpawnerSetup
                 Debug.LogError("Thiếu prefab: " + Prefabs[i].path);
                 return;
             }
+            // NOTE: Giữ biến template để đảm bảo ít nhất prefab đầu tiên kiểm tra hợp lệ có EnemyHealth; kiểm tra từng phần tử vẫn giữ nguyên.
             if (template == null) template = prefab.GetComponent<EnemyHealth>();
             if (template == null)
             {

@@ -5,9 +5,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
+// Công cụ Editor chính dựng scene HexcoreSkillPreview, gán tài nguyên vào MeleeController và tự động verify trong Play Mode.
 [InitializeOnLoad]
 public static partial class HexcoreSkillPreviewSetup
 {
+    // ======================== Cấu hình & Trạng thái Preview ========================
     private const string PlayerRoot = "Assets/Prefabs/Player/Melee/";
     private const string SharedVfx = PlayerRoot + "Shared/VFX/";
     private const string ScenePath = "Assets/Scenes/HexcoreSkillPreview.unity";
@@ -34,11 +36,14 @@ public static partial class HexcoreSkillPreviewSetup
     };
     private static double deadline;
 
+    // Đăng ký callback vào EditorApplication.update để theo dõi và chạy kiểm thử khi vào Play Mode.
     static HexcoreSkillPreviewSetup()
     {
         EditorApplication.update += VerifyPlayback;
     }
 
+    // ======================== Dựng Scene & Gán Dữ liệu Roster ========================
+    // Tạo mới scene HexcoreSkillPreview, sinh camera, dummy, các line cue, nạp audio/VFX và lưu scene.
     [MenuItem("Tools/Brotato/Create HEXCORE Skill Preview")]
     public static void Build()
     {
@@ -85,6 +90,7 @@ public static partial class HexcoreSkillPreviewSetup
         {
             string file = MeleeController.AudioCueName(i);
             var clip = Load<AudioClip>($"{PlayerRoot}Shared/Audio/{file}.wav");
+            // NOTE: Toàn bộ audio cue của preview bắt buộc phải là file mono (1 kênh) và có dữ liệu sample hợp lệ.
             if (clip.samples == 0 || clip.channels != 1)
                 throw new InvalidOperationException("Invalid audio cue: " + file);
             sounds.GetArrayElementAtIndex(i).objectReferenceValue = clip;
@@ -119,6 +125,7 @@ public static partial class HexcoreSkillPreviewSetup
 
     private const string FrameRoot = PlayerRoot + "Swordsman/HexcorePreview/";
 
+    // Nạp prefab, sprite locomotion/combo/signature/hero cho 4 form và gán toàn bộ danh sách hiệu ứng kỹ năng.
     private static void AssignRoster(SerializedObject data)
     {
         string[] names = { "Swordsman", "Assassin", "DaoWarrior", "QiSwordsman" };
@@ -135,9 +142,11 @@ public static partial class HexcoreSkillPreviewSetup
                 throw new InvalidOperationException("Incomplete form: " + names[form]);
             entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
             var frames = new Sprite[20];
+            // NOTE: Nếu một hướng đã có frame Idle thì cả 4 frame Run cùng hướng đó cũng phải tồn tại đầy đủ.
             for (int i = 0; i < frames.Length; i++)
                 frames[i] = AssetDatabase.LoadAssetAtPath<Sprite>(
                     root + "HexcorePreview/Locomotion/" + directions[i / 5] + "_" + i % 5 + ".png");
+            // NOTE: Nếu một hướng đã có frame Idle thì cả 4 frame Run cùng hướng đó cũng phải tồn tại đầy đủ.
             for (int i = 0; i < frames.Length; i++)
                 if ((frames[i] != null) != (frames[i / 5 * 5] != null))
                     throw new InvalidOperationException("Incomplete direction: " + names[form] + " " + directions[i / 5]);
@@ -237,6 +246,7 @@ public static partial class HexcoreSkillPreviewSetup
         AssignDirectionalTakes(data.FindProperty("directionalTakes"), names);
     }
 
+    // Thu thập các bộ frame đánh theo hướng riêng của từng form/skill và các bộ SpinAtlas.
     private static void AssignDirectionalTakes(SerializedProperty property, string[] formNames)
     {
         string[] headings = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -261,6 +271,7 @@ public static partial class HexcoreSkillPreviewSetup
         }
     }
 
+    // Ghép các sprite từ SpinAtlas thành clip xoay người cho kỹ năng Q2 của Swordsman ở 7 hướng còn lại.
     private static void AddSpinTakes(SerializedProperty property, string[] headings)
     {
         const string root = FrameRoot + "SpinAtlas/";
@@ -269,6 +280,7 @@ public static partial class HexcoreSkillPreviewSetup
         string[] cardinal = { "Up", "Right", "Down", "Left" };
         for (int direction = 0; direction < 8; direction++)
         {
+            // NOTE: Bỏ qua hướng East (index 2) vì hướng East đã dùng bộ anim Q2 vẽ riêng thay cho SpinAtlas.
             if (direction == 2) continue;
             int start = (direction + 6) % 8;
             string heading = headings[direction];
@@ -285,6 +297,8 @@ public static partial class HexcoreSkillPreviewSetup
         }
     }
 
+    // ======================== Helpers Tạo Clip & Tài nguyên Preview ========================
+    // Thêm một mục directionalTake vào SerializedProperty, kiểm tra file anchor JSON (nếu có) và xuất clip .anim.
     private static void AddDirectionalTake(SerializedProperty property, int form, int skill, int direction,
         string prefix, Sprite[] frames)
     {
@@ -302,6 +316,7 @@ public static partial class HexcoreSkillPreviewSetup
         SaveSpriteClip(prefix + ".anim", frames, .1f);
     }
 
+    // Nạp chuỗi frame tùy chọn nếu tồn tại trên đĩa và tạo luôn AnimationClip tương ứng.
     private static void AssignOptional(SerializedProperty field, string prefix, int count = 12)
     {
         if (AssetDatabase.LoadAssetAtPath<Sprite>(prefix + "00.png") == null) return;
@@ -312,6 +327,7 @@ public static partial class HexcoreSkillPreviewSetup
         SaveSpriteClip(prefix.TrimEnd('_') + ".anim", frames, .075f);
     }
 
+    // Tạo hoặc cập nhật AnimationClip từ mảng Sprite, kiểm tra chuẩn PPU 120 và pivot chính giữa.
     private static void SaveSpriteClip(string path, Sprite[] sprites, float step, bool loop = false)
     {
         var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
@@ -324,6 +340,7 @@ public static partial class HexcoreSkillPreviewSetup
         var keys = new ObjectReferenceKeyframe[sprites.Length + 1];
         for (int i = 0; i < keys.Length; i++)
         {
+            // NOTE: Với clip loop thì key cuối nối về frame 0 để lặp mượt; clip phát một lần thì giữ lại frame cuối.
             var sprite = sprites[i == sprites.Length ? (loop ? 0 : i - 1) : i];
             if (sprite == null || sprite.pixelsPerUnit != 120 || sprite.pivot != sprite.rect.size * .5f)
                 throw new InvalidOperationException("Invalid sprite import in " + path);
@@ -337,6 +354,7 @@ public static partial class HexcoreSkillPreviewSetup
         EditorUtility.SetDirty(clip);
     }
 
+    // Nạp đủ số lượng frame liên tiếp theo tiền tố đường dẫn trong FrameRoot.
     private static Sprite[] LoadFrames(string prefix, int count)
     {
         var frames = new Sprite[count];
@@ -344,12 +362,14 @@ public static partial class HexcoreSkillPreviewSetup
         return frames;
     }
 
+    // Gán mảng Sprite vào một SerializedProperty kiểu mảng.
     private static void AssignFrames(SerializedProperty property, Sprite[] frames)
     {
         property.arraySize = frames.Length;
         for (int i = 0; i < frames.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = frames[i];
     }
 
+    // Tạo GameObject LineRenderer tắt sẵn để làm cue hiển thị va chạm, vệt kiếm hoặc bụi chân.
     private static LineRenderer CreateCue(string label, Material material, Color color)
     {
         var cue = new GameObject(label).AddComponent<LineRenderer>();
@@ -361,19 +381,23 @@ public static partial class HexcoreSkillPreviewSetup
         return cue;
     }
 
+    // ======================== Điểm vào Kiểm thử Play Mode ========================
     // Batch entry point. Omit -quit so the Player Loop can run.
+    // Dựng lại scene preview rồi tự động vào Play Mode để chạy kiểm thử.
     public static void BuildAndVerify()
     {
         Build();
         EnterVerification();
     }
 
+    // Mở scene preview hiện có và chạy luồng kiểm thử cơ bản.
     public static void VerifyExisting()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         EnterVerification();
     }
 
+    // Mở scene preview và bật cờ chạy kiểm thử toàn bộ hệ thống V2.
     public static void VerifyV2()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -381,6 +405,7 @@ public static partial class HexcoreSkillPreviewSetup
         EnterVerification();
     }
 
+    // Mở scene preview và bật cờ chạy kiểm thử các mẫu V2.1.
     public static void VerifyV21Samples()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -388,12 +413,15 @@ public static partial class HexcoreSkillPreviewSetup
         EnterVerification();
     }
 
+    // Lưu trạng thái đang verify vào SessionState trước khi chuyển Editor sang Play Mode.
     private static void EnterVerification()
     {
         SessionState.SetBool(Verifying, true);
         EditorApplication.EnterPlaymode();
     }
 
+    // ======================== Vòng lặp Verify & Kiểm tra Audio/Matrix ========================
+    // Điều phối từng frame trong Play Mode: phân nhánh sang V2.1, V2, Interaction hoặc kiểm thử chain/timed/catalog chuẩn.
     private static void VerifyPlayback()
     {
         if (!EditorApplication.isPlaying || !SessionState.GetBool(Verifying, false)) return;
@@ -442,6 +470,7 @@ public static partial class HexcoreSkillPreviewSetup
                     CaptureFrame(UnityEngine.Object.FindFirstObjectByType<Camera>());
                     nextCapture += .075f;
                 }
+                // NOTE: Tia lửa impact chỉ được phép xuất hiện đúng trên frame tiếp xúc đã dựng (Q1_East_07).
                 if (spark.enabled && preview.CurrentSprite.name != "Q1_East_07")
                     throw new InvalidOperationException("Impact was outside the authored contact frame.");
                 sawImpactCue |= spark.enabled;
@@ -496,6 +525,7 @@ public static partial class HexcoreSkillPreviewSetup
         }
     }
 
+    // Chạy tuần tự các bài test có hẹn giờ (1x và 0.5x) cho các skill hero/đặc trưng để kiểm tra camera, audio và thời lượng.
     private static bool AdvanceTimedCases(MeleeController preview)
     {
         if (timedIndex >= 0)
@@ -533,6 +563,7 @@ public static partial class HexcoreSkillPreviewSetup
         return false;
     }
 
+    // Đọc mẫu tín hiệu đầu ra từ AudioListener để đo mức âm lượng cực đại (peak) và số lần có tiếng.
     private static void ReadMix()
     {
         AudioListener.GetOutputData(MixBlock, 0);
@@ -542,6 +573,7 @@ public static partial class HexcoreSkillPreviewSetup
         if (peak > .0001f) mixAudibleReads++;
     }
 
+    // Ghi nhận kết quả đo âm lượng của một lần chạy skill vào danh sách MixResults rồi reset bộ đếm.
     private static void RecordMix(int form, int skill, int direction, bool slow)
     {
         MixResults.Add(FormattableString.Invariant($"{form + 1},{skill + 1},{direction},{(slow ? .5f : 1f)},{mixPeak:F6},{mixAudibleReads}"));
@@ -549,6 +581,7 @@ public static partial class HexcoreSkillPreviewSetup
         mixAudibleReads = 0;
     }
 
+    // Duyệt toàn bộ 4 form, kiểm tra locomotion/basic/turn 8 hướng và 264 trường hợp skill hợp lệ, xuất CSV kết quả.
     private static void VerifyCatalog(MeleeController preview)
     {
         if (MeleeController.SkillCount != 24) throw new InvalidOperationException("Expected 24 skills.");
@@ -779,6 +812,8 @@ public static partial class HexcoreSkillPreviewSetup
         Debug.Log($"HEXCORE MATRIX QA: {combinations} compatible form-skill pairs, {cases} directions ({cases - missing} playable, {missing} missing artwork).");
     }
 
+    // ======================== Chụp Frame & Kết thúc Phiên ========================
+    // Render camera vào RenderTexture tạm để lưu ảnh PNG (có tùy chọn kiểm tra lỗi shader màu hồng).
     private static void CaptureFrame(Camera camera, string folder = "Library/HexcoreFrames", string file = null,
         int width = 480, int height = 270, bool rejectPink = false)
     {
@@ -797,6 +832,7 @@ public static partial class HexcoreSkillPreviewSetup
             image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             if (rejectPink)
             {
+                // NOTE: Pixel màu magenta thuần (255, 0, 255) báo hiệu shader bị thiếu hoặc không hỗ trợ.
                 foreach (Color32 pixel in image.GetPixels32())
                     if (pixel.r == 255 && pixel.g == 0 && pixel.b == 255)
                         throw new InvalidOperationException("Missing shader produced pink pixels in " + file);
@@ -813,6 +849,7 @@ public static partial class HexcoreSkillPreviewSetup
         }
     }
 
+    // Dọn toàn bộ cờ SessionState/trạng thái runtime, thoát Play Mode và đóng Editor nếu chạy trong batch mode.
     private static void Finish(int exitCode)
     {
         bool closeEditor = Application.isBatchMode || SessionState.GetBool(VerifyingInteraction, false) && CaptureInteractionUi;
@@ -844,9 +881,11 @@ public static partial class HexcoreSkillPreviewSetup
             return;
         }
         EditorApplication.ExitPlaymode();
+        // NOTE: Trong batch mode cần chờ một nhịp delayCall sau khi thoát Play Mode rồi mới gọi Exit để Editor đóng sạch.
         if (closeEditor) EditorApplication.delayCall += () => EditorApplication.Exit(exitCode);
     }
 
+    // Nạp asset bắt buộc theo đường dẫn và ném lỗi rõ ràng nếu thiếu file.
     private static T Load<T>(string path) where T : UnityEngine.Object
     {
         return AssetDatabase.LoadAssetAtPath<T>(path)

@@ -6,8 +6,11 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using static MainMenuController;
 
+// Màn hình kết quả lượt chơi phong cách Concept B (GAME OVER, QUA MÀN, CHIẾN THẮNG).
+// Được khởi tạo động trên Canvas ScreenSpaceOverlay khi kết thúc bản đồ hoặc kết thúc lượt chơi.
 internal sealed class ConceptBRunResult : MonoBehaviour
 {
+    // ======================== Trạng thái & Khởi tạo tĩnh ========================
     private static readonly Color Ink = new Color32(255, 242, 220, 255);
     private Font font;
     private RectTransform stage;
@@ -16,6 +19,7 @@ internal sealed class ConceptBRunResult : MonoBehaviour
     private bool ownsInput;
     private bool submitted;
 
+    // Tạo GameObject Canvas mới trong scene chỉ định và dựng toàn bộ giao diện kết quả cùng các nút hành động.
     internal static ConceptBRunResult Show(Scene scene, GameManager.GameState result, WaveManager waves,
         Action primary, Action returnToLobby)
     {
@@ -26,6 +30,8 @@ internal sealed class ConceptBRunResult : MonoBehaviour
         return view;
     }
 
+    // ======================== Dựng giao diện & Điều hướng ========================
+    // Dựng bố cục 16:9, minh họa bản đồ hiện tại/kế tiếp, thông tin tiến độ và thiết lập điều hướng bàn phím/chuột.
     private void Build(GameManager.GameState result, WaveManager waves, Action primary, Action returnToLobby)
     {
         var canvas = GetComponent<Canvas>();
@@ -76,6 +82,7 @@ internal sealed class ConceptBRunResult : MonoBehaviour
             second.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = first };
         }
 
+        // NOTE: Nếu scene chưa có EventSystem, tạo tạm EventSystem cục bộ (ownsInput = true) để không làm mất focus của scene khác khi đóng.
         input = EventSystem.current;
         if (input == null)
         {
@@ -89,6 +96,8 @@ internal sealed class ConceptBRunResult : MonoBehaviour
         input.SetSelectedGameObject(first.gameObject);
     }
 
+    // ======================== Unity Lifecycle & Helpers ========================
+    // Đóng màn hình kết quả, trả lại focus trước đó cho EventSystem nếu không tự tạo mới, rồi hủy object.
     internal void Close()
     {
         if (!ownsInput && input != null) input.SetSelectedGameObject(previousSelection);
@@ -98,12 +107,14 @@ internal sealed class ConceptBRunResult : MonoBehaviour
 
     private void LateUpdate() => FitStage();
 
+    // Co giãn khung 1920x1080 vừa khít màn hình hiện tại theo cạnh nhỏ hơn để giữ nguyên tỉ lệ 16:9.
     private void FitStage()
     {
         float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
         stage.localScale = Vector3.one * scale;
     }
 
+    // Tạo một nút bấm phong cách Concept B (dùng MainMenuHomeButton) kèm viền focus và chặn bấm nhiều lần.
     private MainMenuHomeButton Command(string label, int x, int width, Color tint, bool primary, Action activate)
     {
         var hit = Box(stage, label, x, 965, width, 75, Color.clear);
@@ -131,6 +142,7 @@ internal sealed class ConceptBRunResult : MonoBehaviour
         button.colors = colors;
         button.onClick.AddListener(() =>
         {
+            // NOTE: Cờ submitted đảm bảo callback chuyển cảnh chỉ chạy đúng 1 lần dù người chơi bấm liên tiếp.
             if (submitted) return;
             submitted = true;
             activate();
